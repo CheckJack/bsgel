@@ -97,10 +97,10 @@ export function Footer() {
               </h4>
               <div className="flex gap-3">
                 {[
-                  { href: "https://facebook.com/biosculpture", label: "Facebook", Icon: Facebook },
-                  { href: "https://instagram.com/biosculpture", label: "Instagram", Icon: Instagram },
+                  { href: "https://www.facebook.com/BioSculpturePortugal/", label: "Facebook", Icon: Facebook },
+                  { href: "https://www.instagram.com/biosculpture.pt/", label: "Instagram", Icon: Instagram },
                   { href: "https://twitter.com/biosculpture", label: "Twitter", Icon: Twitter },
-                  { href: "https://youtube.com/biosculpture", label: "YouTube", Icon: Youtube },
+                  { href: "https://www.youtube.com/@BioSculpturePortugal", label: "YouTube", Icon: Youtube },
                 ].map(({ href, label, Icon }) => (
                   <a
                     key={label}
@@ -183,18 +183,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/about/biosculpture/philosophy" className={linkClass}>
-                  {t("footer.philosophy")}
-                </Link>
-              </li>
-              <li>
                 <Link href="/contact" className={linkClass}>
                   {t("footer.contact")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard/orders" className={linkClass}>
-                  {t("footer.myAccount")}
                 </Link>
               </li>
               <li>

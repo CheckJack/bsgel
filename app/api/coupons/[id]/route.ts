@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
+import { normalizeIncludedProductLimitsInput } from "@/lib/coupons/apply-coupon"
 
 export async function GET(
   req: Request,
@@ -62,6 +63,7 @@ export async function PATCH(
       minPurchaseAmount,
       maxDiscountAmount,
       minPurchaseIncludesDelivery,
+      freeShipping,
       usageLimit,
       userUsageLimit,
       validFrom,
@@ -71,6 +73,7 @@ export async function PATCH(
       excludedProducts,
       includedCategories,
       excludedCategories,
+      includedProductLimits,
     } = body
 
     // Check if coupon exists
@@ -120,6 +123,9 @@ export async function PATCH(
     if (minPurchaseIncludesDelivery !== undefined) {
       updateData.minPurchaseIncludesDelivery = Boolean(minPurchaseIncludesDelivery)
     }
+    if (freeShipping !== undefined) {
+      updateData.freeShipping = Boolean(freeShipping)
+    }
     if (usageLimit !== undefined) updateData.usageLimit = usageLimit || null
     if (userUsageLimit !== undefined)
       updateData.userUsageLimit = userUsageLimit || null
@@ -138,6 +144,25 @@ export async function PATCH(
     }
     if (excludedCategories !== undefined) {
       updateData.excludedCategories = Array.isArray(excludedCategories) ? excludedCategories : []
+    }
+    if (includedProductLimits !== undefined || includedProducts !== undefined) {
+      const included =
+        includedProducts !== undefined
+          ? Array.isArray(includedProducts)
+            ? includedProducts
+            : []
+          : existingCoupon.includedProducts || []
+      const limitsRaw =
+        includedProductLimits !== undefined
+          ? includedProductLimits
+          : existingCoupon.includedProductLimits
+      const limits = normalizeIncludedProductLimitsInput(limitsRaw)
+      const filtered: Record<string, number> = {}
+      for (const id of included) {
+        if (limits[id] != null) filtered[id] = limits[id]
+      }
+      updateData.includedProductLimits =
+        Object.keys(filtered).length > 0 ? filtered : null
     }
 
     const coupon = await db.coupon.update({

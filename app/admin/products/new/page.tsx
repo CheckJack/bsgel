@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { X, Upload, ChevronLeft, ChevronRight } from "lucide-react";
-import { ADMIN_SHOWCASING_SECTIONS } from "@/lib/brand-lines";
 import {
   adminMediaUnoptimized,
   uploadProductMediaFile,
 } from "@/lib/products/admin-media-client";
+import { useAdminShowcasingSections } from "@/hooks/use-admin-showcasing-sections";
 
 interface Category {
   id: string;
@@ -42,11 +42,12 @@ export default function NewProductPage() {
     showcasingSections: [] as string[],
     stockQuantity: "0",
     hemaFree: false,
+    hidden: false,
     hasDiscount: false,
     discountPrice: "",
   });
 
-  const showcasingSections = [...ADMIN_SHOWCASING_SECTIONS];
+  const showcasingSections = useAdminShowcasingSections();
   const [images, setImages] = useState<ImagePreview[]>([]);
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -288,6 +289,7 @@ export default function NewProductPage() {
         categoryId: formData.categoryId || null,
         subcategoryIds: formData.subcategoryIds || [],
         featured: false,
+        hidden: formData.hidden,
         stockQuantity: parseInt(formData.stockQuantity, 10) || 0,
         hemaFree: formData.hemaFree,
         attributes,
@@ -508,7 +510,7 @@ export default function NewProductPage() {
                 Showcasing Sections
               </label>
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                Select which showcasing pages this product should appear on
+                Select which showcasing pages this product should appear on. For colours: keep category CORES, tick a colour tone, and optionally Verniz Gel / Verniz Clássico / BIO Gel for the Cores Gama filter (does not add the product to those brand catalogue pages).
               </p>
               <div className="max-h-48 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800">
                 {showcasingSections.map((section) => (
@@ -578,6 +580,23 @@ export default function NewProductPage() {
                   <label htmlFor="new-hemaFree" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                     HEMA Free
                   </label>
+                </div>
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    id="new-hidden"
+                    checked={formData.hidden}
+                    onChange={(e) => setFormData({ ...formData, hidden: e.target.checked })}
+                    className="mt-0.5 h-4 w-4"
+                  />
+                  <div>
+                    <label htmlFor="new-hidden" className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Hidden from store
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Not shown in shop lists, search, or product page.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

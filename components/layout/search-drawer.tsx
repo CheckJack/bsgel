@@ -10,7 +10,7 @@ import { X, Search, Loader2 } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@/contexts/language-context";
-import { setAppScrollLocked } from "@/lib/mobile-scroll-root";
+import { setAppScrollLocked, syncIosViewportHeight } from "@/lib/mobile-scroll-root";
 import { productPath } from "@/lib/products/paths";
 
 interface SearchDrawerProps {
@@ -117,6 +117,48 @@ export function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
     };
   }, [isOpen]);
 
+  // Size mobile search to the *visible* viewport (Safari URL bar), like the cart drawer.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const clearMobileSearchChrome = () => {
+      document.documentElement.style.removeProperty("--search-drawer-top");
+      document.documentElement.style.removeProperty("--search-drawer-height");
+    };
+
+    const syncMobileSearchViewport = () => {
+      if (!window.matchMedia("(max-width: 1023px)").matches) {
+        clearMobileSearchChrome();
+        return;
+      }
+
+      syncIosViewportHeight();
+      const vv = window.visualViewport;
+      if (!vv) {
+        document.documentElement.style.setProperty("--search-drawer-top", "0px");
+        document.documentElement.style.setProperty("--search-drawer-height", "100dvh");
+        return;
+      }
+
+      const top = Math.round(vv.offsetTop || 0);
+      const height = Math.max(0, Math.round(vv.height));
+      document.documentElement.style.setProperty("--search-drawer-top", `${top}px`);
+      document.documentElement.style.setProperty("--search-drawer-height", `${height}px`);
+    };
+
+    syncMobileSearchViewport();
+    window.addEventListener("resize", syncMobileSearchViewport, { passive: true });
+    window.visualViewport?.addEventListener("resize", syncMobileSearchViewport, { passive: true });
+    window.visualViewport?.addEventListener("scroll", syncMobileSearchViewport, { passive: true });
+
+    return () => {
+      clearMobileSearchChrome();
+      window.removeEventListener("resize", syncMobileSearchViewport);
+      window.visualViewport?.removeEventListener("resize", syncMobileSearchViewport);
+      window.visualViewport?.removeEventListener("scroll", syncMobileSearchViewport);
+    };
+  }, [isOpen]);
+
   // Close on escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -142,7 +184,7 @@ export function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[1500] max-lg:ios-overlay-bleed ${isVisible ? "" : "pointer-events-none"}`}
+      className={`fixed inset-0 z-[1500] max-lg:inset-x-0 max-lg:bottom-auto max-lg:top-[var(--search-drawer-top,0px)] max-lg:h-[var(--search-drawer-height,100dvh)] ${isVisible ? "" : "pointer-events-none"}`}
       aria-hidden={!isVisible}
     >
       <div
@@ -153,16 +195,16 @@ export function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
         aria-hidden="true"
       />
 
-      <div className="absolute inset-x-0 top-0 max-lg:inset-0">
+      <div className="absolute inset-x-0 top-0 max-lg:inset-0 max-lg:h-full">
         <div
-          className={`bg-brand-white shadow-2xl transform transition-all duration-[400ms] lg:border-b lg:border-black/10 max-lg:flex max-lg:h-full max-lg:min-h-[var(--ios-viewport-height,100lvh)] max-lg:flex-col ${
+          className={`bg-brand-white shadow-2xl transform transition-all duration-[400ms] lg:border-b lg:border-black/10 max-lg:flex max-lg:h-full max-lg:max-h-full max-lg:flex-col ${
             isOpen && isVisible
               ? "ease-out translate-y-0 opacity-100"
               : "ease-in -translate-y-full opacity-0"
           }`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="container mx-auto flex min-h-0 flex-1 flex-col px-4 py-6 max-lg:h-full lg:block">
+          <div className="container mx-auto flex min-h-0 flex-1 flex-col px-4 py-6 max-lg:h-full max-lg:pb-[max(1rem,env(safe-area-inset-bottom,0px))] lg:block">
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-display m-0 text-3xl font-normal tracking-tight text-brand-black md:text-4xl">{t("search.title")}</h2>
@@ -189,7 +231,7 @@ export function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
             </div>
 
             {/* Results */}
-            <div className="min-h-0 flex-1 overflow-y-auto search-results-scroll pr-3 lg:max-h-[60vh] lg:flex-none">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain search-results-scroll pr-3 lg:max-h-[60vh] lg:flex-none">
               {isLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="h-6 w-6 animate-spin text-brand-black" />

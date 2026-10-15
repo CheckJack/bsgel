@@ -1,3 +1,5 @@
+import { PORTUGAL_COUNTRY_NAME } from "@/lib/checkout/portugal-shipping";
+
 export type CheckoutShippingFields = {
   firstName: string;
   lastName: string;
@@ -35,8 +37,8 @@ export function emptyCheckoutShipping(
     city: "",
     postalCode: "",
     district: "",
-    country: "Portugal",
     ...defaults,
+    country: PORTUGAL_COUNTRY_NAME,
   };
 }
 
@@ -53,7 +55,8 @@ export function normalizeCheckoutShipping(
     city: asString(input.city),
     postalCode: asString(input.postalCode),
     district: asString(input.district),
-    country: asString(input.country) || "Portugal",
+    // Deliveries are Portugal-only — always normalize country.
+    country: PORTUGAL_COUNTRY_NAME,
   };
 }
 

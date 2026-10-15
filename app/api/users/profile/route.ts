@@ -25,6 +25,21 @@ export async function GET(req: Request) {
         shippingAddress: true,
         billingNif: true,
         billingAddress: true,
+        billingPostalCode: true,
+        certificationId: true,
+        certificateUrl: true,
+        certificationRejectionReason: true,
+        certificationRejectedAt: true,
+        certificationRejectedName: true,
+        createdAt: true,
+        updatedAt: true,
+        certification: {
+          select: {
+            id: true,
+            name: true,
+            isSystem: true,
+          },
+        },
       },
     });
 
@@ -32,9 +47,42 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Pending submissions keep certificationId; resolve name even if relation edge cases apply
+    let pendingCertificationName: string | null = null;
+    if (user.certificateUrl && user.certificationId) {
+      if (user.certification?.id === user.certificationId) {
+        pendingCertificationName = user.certification.name;
+      } else {
+        const pendingCert = await db.certification.findUnique({
+          where: { id: user.certificationId },
+          select: { name: true },
+        });
+        pendingCertificationName = pendingCert?.name || null;
+      }
+    }
+
+    const isPending = !!user.certificateUrl;
+    const isApproved =
+      !!user.certification && !user.certificateUrl && !user.certification.isSystem;
+    const isRejected = !!user.certificationRejectionReason && !isPending && !isApproved;
+    const isFinalClient = !!user.certification?.isSystem && !isPending;
+
+    let accountType: "professional" | "final_client" | "customer" = "customer";
+    if (isPending || isApproved || isRejected) {
+      accountType = "professional";
+    } else if (isFinalClient) {
+      accountType = "final_client";
+    }
+
+    let status: "pending" | "approved" | "rejected" | "active" = "active";
+    if (isPending) status = "pending";
+    else if (isApproved) status = "approved";
+    else if (isRejected) status = "rejected";
+
     let shippingAddress = user.shippingAddress;
     let billingNif = user.billingNif;
     let billingAddress = user.billingAddress;
+    let billingPostalCode = user.billingPostalCode;
     const parsedSaved = parseStoredShippingAddress(shippingAddress);
 
     if (!parsedSaved) {
@@ -45,6 +93,7 @@ export async function GET(req: Request) {
           shippingAddress: true,
           billingNif: true,
           billingAddress: true,
+          billingPostalCode: true,
         },
       });
       const fromOrder = parseStoredShippingAddress(lastOrder?.shippingAddress);
@@ -61,6 +110,9 @@ export async function GET(req: Request) {
       if (!billingNif && lastOrder?.billingNif) billingNif = lastOrder.billingNif;
       if (!billingAddress && lastOrder?.billingAddress) {
         billingAddress = lastOrder.billingAddress;
+      }
+      if (!billingPostalCode && lastOrder?.billingPostalCode) {
+        billingPostalCode = lastOrder.billingPostalCode;
       }
     } else {
       if (!parsedSaved.email) parsedSaved.email = user.email || "";
@@ -79,6 +131,35 @@ export async function GET(req: Request) {
         shippingAddress,
         billingNif,
         billingAddress,
+        billingPostalCode,
+        accountStatus: {
+          type: accountType,
+          status,
+          isPending,
+          isApproved,
+          isRejected,
+          isFinalClient,
+          certification: user.certification
+            ? {
+                id: user.certification.id,
+                name: user.certification.name,
+                isSystem: user.certification.isSystem,
+              }
+            : pendingCertificationName && user.certificationId
+              ? {
+                  id: user.certificationId,
+                  name: pendingCertificationName,
+                  isSystem: false,
+                }
+              : null,
+          pendingCertificationName,
+          certificateUploaded: !!user.certificateUrl && user.certificateUrl !== "PENDING_REVIEW",
+          rejectionReason: user.certificationRejectionReason,
+          rejectedAt: user.certificationRejectedAt,
+          rejectedCertificationName: user.certificationRejectedName,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
       },
     });
   } catch (error) {
@@ -108,6 +189,7 @@ const updateProfileSchema = z.object({
   shippingAddress: z.string().nullable().optional(),
   billingNif: z.string().max(32).nullable().optional(),
   billingAddress: z.string().max(8000).nullable().optional(),
+  billingPostalCode: z.string().max(16).nullable().optional(),
   phone: z.string().max(40).nullable().optional(),
 }).refine(
   (data) => {
@@ -158,6 +240,7 @@ export async function PATCH(req: Request) {
       shippingAddress?: string | null;
       billingNif?: string | null;
       billingAddress?: string | null;
+      billingPostalCode?: string | null;
       phone?: string | null;
     } = {};
 
@@ -231,6 +314,11 @@ export async function PATCH(req: Request) {
       updateData.billingAddress = v === "" ? null : validatedData.billingAddress;
     }
 
+    if (validatedData.billingPostalCode !== undefined) {
+      const v = validatedData.billingPostalCode?.trim() ?? "";
+      updateData.billingPostalCode = v === "" ? null : v;
+    }
+
     if (validatedData.phone !== undefined) {
       const v = validatedData.phone?.trim() ?? "";
       updateData.phone = v === "" ? null : v;
@@ -250,6 +338,7 @@ export async function PATCH(req: Request) {
           shippingAddress: true,
           billingNif: true,
           billingAddress: true,
+          billingPostalCode: true,
           phone: true,
         },
       });

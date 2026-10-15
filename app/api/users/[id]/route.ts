@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { logAdminAction, extractRequestInfo, createChangeDetails } from "@/lib/admin-logger"
-import { sendCertificationApprovedEmail } from "@/lib/email/certification-alerts"
+import { sendCertificationApprovedEmail, sendCertificationChangedEmail } from "@/lib/email/certification-alerts"
+import { withNotificationI18n } from "@/lib/notifications/i18n"
 import { hash } from "bcryptjs"
 import { z } from "zod"
 
@@ -191,6 +192,9 @@ export async function PATCH(
       dataToUpdate.isActive = updateData.isActive
     }
     let approvedCertification: { id: string; name: string } | null = null
+    let certificationRemoved = false
+    const previousCertificationName = existingUser.certification?.name ?? null
+    const previousCertificationId = existingUser.certificationId ?? null
     const wasPending =
       !!existingUser.certificateUrl ||
       (!!existingUser.certificationId && !existingUser.certification)
@@ -200,6 +204,9 @@ export async function PATCH(
         dataToUpdate.certification = { disconnect: true }
         // Clear upload so disconnect does not leave the user stuck pending
         dataToUpdate.certificateUrl = null
+        if (previousCertificationId) {
+          certificationRemoved = true
+        }
       } else {
         // Validate certification exists and is active
         const cert = await db.certification.findUnique({
@@ -226,7 +233,12 @@ export async function PATCH(
         dataToUpdate.certification = { connect: { id: updateData.certificationId } }
         // Match dedicated approval route: clear upload URL when assigning/approving
         dataToUpdate.certificateUrl = null
-        approvedCertification = { id: cert.id, name: cert.name }
+        dataToUpdate.certificationRejectionReason = null
+        dataToUpdate.certificationRejectedAt = null
+        dataToUpdate.certificationRejectedName = null
+        if (cert.id !== previousCertificationId) {
+          approvedCertification = { id: cert.id, name: cert.name }
+        }
       }
     }
     if (updateData.password !== undefined) {
@@ -234,9 +246,13 @@ export async function PATCH(
       dataToUpdate.password = await hash(updateData.password, 10)
     }
 
-    const shouldNotifyApproval =
+    const isFirstApproval =
+      !!approvedCertification && (wasPending || !existingUser.certification)
+    const isCertChange =
       !!approvedCertification &&
-      (wasPending || !existingUser.certification)
+      !!previousCertificationId &&
+      previousCertificationId !== approvedCertification.id &&
+      !wasPending
 
     // Update user
     const user = await db.user.update({
@@ -257,7 +273,7 @@ export async function PATCH(
       data: dataToUpdate,
     })
 
-    if (shouldNotifyApproval && approvedCertification) {
+    if (isFirstApproval && approvedCertification) {
       const certName = approvedCertification.name
       try {
         await db.notification.create({
@@ -266,7 +282,7 @@ export async function PATCH(
             type: "CERTIFICATION_APPROVED",
             title: "Certification Approved",
             message: `Your certification "${certName}" has been approved. You now have full access to professional features and products.`,
-            linkUrl: "/dashboard",
+            linkUrl: "/dashboard/account-status",
             read: false,
             metadata: {
               certificationId: approvedCertification.id,
@@ -286,6 +302,94 @@ export async function PATCH(
         })
       } catch (emailError) {
         console.error("Failed to send certification approval email:", emailError)
+      }
+    } else if (isCertChange && approvedCertification) {
+      const certName = approvedCertification.name
+      try {
+        await db.notification.create({
+          data: {
+            userId: id,
+            type: "SYSTEM",
+            title: "Certification updated",
+            message: previousCertificationName
+              ? `Your certification was changed from "${previousCertificationName}" to "${certName}".`
+              : `Your certification was updated to "${certName}".`,
+            linkUrl: "/dashboard/account-status",
+            read: false,
+            metadata: withNotificationI18n(
+              {
+                kind: "CERTIFICATION_CHANGED",
+                certificationId: approvedCertification.id,
+                certificationName: certName,
+                certName,
+                previousCertificationName,
+              },
+              {
+                titleKey: "inApp.certificationChangedTitle",
+                messageKey: "inApp.certificationChangedMessage",
+                params: {
+                  certName,
+                  previousName: previousCertificationName || "",
+                },
+              }
+            ),
+          },
+        })
+      } catch (notificationError) {
+        console.error("Failed to create certification change notification:", notificationError)
+      }
+
+      try {
+        await sendCertificationChangedEmail({
+          to: user.email,
+          customerName: user.name,
+          previousName: previousCertificationName,
+          newName: certName,
+        })
+      } catch (emailError) {
+        console.error("Failed to send certification change email:", emailError)
+      }
+    } else if (certificationRemoved) {
+      try {
+        await db.notification.create({
+          data: {
+            userId: id,
+            type: "SYSTEM",
+            title: "Certification removed",
+            message: previousCertificationName
+              ? `Your certification "${previousCertificationName}" was removed.`
+              : "Your professional certification was removed.",
+            linkUrl: "/dashboard/account-status",
+            read: false,
+            metadata: withNotificationI18n(
+              {
+                kind: "CERTIFICATION_REMOVED",
+                previousCertificationName,
+                certName: previousCertificationName,
+              },
+              {
+                titleKey: "inApp.certificationRemovedTitle",
+                messageKey: "inApp.certificationRemovedMessage",
+                params: {
+                  certName: previousCertificationName || "",
+                },
+              }
+            ),
+          },
+        })
+      } catch (notificationError) {
+        console.error("Failed to create certification removal notification:", notificationError)
+      }
+
+      try {
+        await sendCertificationChangedEmail({
+          to: user.email,
+          customerName: user.name,
+          previousName: previousCertificationName,
+          newName: null,
+        })
+      } catch (emailError) {
+        console.error("Failed to send certification removal email:", emailError)
       }
     }
 

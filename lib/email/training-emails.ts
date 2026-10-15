@@ -70,7 +70,6 @@ export async function sendTrainingCourseInfoEmail(opts: {
         ? `<p style="margin:0 0 16px;color:#555;">${escapeHtml(opts.program.description).slice(0, 500)}</p>`
         : ""
     }
-    ${emailButton(`${SITE_URL}/dashboard/orders`, "Ver na área de cliente")}
     <p style="margin:0;font-size:12px;color:#888;">Referência da inscrição: ${escapeHtml(opts.bookingId.slice(0, 8).toUpperCase())}</p>
   `;
 

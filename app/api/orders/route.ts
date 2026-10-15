@@ -6,7 +6,10 @@ import { canUserPurchaseProduct } from "@/lib/certifications"
 import { formatPrice } from "@/lib/utils"
 import { getReferralByUserId, activateReferral } from "@/lib/affiliate"
 import { calculatePoints, awardPoints } from "@/lib/points"
-import { calculateShipping } from "@/lib/shipping"
+import {
+  formatPortugalPostalCode,
+  validatePortugalShippingForCheckout,
+} from "@/lib/checkout/portugal-shipping"
 import { ManualPaymentReviewStatus, Prisma, ShopPaymentMethod } from "@prisma/client"
 import { clampCartItemsToStock, reserveOrderStock, validateCartStock } from "@/lib/stock"
 import {
@@ -16,9 +19,15 @@ import {
   getCartSubtotal,
   isCartEmpty,
 } from "@/lib/cart-training"
-import { maybeSendOrderConfirmation, maybeSendAwaitingPaymentEmail } from "@/lib/email/order-confirmation"
+import { maybeSendOrderConfirmation, maybeSendAwaitingPaymentEmail, maybeSendAdminNewOrderEmail } from "@/lib/email/order-confirmation"
 import { saveCheckoutDetailsToUser } from "@/lib/checkout/save-checkout-profile"
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price"
+import {
+  resolvePaymentFee,
+  shopMethodToFeeMethod,
+  type PaymentFeeMethod,
+} from "@/lib/checkout/payment-fees"
+import { calculateCouponDiscount } from "@/lib/coupons/apply-coupon"
 
 export async function GET(req: Request) {
   try {
@@ -151,10 +160,12 @@ export async function POST(req: Request) {
     const body = await req.json()
     const {
       shippingAddress,
+      postalCode: postalCodeFromBody,
       paymentIntentId,
       couponCode,
       billingNif,
       billingAddress,
+      billingPostalCode,
       shopPaymentMethod: shopPaymentMethodRaw,
       shippingStructured,
     } = body
@@ -272,13 +283,16 @@ export async function POST(req: Request) {
 
     const subtotal = getCartSubtotal(cartAfterClamp)
 
-    // Get discount and amounts info from payment intent if available, or calculate it
+    // Discount from Stripe metadata when present; otherwise server-calc when coupon given (offline).
+    // No coupon → discount stays 0 (normal checkout unchanged).
     let discountAmount = 0
     const couponFromBody =
       typeof couponCode === "string" && couponCode.trim() ? couponCode.trim() : null
-    let appliedCouponCode = couponFromBody
+    let appliedCouponCode: string | null = couponFromBody
+    let couponGrantsFreeShipping = false
     let taxAmount = 0
     let shippingAmount = 0
+    let paymentFeeAmount = 0
     let taxRate: number | null = null
     let taxRegion: string | null = null
     let postalCode: string | null = null
@@ -294,7 +308,9 @@ export async function POST(req: Request) {
         if (paymentIntent.metadata.couponCode) {
           appliedCouponCode = paymentIntent.metadata.couponCode
         }
-        // Get tax info from payment intent metadata if available
+        if (paymentIntent.metadata.couponFreeShipping === "true") {
+          couponGrantsFreeShipping = true
+        }
         if (paymentIntent.metadata.taxAmount) {
           taxAmount = parseFloat(paymentIntent.metadata.taxAmount)
         }
@@ -310,44 +326,155 @@ export async function POST(req: Request) {
         if (paymentIntent.metadata.shippingAmount) {
           shippingAmount = parseFloat(paymentIntent.metadata.shippingAmount)
         }
+        if (paymentIntent.metadata.paymentFeeAmount) {
+          paymentFeeAmount = parseFloat(paymentIntent.metadata.paymentFeeAmount)
+        }
       } catch (error) {
         console.error("Failed to retrieve payment intent:", error)
       }
+    } else if (couponFromBody) {
+      const coupon = await db.coupon.findUnique({
+        where: { code: couponFromBody.toUpperCase().trim() },
+      })
+      if (coupon?.isActive) {
+        const now = new Date()
+        const isValidDate =
+          (!coupon.validFrom || now >= coupon.validFrom) &&
+          (!coupon.validUntil || now <= coupon.validUntil)
+        const isWithinUsageLimit =
+          !coupon.usageLimit || coupon.usedCount < coupon.usageLimit
+        if (isValidDate && isWithinUsageLimit) {
+          const discountResult = calculateCouponDiscount({
+            coupon,
+            items: cartAfterClamp.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: resolveEffectiveUnitPrice(
+                item.product.price,
+                item.product.salePrice
+              ),
+              categoryId: item.product.categoryId,
+            })),
+            cartSubtotal: subtotal,
+            deliveryEstimate: 10,
+          })
+          if (discountResult.ok) {
+            discountAmount = discountResult.discountAmount
+            appliedCouponCode = coupon.code
+            couponGrantsFreeShipping = Boolean(coupon.freeShipping)
+          } else {
+            appliedCouponCode = null
+            discountAmount = 0
+          }
+        } else {
+          appliedCouponCode = null
+        }
+      } else {
+        appliedCouponCode = null
+      }
+    }
+
+    // Safety: if coupon code known but free-shipping flag not yet set, re-check DB.
+    if (appliedCouponCode && !couponGrantsFreeShipping) {
+      const couponRow = await db.coupon.findUnique({
+        where: { code: String(appliedCouponCode).toUpperCase().trim() },
+        select: { freeShipping: true },
+      })
+      if (couponRow?.freeShipping) couponGrantsFreeShipping = true
     }
 
     // Calculate subtotal after discount
     const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount)
 
-    // Extract postal code if needed for shipping calculation.
-    if (!postalCode && shippingAddress) {
-      const addressLines = shippingAddress.split("\n")
-      if (addressLines.length >= 5) {
-        const postalCodeLine = addressLines[4]
-        if (postalCodeLine) {
-          const match = postalCodeLine.match(/\d{4}(?:-\d{3})?/)
-          if (match) {
-            postalCode = match[0]
-          }
-        }
-      }
+    // Resolve postal code: body (checkout always sends it) → structured → any address line.
+    // Do not rely on a fixed line index — addressLine2 / floor (e.g. "RC") shifts the CP.
+    if (!postalCode && typeof postalCodeFromBody === "string" && postalCodeFromBody.trim()) {
+      postalCode = postalCodeFromBody.trim()
     }
+    if (
+      !postalCode &&
+      shippingStructured &&
+      typeof shippingStructured === "object" &&
+      typeof (shippingStructured as { postalCode?: unknown }).postalCode === "string"
+    ) {
+      const structuredPostal = (shippingStructured as { postalCode: string }).postalCode.trim()
+      if (structuredPostal) postalCode = structuredPostal
+    }
+    if (!postalCode && typeof shippingAddress === "string" && shippingAddress.trim()) {
+      const match =
+        shippingAddress.match(/\b\d{4}-\d{3}\b/) || shippingAddress.match(/\b\d{7}\b/)
+      if (match) postalCode = match[0]
+    }
+
+    const structuredCountry =
+      shippingStructured &&
+      typeof shippingStructured === "object" &&
+      typeof (shippingStructured as { country?: unknown }).country === "string"
+        ? (shippingStructured as { country: string }).country
+        : "Portugal"
+
+    const portugalShipping = await validatePortugalShippingForCheckout({
+      postalCode,
+      country: structuredCountry,
+      subtotalAfterDiscount,
+    })
+    if (!portugalShipping.ok) {
+      return NextResponse.json(
+        { error: portugalShipping.error, code: portugalShipping.code },
+        { status: 400 }
+      )
+    }
+    postalCode = portugalShipping.postalCode
 
     // Prices already include IVA 23%, so tax is informational only.
     taxAmount = 0
     taxRate = 23.0
     taxRegion = "IVA 23% included"
 
-    if (shippingAmount === 0 && postalCode) {
-      try {
-        const shipping = await calculateShipping(subtotalAfterDiscount, postalCode)
-        shippingAmount = shipping.shippingAmount
-      } catch (error) {
-        console.error("Failed to calculate shipping:", error)
-      }
+    // Prefer server-validated Portugal zone shipping (never trust €0 unknown zone),
+    // then apply coupon free-shipping if granted.
+    if (shippingAmount === 0 || !paymentIntentId) {
+      shippingAmount = portugalShipping.shipping.shippingAmount
+    }
+    if (couponGrantsFreeShipping) {
+      shippingAmount = 0
     }
 
-    // Calculate total (tax already included) + shipping
-    const total = subtotalAfterDiscount + taxAmount + shippingAmount
+    let shopPaymentMethod: ShopPaymentMethod | null = null
+    let manualPaymentStatus: ManualPaymentReviewStatus | null = null
+    if (offlineMethod) {
+      shopPaymentMethod =
+        shopPaymentMethodRaw === "MBWAY" ? ShopPaymentMethod.MBWAY : ShopPaymentMethod.BANK_TRANSFER
+      manualPaymentStatus = ManualPaymentReviewStatus.PENDING
+    } else if (paymentIntentId) {
+      shopPaymentMethod =
+        shopPaymentMethodRaw === "STRIPE_KLARNA"
+          ? ShopPaymentMethod.STRIPE_KLARNA
+          : ShopPaymentMethod.STRIPE_CARD
+    }
+
+    // Recalculate payment fee server-side (never trust client)
+    const feeMethod: PaymentFeeMethod | null =
+      shopMethodToFeeMethod(shopPaymentMethod) ||
+      (offlineMethod
+        ? shopPaymentMethodRaw === "MBWAY"
+          ? "MBWAY"
+          : "BANK_TRANSFER"
+        : paymentIntentId
+          ? shopPaymentMethodRaw === "STRIPE_KLARNA"
+            ? "STRIPE_KLARNA"
+            : "STRIPE_CARD"
+          : null)
+
+    const baseBeforeFee = subtotalAfterDiscount + taxAmount + shippingAmount
+    if (feeMethod) {
+      paymentFeeAmount = await resolvePaymentFee(feeMethod, baseBeforeFee)
+    } else {
+      paymentFeeAmount = 0
+    }
+
+    // Calculate total (tax already included) + shipping + payment fee
+    const total = baseBeforeFee + paymentFeeAmount
 
     // Check for affiliate referral
     const referral = await getReferralByUserId(session.user.id)
@@ -381,19 +508,10 @@ export async function POST(req: Request) {
       typeof billingAddress === "string" && billingAddress.trim()
         ? billingAddress.trim()
         : null
-
-    let shopPaymentMethod: ShopPaymentMethod | null = null
-    let manualPaymentStatus: ManualPaymentReviewStatus | null = null
-    if (offlineMethod) {
-      shopPaymentMethod =
-        shopPaymentMethodRaw === "MBWAY" ? ShopPaymentMethod.MBWAY : ShopPaymentMethod.BANK_TRANSFER
-      manualPaymentStatus = ManualPaymentReviewStatus.PENDING
-    } else if (paymentIntentId) {
-      shopPaymentMethod =
-        shopPaymentMethodRaw === "STRIPE_KLARNA"
-          ? ShopPaymentMethod.STRIPE_KLARNA
-          : ShopPaymentMethod.STRIPE_CARD
-    }
+    const billingPostalCodeNorm =
+      typeof billingPostalCode === "string" && billingPostalCode.trim()
+        ? formatPortugalPostalCode(billingPostalCode) || billingPostalCode.trim()
+        : null
 
     // Create order
     const orderStatus = offlineMethod ? "PENDING" : paymentIntentId ? "PROCESSING" : "PENDING"
@@ -408,6 +526,7 @@ export async function POST(req: Request) {
         shippingAddress: shippingAddress || null,
         billingNif: billingNifNorm,
         billingAddress: billingAddressNorm,
+        billingPostalCode: billingPostalCodeNorm,
         paymentIntentId: paymentIntentId || null,
         shopPaymentMethod,
         manualPaymentStatus,
@@ -416,6 +535,7 @@ export async function POST(req: Request) {
         taxRate: taxRate,
         taxAmount: taxAmount,
         shippingAmount,
+        paymentFeeAmount,
         taxRegion: taxRegion,
         items: {
           create: cartAfterClamp.items.map((item) => ({
@@ -477,6 +597,7 @@ export async function POST(req: Request) {
       shippingAddressRaw: typeof shippingAddress === "string" ? shippingAddress : null,
       billingNif: billingNifNorm,
       billingAddress: billingAddressNorm,
+      billingPostalCode: billingPostalCodeNorm,
     })
 
     // Stock: reserve for all paid/offline orders (restore on cancel/expiry for unpaid).
@@ -596,6 +717,12 @@ export async function POST(req: Request) {
     } catch (notificationError) {
       // Log notification error but don't fail the order creation
       console.error("Failed to create order notification:", notificationError)
+    }
+
+    try {
+      await maybeSendAdminNewOrderEmail(order.id)
+    } catch (adminEmailError) {
+      console.error("Failed to send admin new-order email:", adminEmailError)
     }
 
     // Immediate payment (card/Klarna via paymentIntent) — send confirmation invoice PDF

@@ -6,7 +6,7 @@ type EmailLayoutOptions = {
   bodyHtml: string;
 };
 
-/** Inline CID — attached in send.ts so Gmail does not fetch biosculpture.pt (WordPress 404). */
+/** Inline CID — attached in send.ts via SMTP. */
 export const EMAIL_LOGO_CID = "biosculpture-logo";
 const LOGO_SRC = `cid:${EMAIL_LOGO_CID}`;
 const BRAND_HOST = EMAIL_BRAND_URL.replace(/^https?:\/\//, "");

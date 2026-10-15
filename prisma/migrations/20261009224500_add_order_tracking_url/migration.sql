@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "trackingUrl" TEXT;
+ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "shippedEmailSentAt" TIMESTAMP(3);

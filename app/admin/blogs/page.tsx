@@ -19,7 +19,7 @@ import {
   Download,
   ArrowUpDown,
 } from "lucide-react";
-import { toast, handleApiError, showLoadingToast } from "@/lib/utils";
+import { toast, handleApiError, showLoadingToast, closeLoadingToast } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 
 interface Blog {
@@ -285,6 +285,7 @@ function AdminBlogsPageContent() {
       console.error("Failed to bulk delete blogs:", error);
       handleApiError(error, "delete blog posts");
     } finally {
+      closeLoadingToast(loadingToastId);
       setIsBulkDeleting(false);
     }
   };
@@ -323,6 +324,7 @@ function AdminBlogsPageContent() {
       console.error("Failed to bulk update blogs:", error);
       handleApiError(error, "update blog posts");
     } finally {
+      closeLoadingToast(loadingToastId);
       setIsBulkUpdating(false);
     }
   };

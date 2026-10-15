@@ -118,16 +118,31 @@ export async function PUT(
     const updateData: {
       certification?: { disconnect: true } | { connect: { id: string } }
       certificateUrl?: null
+      certificationRejectionReason?: string | null
+      certificationRejectedAt?: Date | null
+      certificationRejectedName?: string | null
     } = {}
 
     if (isDisconnect) {
       updateData.certification = { disconnect: true }
       // Clear uploaded certificate so the user is not left in a pending state
       updateData.certificateUrl = null
+      if (isExplicitReject && wasPending) {
+        updateData.certificationRejectionReason = trimmedReason
+        updateData.certificationRejectedAt = new Date()
+        updateData.certificationRejectedName = pendingCertName
+      } else {
+        updateData.certificationRejectionReason = null
+        updateData.certificationRejectedAt = null
+        updateData.certificationRejectedName = null
+      }
     } else {
       // When approving (connecting certification), clear certificateUrl to indicate it's been reviewed
       updateData.certification = { connect: { id: certificationId! } }
       updateData.certificateUrl = null
+      updateData.certificationRejectionReason = null
+      updateData.certificationRejectedAt = null
+      updateData.certificationRejectedName = null
     }
 
     const isApproving = !!approvedCertification
@@ -163,7 +178,7 @@ export async function PUT(
             type: "CERTIFICATION_APPROVED",
             title: "Certification Approved",
             message: `Your certification "${certName}" has been approved. You now have full access to professional features and products.`,
-            linkUrl: "/dashboard",
+            linkUrl: "/dashboard/account-status",
             read: false,
             metadata: {
               certificationId: approvedCertification.id,
@@ -195,7 +210,7 @@ export async function PUT(
             type: "SYSTEM",
             title: "Certification refused",
             message: `Your certification was not approved. Reason: ${trimmedReason}`,
-            linkUrl: "/dashboard",
+            linkUrl: "/dashboard/account-status",
             read: false,
             metadata: withNotificationI18n(
               {

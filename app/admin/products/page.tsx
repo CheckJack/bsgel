@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Search, Lightbulb, ChevronLeft, ChevronRight, X, Download, Copy, Filter } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
-import { ADMIN_SHOWCASING_SECTIONS } from "@/lib/brand-lines";
+import { useAdminShowcasingSections } from "@/hooks/use-admin-showcasing-sections";
 import { resolveAdminThumbnail } from "@/lib/products/admin-media-client";
 
 interface AttributeValue {
@@ -25,6 +25,7 @@ interface Product {
   price: string;
   salePrice?: string | null;
   featured: boolean;
+  hidden?: boolean;
   image: string | null;
   images?: string[];
   attributes?: Record<string, AttributeValue[] | string[]>;
@@ -76,7 +77,7 @@ function AdminProductsPageContent() {
     showcasingSections: [] as string[],
   });
 
-  const showcasingSections = [...ADMIN_SHOWCASING_SECTIONS];
+  const showcasingSections = useAdminShowcasingSections();
 
   // Format category/subcategory names: replace dots, hyphens, underscores with spaces and format properly
   const formatName = (name: string) => {
@@ -214,6 +215,7 @@ function AdminProductsPageContent() {
       const params = new URLSearchParams();
       params.append("page", currentPage.toString());
       params.append("limit", entriesPerPage.toString());
+      params.append("includeHidden", "true");
       
       if (searchQuery.trim()) {
         params.append("search", searchQuery);
@@ -389,8 +391,9 @@ function AdminProductsPageContent() {
       updates.salePrice = discountPrice;
     }
 
-    // Showcasing sections: send if explicitly set (including empty array to clear)
-    if (bulkEditData.showcasingSections !== undefined) {
+    // Showcasing sections: only apply when at least one is selected.
+    // Leaving none checked skips this field so existing product tags are preserved.
+    if (bulkEditData.showcasingSections.length > 0) {
       updates.showcasingSections = bulkEditData.showcasingSections;
     }
 
@@ -791,6 +794,11 @@ function AdminProductsPageContent() {
                               <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-xs">
                                 {product.name}
                               </p>
+                              {product.hidden ? (
+                                <span className="mt-0.5 inline-block rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                  Hidden
+                                </span>
+                              ) : null}
                             </div>
                           </div>
                         </td>
@@ -1178,7 +1186,7 @@ function AdminProductsPageContent() {
                       Showcasing Sections
                     </label>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                      Select showcasing sections for these products
+                      Leave unchecked to keep existing sections. Selecting any will replace showcasing sections on the selected products (including Cores tones for /colours).
                     </p>
                     <div className="max-h-48 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800">
                       {showcasingSections.map((section) => (

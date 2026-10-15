@@ -114,6 +114,9 @@ export async function GET(req: Request) {
             name: true,
           },
         },
+        replies: {
+          orderBy: { createdAt: "asc" },
+        },
       },
       orderBy,
       skip: (page - 1) * limit,
@@ -194,6 +197,7 @@ export async function POST(req: Request) {
             name: true,
           },
         },
+        replies: true,
       },
     });
 

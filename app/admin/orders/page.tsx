@@ -20,6 +20,8 @@ import {
   Filter,
   X,
 } from "lucide-react";
+import { ShipOrderTrackingModal } from "@/components/admin/ship-order-tracking-modal";
+import { toast } from "@/components/ui/toast";
 
 type OrderStatus = "PENDING" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -62,6 +64,8 @@ export default function AdminOrdersPage() {
   const [sortField, setSortField] = useState<SortField>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+  const [shipOrderId, setShipOrderId] = useState<string | null>(null);
+  const [shipSubmitting, setShipSubmitting] = useState(false);
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -99,12 +103,24 @@ export default function AdminOrdersPage() {
     fetchOrders();
   };
 
-  const handleStatusUpdate = async (orderId: string, newStatus: OrderStatus) => {
+  const handleStatusUpdate = async (
+    orderId: string,
+    newStatus: OrderStatus,
+    trackingUrl?: string
+  ) => {
+    if (newStatus === "SHIPPED" && !trackingUrl) {
+      setShipOrderId(orderId);
+      return;
+    }
+
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({
+          status: newStatus,
+          ...(trackingUrl ? { trackingUrl } : {}),
+        }),
       });
 
       if (res.ok) {
@@ -112,12 +128,30 @@ export default function AdminOrdersPage() {
         setOrders((prev) =>
           prev.map((order) => (order.id === orderId ? updatedOrder : order))
         );
+        if (newStatus === "SHIPPED") {
+          toast(t("orders.shippedEmailSent"), "success");
+        }
       } else {
-        alert("Failed to update order status");
+        const data = await res.json().catch(() => ({}));
+        toast(
+          typeof data.error === "string" ? data.error : t("orders.statusSaveError"),
+          "error"
+        );
       }
     } catch (error) {
       console.error("Failed to update order status:", error);
-      alert("Failed to update order status");
+      toast(t("orders.statusSaveError"), "error");
+    }
+  };
+
+  const confirmListShip = async (trackingUrl: string) => {
+    if (!shipOrderId) return;
+    setShipSubmitting(true);
+    try {
+      await handleStatusUpdate(shipOrderId, "SHIPPED", trackingUrl);
+      setShipOrderId(null);
+    } finally {
+      setShipSubmitting(false);
     }
   };
 
@@ -697,6 +731,15 @@ export default function AdminOrdersPage() {
           </div>
         )}
       </div>
+
+      <ShipOrderTrackingModal
+        isOpen={!!shipOrderId}
+        isSubmitting={shipSubmitting}
+        onClose={() => setShipOrderId(null)}
+        onConfirm={(trackingUrl) => {
+          void confirmListShip(trackingUrl);
+        }}
+      />
     </div>
   );
 }

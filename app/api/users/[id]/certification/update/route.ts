@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { z } from "zod"
 import { withNotificationI18n } from "@/lib/notifications/i18n"
+import { sendCertificationSubmittedEmail } from "@/lib/email/certification-alerts"
 
 const updateUserCertificationSchema = z.object({
   certificationId: z.string().min(1, "Certification ID is required"),
@@ -56,18 +57,17 @@ export async function PUT(
       )
     }
 
-    // Update user certification
-    // Setting certificateUrl will mark it as pending review again
-    const updateData: any = {
-      certificationId: certificationId,
-      certificateUrl: certificate || null,
-      // Disconnect existing certification relation to mark as pending
-      certification: { disconnect: true },
-    }
-
+    // Update user certification — certificateUrl marks the submission as pending review.
+    // Keep certificationId so admins know which cert was requested.
     const user = await db.user.update({
       where: { id },
-      data: updateData,
+      data: {
+        certificationId,
+        certificateUrl: certificate || null,
+        certificationRejectionReason: null,
+        certificationRejectedAt: null,
+        certificationRejectedName: null,
+      },
       include: {
         certification: {
           select: {
@@ -86,7 +86,7 @@ export async function PUT(
           type: "SYSTEM",
           title: "Certification Update Submitted",
           message: "Your certification change has been submitted and is pending review. We'll notify you once it's been reviewed.",
-          linkUrl: "/dashboard",
+          linkUrl: "/dashboard/account-status",
           read: false,
           metadata: withNotificationI18n(
             { certificationId },
@@ -132,6 +132,19 @@ export async function PUT(
     } catch (notificationError) {
       // Don't fail the request if notification creation fails
       console.error("Failed to create notification:", notificationError)
+    }
+
+    try {
+      const to = (session.user.email || (user as { email?: string }).email || "").trim()
+      if (to) {
+        await sendCertificationSubmittedEmail({
+          to,
+          customerName: user.name || session.user.name || null,
+          certificationName: certification.name,
+        })
+      }
+    } catch (emailError) {
+      console.error("Failed to send certification submitted email:", emailError)
     }
 
     return NextResponse.json({

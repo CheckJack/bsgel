@@ -5,6 +5,8 @@ export interface ShippingCalculationResult {
   shippingZone: string
   isFreeShipping: boolean
   freeShippingThreshold: number | null
+  /** False when postal code is incomplete/invalid or no active zone matches. */
+  zoneFound: boolean
 }
 
 function normalizePostalCodeForRange(postalCode: string): number | null {
@@ -32,6 +34,7 @@ export async function calculateShipping(
       shippingZone: "Unknown zone",
       isFreeShipping: false,
       freeShippingThreshold: null,
+      zoneFound: false,
     }
   }
 
@@ -65,6 +68,7 @@ export async function calculateShipping(
           shippingZone: legacyZone.name,
           isFreeShipping: legacyFree,
           freeShippingThreshold: legacyThreshold,
+          zoneFound: true,
         }
       }
     }
@@ -74,6 +78,7 @@ export async function calculateShipping(
       shippingZone: "No configured zone",
       isFreeShipping: false,
       freeShippingThreshold: null,
+      zoneFound: false,
     }
   }
 
@@ -88,5 +93,6 @@ export async function calculateShipping(
     shippingZone: zone.name,
     isFreeShipping,
     freeShippingThreshold: zoneThreshold,
+    zoneFound: true,
   }
 }

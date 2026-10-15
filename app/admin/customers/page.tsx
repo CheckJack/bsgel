@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/utils";
+import { toast } from "@/components/ui/toast";
 import { Search, ChevronLeft, ChevronRight, Plus, Eye, EyeOff, X, FileText, CheckCircle, XCircle, Download, Pencil, Trash2, Ban, CheckCircle2, Check } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { RejectionModal } from "@/components/admin/rejection-modal";
@@ -352,21 +353,17 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const handleDownloadCertificate = (certificateUrl: string | null) => {
-    if (!certificateUrl) return;
-    
-    // If it's a base64 data URL, create a download link
-    if (certificateUrl.startsWith("data:")) {
-      const link = document.createElement("a");
-      link.href = certificateUrl;
-      link.download = `certificate-${selectedCustomer?.id || "unknown"}.${certificateUrl.includes("pdf") ? "pdf" : "png"}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else {
-      // If it's a regular URL, open in new tab
-      window.open(certificateUrl, "_blank");
+  const hasDownloadableCertificate = (certificateUrl: string | null | undefined) => {
+    const url = certificateUrl?.trim() || "";
+    return Boolean(url) && url !== "PENDING_REVIEW";
+  };
+
+  const handleDownloadCertificate = (customerId: string, certificateUrl: string | null) => {
+    if (!hasDownloadableCertificate(certificateUrl)) {
+      toast(t("admin.customers.certificateUnavailable"), "warning");
+      return;
     }
+    window.open(`/api/users/${customerId}/certificate`, "_blank");
   };
 
   const handleEdit = (customer: Customer) => {
@@ -800,10 +797,10 @@ export default function AdminCustomersPage() {
                             <span className="text-sm text-gray-900 dark:text-gray-100">
                               {formatCertification(customer.certification)}
                             </span>
-                            {customer.certificateUrl && (
+                            {hasDownloadableCertificate(customer.certificateUrl) && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
                                 <FileText className="h-3 w-3" />
-                                Certificate
+                                {t("admin.customers.certificate")}
                               </span>
                             )}
                           </div>
@@ -1422,24 +1419,24 @@ export default function AdminCustomersPage() {
                 </div>
 
                 {/* Certificate Section - Only show if certificate exists */}
-                {selectedCustomer.certificateUrl && (
+                {hasDownloadableCertificate(selectedCustomer.certificateUrl) && (
                   <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                      Certificate
+                      {t("admin.customers.certificate")}
                     </label>
                     <div className="space-y-4">
                       {/* Certificate Preview */}
                       <div className="border-2 border-gray-300 dark:border-gray-600 rounded-lg p-4 bg-gray-50 dark:bg-gray-900">
-                        {selectedCustomer.certificateUrl.startsWith("data:image/") ? (
+                        {selectedCustomer.certificateUrl!.startsWith("data:image/") ? (
                           <img
-                            src={selectedCustomer.certificateUrl}
+                            src={selectedCustomer.certificateUrl!}
                             alt={t("admin.customers.certificate")}
                             className="max-w-full h-auto max-h-96 mx-auto rounded"
                           />
-                        ) : selectedCustomer.certificateUrl.startsWith("data:application/pdf") ? (
+                        ) : selectedCustomer.certificateUrl!.startsWith("data:application/pdf") ? (
                           <div className="relative w-full" style={{ minHeight: "400px" }}>
                             <iframe
-                              src={selectedCustomer.certificateUrl}
+                              src={selectedCustomer.certificateUrl!}
                               className="w-full h-full min-h-[400px] rounded border-0"
                               title={t("admin.customers.certificatePdf")}
                               style={{ aspectRatio: "4/3" }}
@@ -1448,7 +1445,7 @@ export default function AdminCustomersPage() {
                         ) : (
                           <div className="relative w-full" style={{ minHeight: "400px" }}>
                             <iframe
-                              src={selectedCustomer.certificateUrl}
+                              src={selectedCustomer.certificateUrl!}
                               className="w-full h-full min-h-[400px] rounded border-0"
                               title={t("admin.customers.certificatePdf")}
                               style={{ aspectRatio: "4/3" }}
@@ -1460,14 +1457,17 @@ export default function AdminCustomersPage() {
                       {/* Certificate Actions */}
                       <div className="flex flex-wrap gap-3">
                         <Button
-                          onClick={() => handleDownloadCertificate(selectedCustomer.certificateUrl)}
+                          onClick={() =>
+                            handleDownloadCertificate(
+                              selectedCustomer.id,
+                              selectedCustomer.certificateUrl
+                            )
+                          }
                           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
                         >
                           <Download className="h-4 w-4" />
-                          Download Certificate
+                          {t("admin.customers.downloadCertificate")}
                         </Button>
-
-                        {/* Certificate validation buttons can be added back if needed */}
                       </div>
                     </div>
                   </div>

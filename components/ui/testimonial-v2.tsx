@@ -19,7 +19,7 @@ const testimonials: Testimonial[] = [
   },
   {
     text: "A metodologia é clara, prática e muito completa. Consegui aplicar imediatamente os protocolos no meu dia a dia de salão.",
-    image: "https://images.unsplash.com/photo-1542204625-de293a06df26?auto=format&fit=crop&q=80&w=150&h=150",
+    image: "https://images.unsplash.com/photo-1560087637-bf797bc7796a?auto=format&fit=crop&q=80&w=150&h=150",
     name: "Marta Oliveira",
     role: "Formanda BIO",
   },

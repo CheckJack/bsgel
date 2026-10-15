@@ -11,11 +11,13 @@ type OrderLike = {
   createdAt: Date;
   total: unknown;
   shippingAmount?: unknown;
+  paymentFeeAmount?: unknown;
   taxAmount?: unknown;
   taxRate?: unknown;
   shippingAddress?: string | null;
   billingNif?: string | null;
   billingAddress?: string | null;
+  billingPostalCode?: string | null;
   shopPaymentMethod?: string | null;
   user?: { name?: string | null; email?: string | null } | null;
   items?: Array<{
@@ -71,9 +73,11 @@ export function buildInvoiceData(
     shippingAddress: order.shippingAddress,
     billingNif: order.billingNif,
     billingAddress: order.billingAddress,
+    billingPostalCode: order.billingPostalCode,
     paymentMethodLabel: paymentMethodLabel(order.shopPaymentMethod),
     items,
     shippingAmount: toNumber(order.shippingAmount),
+    paymentFeeAmount: toNumber(order.paymentFeeAmount),
     taxAmount: toNumber(order.taxAmount),
     taxRate: order.taxRate != null ? toNumber(order.taxRate) : null,
     total: toNumber(order.total),

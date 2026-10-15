@@ -239,7 +239,7 @@ export const SITE_ROUTE_DEFINITIONS: SiteRouteDefinition[] = [
     path: "/training/[id]",
     name: "Programa de formação",
     isDynamic: true,
-    defaultTitle: "{trainingName} | Formação Bio Sculpture",
+    defaultTitle: "Programa de formação | Formação Bio Sculpture",
     defaultDescription: "Detalhes, datas e inscrição neste curso Bio Sculpture.",
   },
   {

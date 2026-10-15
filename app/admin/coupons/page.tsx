@@ -20,8 +20,7 @@ import {
   PowerOff,
   X,
 } from "lucide-react";
-import { formatPrice, handleApiError, showLoadingToast } from "@/lib/utils";
-import { toast } from "@/components/ui/toast";
+import { formatPrice, handleApiError, showLoadingToast, closeLoadingToast, toast } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 
 interface Coupon {
@@ -362,6 +361,8 @@ export default function AdminCouponsPage() {
     } catch (error) {
       console.error("Failed to perform bulk action:", error);
       handleApiError(error, `${actionText} coupons`);
+    } finally {
+      closeLoadingToast(loadingToastId);
     }
   };
 

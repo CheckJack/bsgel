@@ -8,6 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast, handleApiError } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 
+interface ChatReply {
+  id: string;
+  body: string;
+  createdAt: string;
+}
+
 interface ChatMessage {
   id: string;
   message: string;
@@ -15,11 +21,26 @@ interface ChatMessage {
   readByAdmin: boolean;
   readAt: string | null;
   createdAt: string;
+  replies?: ChatReply[];
   user: {
     id: string;
     email: string;
     name: string | null;
   };
+}
+
+function getAdminReplies(message: ChatMessage): ChatReply[] {
+  if (message.replies && message.replies.length > 0) return message.replies;
+  if (message.adminResponse) {
+    return [
+      {
+        id: `${message.id}-legacy`,
+        body: message.adminResponse,
+        createdAt: message.readAt || message.createdAt,
+      },
+    ];
+  }
+  return [];
 }
 
 interface Pagination {
@@ -154,8 +175,8 @@ export default function AdminMessagesPage() {
       if (res.ok) {
         const updated = await res.json();
         setSelectedMessage(updated);
-        // Keep the response text in the textarea after successful update
-        toast(selectedMessage.adminResponse ? t("messages.responseUpdated") : t("messages.responseSent"), "success");
+        setResponseText("");
+        toast(t("messages.responseSent"), "success");
         await fetchMessages();
       } else {
         const errorData = await res.json().catch(() => ({}));
@@ -171,8 +192,7 @@ export default function AdminMessagesPage() {
 
   const handleSelectMessage = (message: ChatMessage) => {
     setSelectedMessage(message);
-    // Pre-fill response textarea with existing response if available
-    setResponseText(message.adminResponse || "");
+    setResponseText("");
     if (!message.readByAdmin) {
       handleMarkAsRead(message.id);
     }
@@ -465,15 +485,18 @@ export default function AdminMessagesPage() {
                   </span>
                 </div>
 
-                {/* Admin Response */}
-                {selectedMessage.adminResponse && (
-                  <div className="flex flex-col items-start">
+                {/* Admin replies (append-only thread) */}
+                {getAdminReplies(selectedMessage).map((reply) => (
+                  <div key={reply.id} className="flex flex-col items-start">
                     <div className="max-w-[80%] w-full rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 p-4 break-words">
-                      <p className="text-sm font-medium mb-1">{t("messages.adminResponse")}:</p>
-                      <p className="text-sm whitespace-pre-wrap break-words">{selectedMessage.adminResponse}</p>
+                      <p className="text-sm font-medium mb-1">{t("messages.adminResponse")}</p>
+                      <p className="text-sm whitespace-pre-wrap break-words">{reply.body}</p>
                     </div>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {formatTime(reply.createdAt)}
+                    </span>
                   </div>
-                )}
+                ))}
               </div>
 
               {/* Response Form */}
@@ -484,8 +507,8 @@ export default function AdminMessagesPage() {
                       htmlFor="response"
                       className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                     >
-                      {selectedMessage.adminResponse
-                        ? t("messages.updateResponse")
+                      {getAdminReplies(selectedMessage).length > 0
+                        ? t("messages.sendAnotherResponse")
                         : t("messages.sendResponse")}
                     </label>
                     <Textarea
@@ -514,8 +537,8 @@ export default function AdminMessagesPage() {
                     ) : (
                       <>
                         <Send className="h-4 w-4" />
-                        {selectedMessage.adminResponse
-                          ? t("messages.updateResponse")
+                        {getAdminReplies(selectedMessage).length > 0
+                          ? t("messages.sendAnotherResponse")
                           : t("messages.sendResponse")}
                       </>
                     )}

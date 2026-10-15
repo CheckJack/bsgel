@@ -3,11 +3,13 @@ import { ShopPaymentMethod, ManualPaymentReviewStatus } from "@prisma/client";
 import {
   sendAwaitingPaymentEmail,
   sendOrderConfirmationEmail,
+  sendAdminNewOrderEmail,
   resolveOrderEmailImage,
 } from "@/lib/email/order-emails";
 import { sendTrainingCourseInfoEmail } from "@/lib/email/training-emails";
 import { buildOrderInvoicePdf } from "@/lib/invoice/order-invoice";
 import { resolveOfflinePaymentCopy } from "@/lib/checkout/resolve-offline-payment-copy";
+import { ADMIN_ORDER_EMAIL } from "@/lib/email/config";
 
 function isImmediateOrPaid(order: {
   shopPaymentMethod: ShopPaymentMethod | null;
@@ -54,9 +56,10 @@ const orderEmailInclude = {
 } as const;
 
 /**
- * Send order confirmation (invoice PDF) when payment is confirmed.
+ * Send order confirmation when payment is confirmed.
  * For MBWay / bank transfer, waits until admin confirms (or status moves past PENDING).
  * Also sends training course info emails for confirmed bookings.
+ * Invoice PDF is not attached — customers download it from the client area.
  */
 export async function maybeSendOrderConfirmation(orderId: string): Promise<{
   sent: boolean;
@@ -84,13 +87,6 @@ export async function maybeSendOrderConfirmation(orderId: string): Promise<{
     return { sent: false, reason: "no_email" };
   }
 
-  let invoicePdf: { filename: string; content: Buffer } | null = null;
-  try {
-    invoicePdf = await buildOrderInvoicePdf(order, "invoice");
-  } catch (err) {
-    console.error("[invoice] PDF generation failed:", err);
-  }
-
   const emailed = await sendOrderConfirmationEmail({
     to,
     name: order.user.name,
@@ -98,6 +94,7 @@ export async function maybeSendOrderConfirmation(orderId: string): Promise<{
       id: order.id,
       total: Number(order.total),
       shippingAmount: order.shippingAmount != null ? Number(order.shippingAmount) : 0,
+      paymentFeeAmount: order.paymentFeeAmount != null ? Number(order.paymentFeeAmount) : 0,
       taxAmount: order.taxAmount != null ? Number(order.taxAmount) : 0,
       taxRate: order.taxRate != null ? Number(order.taxRate) : 23,
       shopPaymentMethod: order.shopPaymentMethod,
@@ -119,7 +116,6 @@ export async function maybeSendOrderConfirmation(orderId: string): Promise<{
       quantity: item.quantity,
       image: resolveOrderEmailImage({ image: item.program.image }),
     })),
-    invoicePdf,
   });
 
   if (emailed) {
@@ -226,6 +222,7 @@ export async function maybeSendAwaitingPaymentEmail(orderId: string): Promise<{
       id: order.id,
       total: Number(order.total),
       shippingAmount: order.shippingAmount != null ? Number(order.shippingAmount) : 0,
+      paymentFeeAmount: order.paymentFeeAmount != null ? Number(order.paymentFeeAmount) : 0,
       taxAmount: order.taxAmount != null ? Number(order.taxAmount) : 0,
       taxRate: order.taxRate != null ? Number(order.taxRate) : 23,
       shopPaymentMethod: order.shopPaymentMethod,
@@ -255,6 +252,70 @@ export async function maybeSendAwaitingPaymentEmail(orderId: string): Promise<{
     await db.order.update({
       where: { id: order.id },
       data: { awaitingPaymentEmailSentAt: new Date() },
+    });
+  }
+
+  return { sent: emailed, reason: emailed ? undefined : "send_failed" };
+}
+
+/**
+ * Notify the single ops inbox about a new order (idempotent).
+ * Does not email every ADMIN account — only ADMIN_ORDER_EMAIL.
+ */
+export async function maybeSendAdminNewOrderEmail(orderId: string): Promise<{
+  sent: boolean;
+  reason?: string;
+}> {
+  if (!ADMIN_ORDER_EMAIL) {
+    return { sent: false, reason: "no_admin_email" };
+  }
+
+  const order = await db.order.findUnique({
+    where: { id: orderId },
+    include: orderEmailInclude,
+  });
+
+  if (!order) {
+    return { sent: false, reason: "order_not_found" };
+  }
+
+  if (order.adminNewOrderEmailSentAt) {
+    return { sent: false, reason: "already_sent" };
+  }
+
+  const emailed = await sendAdminNewOrderEmail({
+    to: ADMIN_ORDER_EMAIL,
+    customerName: order.user.name,
+    customerEmail: order.user.email,
+    order: {
+      id: order.id,
+      total: Number(order.total),
+      shippingAmount: order.shippingAmount != null ? Number(order.shippingAmount) : 0,
+      paymentFeeAmount: order.paymentFeeAmount != null ? Number(order.paymentFeeAmount) : 0,
+      taxAmount: order.taxAmount != null ? Number(order.taxAmount) : 0,
+      taxRate: order.taxRate != null ? Number(order.taxRate) : 23,
+      shopPaymentMethod: order.shopPaymentMethod,
+      shippingAddress: order.shippingAddress,
+      billingNif: order.billingNif,
+      billingAddress: order.billingAddress,
+      billingPostalCode: order.billingPostalCode,
+    },
+    items: order.items.map((item) => ({
+      name: item.product.name,
+      quantity: item.quantity,
+      price: Number(item.price),
+    })),
+    trainingItems: order.trainingItems.map((item) => ({
+      title: item.program.title,
+      price: Number(item.price),
+      quantity: item.quantity,
+    })),
+  });
+
+  if (emailed) {
+    await db.order.update({
+      where: { id: order.id },
+      data: { adminNewOrderEmailSentAt: new Date() },
     });
   }
 

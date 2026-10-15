@@ -3,7 +3,7 @@
 // Force dynamic rendering - this page uses searchParams and localStorage
 export const dynamic = 'force-dynamic';
 
-import { useState, useRef, useEffect, Suspense } from "react";
+import { useState, useRef, useEffect, Suspense, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { signIn, getSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,6 +16,7 @@ import { toast } from "@/components/ui/toast";
 import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
 import { syncAuthMobileBgHeight, clearAuthMobileBgHeight } from "@/lib/mobile-scroll-root";
+import { translateAuthError } from "@/lib/auth/client-errors";
 
 /** Stable public paths — optimized WebP at display sizes (see public/auth/). */
 const LOGIN_DESKTOP_IMAGE = "/auth/login-desktop.webp";
@@ -82,10 +83,13 @@ function useAuthLayoutMode() {
 
 function AuthMobileFormPane({
   isExpandedMode,
+  scrollKey,
   children,
 }: {
   isExpandedMode: boolean;
-  children: React.ReactNode;
+  /** Reset pane scroll whenever the auth view changes (e.g. register → verify). */
+  scrollKey: string;
+  children: ReactNode;
 }) {
   const [mounted, setMounted] = useState(false);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -106,7 +110,7 @@ function AuthMobileFormPane({
 
   useEffect(() => {
     if (paneRef.current) paneRef.current.scrollTop = 0;
-  }, [isExpandedMode]);
+  }, [scrollKey, isExpandedMode]);
 
   if (!mounted) return null;
   if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches) {
@@ -139,11 +143,9 @@ function LoginPageContent() {
   const { ready: layoutReady, isMobile } = useAuthLayoutMode();
   
   const [authView, setAuthView] = useState<AuthView>("login");
-  const isExpandedMode =
-    authView === "register" ||
-    authView === "verify" ||
-    authView === "forgot" ||
-    authView === "reset";
+  // Only the tall register form needs top-aligned / scrollable layout.
+  // Verify, forgot, and reset stay vertically centered like login.
+  const isExpandedMode = authView === "register";
   const registeredToastShown = useRef(false);
   const desktopFormScrollRef = useRef<HTMLDivElement>(null);
 
@@ -361,7 +363,7 @@ function LoginPageContent() {
         router.refresh();
       }
     } catch (error) {
-      setError("An error occurred. Please try again.");
+      setError(t("auth.errorOccurred"));
     } finally {
       setIsLoading(false);
     }
@@ -513,15 +515,7 @@ function LoginPageContent() {
       const data = await res.json();
 
       if (!res.ok) {
-        if (data.details && Array.isArray(data.details)) {
-          const errorMessages = data.details.map((err: any) => {
-            const field = err.path?.join('.') || 'field';
-            return `${field}: ${err.message}`;
-          }).join(', ');
-          setError(errorMessages || data.error || "Registration failed");
-        } else {
-          setError(data.error || data.message || "Registration failed");
-        }
+        setError(translateAuthError(data, t, "auth.registrationFailed"));
       } else {
         // Clear referral code after successful registration
         if (referralCode) {
@@ -555,7 +549,7 @@ function LoginPageContent() {
         });
       }
     } catch (error) {
-      setError("An error occurred. Please try again.");
+      setError(t("auth.errorOccurred"));
     } finally {
       setIsLoading(false);
     }
@@ -576,7 +570,7 @@ function LoginPageContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || t("auth.invalidCode"));
+        setError(translateAuthError(data, t, "auth.invalidCode"));
       } else {
         setAuthView("login");
         setEmail(verifyEmail.trim().toLowerCase());
@@ -601,9 +595,9 @@ function LoginPageContent() {
       });
       const data = await res.json();
       if (res.status === 429) {
-        setError(data.error || t("auth.errorOccurred"));
+        setError(translateAuthError(data, t, "auth.rateLimited"));
       } else if (!res.ok) {
-        setError(data.error || t("auth.errorOccurred"));
+        setError(translateAuthError(data, t));
       } else {
         toast(t("auth.codeResent"), "success", 4000);
       }
@@ -626,7 +620,7 @@ function LoginPageContent() {
       });
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error || t("auth.errorOccurred"));
+        setError(translateAuthError(data, t));
       } else {
         toast(t("auth.forgotPasswordSuccess"), "success", 6000);
       }
@@ -657,7 +651,7 @@ function LoginPageContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || t("auth.resetPasswordInvalid"));
+        setError(translateAuthError(data, t, "auth.resetPasswordInvalid"));
       } else {
         toast(t("auth.resetPasswordSuccess"), "success", 6000);
         setAuthView("login");
@@ -877,21 +871,6 @@ function LoginPageContent() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2">
-                  <input
-                    id="marketing-consent"
-                    type="checkbox"
-                    checked={formData.marketingConsent}
-                    onChange={(e) =>
-                      setFormData({ ...formData, marketingConsent: e.target.checked })
-                    }
-                    disabled={isLoading}
-                    className="mt-1 h-4 w-4"
-                  />
-                  <label htmlFor="marketing-consent" className="text-sm text-gray-700">
-                    Aceito receber comunicações de marketing (email/SMS).
-                  </label>
-                </div>
                 <div>
                   <label htmlFor="confirmPassword" className="block text-sm font-medium mb-1">
                     {t("auth.confirmPassword")}
@@ -1101,6 +1080,22 @@ function LoginPageContent() {
                   </>
                 )}
 
+                <div className="flex items-start gap-2">
+                  <input
+                    id="marketing-consent"
+                    type="checkbox"
+                    checked={formData.marketingConsent}
+                    onChange={(e) =>
+                      setFormData({ ...formData, marketingConsent: e.target.checked })
+                    }
+                    disabled={isLoading}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <label htmlFor="marketing-consent" className="text-sm text-gray-700">
+                    Aceito receber comunicações de marketing (email/SMS).
+                  </label>
+                </div>
+
                 <Button 
                   type="submit" 
                   className="w-full" 
@@ -1236,7 +1231,7 @@ function LoginPageContent() {
         </div>
       ) : isMobile ? (
         <>
-          <AuthMobileFormPane isExpandedMode={isExpandedMode}>
+          <AuthMobileFormPane isExpandedMode={isExpandedMode} scrollKey={authView}>
             {authFormCard}
           </AuthMobileFormPane>
           <div data-auth-page className="hidden" aria-hidden />

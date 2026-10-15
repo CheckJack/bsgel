@@ -36,7 +36,10 @@ export async function POST(req: Request) {
     });
 
     if (!user) {
-      return NextResponse.json({ error: "Invalid verification code" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid verification code", code: "INVALID_CODE" },
+        { status: 400 }
+      );
     }
 
     if (user.emailVerifiedAt) {
@@ -55,7 +58,10 @@ export async function POST(req: Request) {
 
     const match = candidates.find((c) => verifyTokenHash(trimmedCode, c.codeHash));
     if (!match) {
-      return NextResponse.json({ error: "Invalid or expired verification code" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid or expired verification code", code: "INVALID_CODE" },
+        { status: 400 }
+      );
     }
 
     await db.$transaction([
@@ -76,9 +82,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid input", code: "INVALID_INPUT" }, { status: 400 });
     }
     console.error("verify-email error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error", code: "INTERNAL_ERROR" }, { status: 500 });
   }
 }

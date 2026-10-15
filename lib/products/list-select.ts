@@ -8,6 +8,7 @@ export const PRODUCT_LIST_SELECT = {
   images: true,
   featured: true,
   outOfStock: true,
+  hidden: true,
   hemaFree: true,
   categoryId: true,
   createdAt: true,
@@ -30,6 +31,7 @@ export type ProductListRow = {
   images: string[];
   featured: boolean;
   outOfStock: boolean;
+  hidden: boolean;
   hemaFree: boolean;
   categoryId: string | null;
   createdAt: Date;

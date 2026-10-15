@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
-import { calculateShipping } from "@/lib/shipping"
+import { validatePortugalShippingForCheckout } from "@/lib/checkout/portugal-shipping"
 
 export async function POST(req: Request) {
   try {
-    const { subtotal, postalCode } = await req.json()
+    const { subtotal, postalCode, country } = await req.json()
 
     if (typeof subtotal !== "number" || subtotal < 0) {
       return NextResponse.json(
@@ -13,11 +13,26 @@ export async function POST(req: Request) {
     }
 
     if (!postalCode || typeof postalCode !== "string") {
-      return NextResponse.json({ error: "Postal code is required." }, { status: 400 })
+      return NextResponse.json(
+        { error: "Postal code is required.", code: "POSTAL_REQUIRED" },
+        { status: 400 }
+      )
     }
 
-    const result = await calculateShipping(subtotal, postalCode)
-    return NextResponse.json(result)
+    const validated = await validatePortugalShippingForCheckout({
+      postalCode,
+      country: typeof country === "string" ? country : "Portugal",
+      subtotalAfterDiscount: subtotal,
+    })
+
+    if (!validated.ok) {
+      return NextResponse.json(
+        { error: validated.error, code: validated.code },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json(validated.shipping)
   } catch (error) {
     console.error("Failed to calculate shipping:", error)
     return NextResponse.json({ error: "Failed to calculate shipping" }, { status: 500 })

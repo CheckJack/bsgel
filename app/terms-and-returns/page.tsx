@@ -7,7 +7,7 @@ import { termsOfSaleContent } from "@/lib/legal/terms-of-sale-content";
 
 function BulletList({ items }: { items: string[] }) {
   return (
-    <ul className="my-4 list-disc space-y-2 pl-5 text-gray-700 leading-relaxed">
+    <ul className="my-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-gray-700 sm:text-base">
       {items.map((item) => (
         <li key={item}>{item}</li>
       ))}
@@ -28,7 +28,7 @@ function LinkedText({ text }: { text: string }) {
             <a
               key={`${part}-${index}`}
               href="mailto:info@biosculpture.pt"
-              className="underline underline-offset-2"
+              className="break-all underline underline-offset-2"
             >
               {part}
             </a>
@@ -91,38 +91,40 @@ export default function TermsAndReturnsPage() {
   const content = termsOfSaleContent[language === "en" ? "en" : "pt"];
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-16 md:py-24">
-      <h1 className="mb-3 text-3xl font-bold text-brand-black md:text-4xl">
+    <div className="container mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 md:py-24">
+      <h1 className="mb-3 text-2xl font-bold leading-tight text-brand-black sm:text-3xl md:text-4xl">
         {content.pageTitle}
       </h1>
-      <p className="mb-2 text-sm text-gray-600">
+      <p className="mb-2 text-xs text-gray-600 sm:text-sm">
         {content.effectiveDateLabel}: {content.effectiveDate}
       </p>
-      <p className="mb-10 text-sm text-gray-600">
+      <p className="mb-8 text-xs text-gray-600 sm:mb-10 sm:text-sm">
         {content.lastUpdatedLabel}: {content.lastUpdated}
       </p>
 
-      <div className="prose prose-slate max-w-none space-y-10">
+      <div className="prose prose-slate max-w-none space-y-8 sm:space-y-10">
         {content.sections.map((section) => (
           <section key={section.title} id={section.id}>
-            <h2 className="mb-4 text-xl font-semibold text-brand-black">{section.title}</h2>
+            <h2 className="mb-3 text-lg font-semibold text-brand-black sm:mb-4 sm:text-xl">
+              {section.title}
+            </h2>
 
             {section.paragraphs?.map((paragraph, index) => (
               <p
                 key={`${section.title}-p-${index}`}
-                className={`${index > 0 ? "mt-4 " : ""}text-gray-700 leading-relaxed`}
+                className={`${index > 0 ? "mt-4 " : ""}text-sm leading-relaxed text-gray-700 sm:text-base`}
               >
                 <LinkedText text={paragraph} />
               </p>
             ))}
 
             {section.definitionList ? (
-              <ul className="my-4 list-none space-y-2 pl-0 text-gray-700 leading-relaxed">
+              <ul className="my-4 list-none space-y-3 pl-0 text-sm leading-relaxed text-gray-700 sm:space-y-2 sm:text-base">
                 {section.definitionList.map((item) => (
                   <li key={item.label}>
                     <strong className="text-brand-black">{item.label}:</strong>{" "}
                     {item.href ? (
-                      <a href={item.href} className="underline underline-offset-2">
+                      <a href={item.href} className="break-all underline underline-offset-2">
                         {item.value}
                       </a>
                     ) : (
@@ -138,7 +140,7 @@ export default function TermsAndReturnsPage() {
             {section.afterBullets?.map((paragraph, index) => (
               <p
                 key={`${section.title}-ab-${index}`}
-                className={`${index > 0 ? "mt-4 " : ""}text-gray-700 leading-relaxed`}
+                className={`${index > 0 ? "mt-4 " : ""}text-sm leading-relaxed text-gray-700 sm:text-base`}
               >
                 <LinkedText text={paragraph} />
               </p>

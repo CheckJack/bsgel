@@ -87,11 +87,6 @@ export function BlogProductGridCards({ products, columns, preview = false }: Blo
               {priceLabel ? (
                 <p className="font-header text-sm font-medium leading-none text-pink-900">{priceLabel}</p>
               ) : null}
-              {product.outOfStock && (
-                <p className="font-header text-[11px] uppercase tracking-wide text-brand-black/45">
-                  {t("products.outOfStock")}
-                </p>
-              )}
             </div>
 
             <Link

@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     }
 
     const products = await db.product.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, hidden: false },
       select: PRODUCT_LIST_SELECT,
     });
 

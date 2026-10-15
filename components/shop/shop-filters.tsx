@@ -179,15 +179,29 @@ export function ShopFiltersDrawer({ filters, children, activeFilterTags, onClear
   if (!filters.showFilters) return null;
 
   return (
-    <div className="fixed inset-0 z-[120]">
+    <div
+      className={[
+        "fixed inset-0 z-[120]",
+        // Mobile: sit under the site header, full viewport width/height below it
+        "max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-[var(--site-header-height,113px)]",
+        "max-lg:h-[calc(100dvh-var(--site-header-height,113px))] max-lg:z-[1200]",
+      ].join(" ")}
+    >
       <button
         type="button"
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-black/40 max-lg:hidden"
         onClick={() => filters.setShowFilters(false)}
         aria-label={t("common.close")}
       />
-      <div className="absolute left-0 top-0 h-full w-full max-w-md overflow-y-auto bg-brand-white shadow-xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-champagne/20 bg-brand-white px-4 py-4 sm:px-6">
+      <div
+        className={[
+          "absolute left-0 top-0 flex h-full w-full flex-col bg-brand-white shadow-xl",
+          // Desktop: side panel; mobile: full width
+          "lg:max-w-md",
+          "max-lg:max-w-none",
+        ].join(" ")}
+      >
+        <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between border-b border-brand-champagne/20 bg-brand-white px-4 py-4 sm:px-6">
           <h2 className="text-xl font-medium text-brand-black">{t("shop.filters")}</h2>
           <button
             type="button"
@@ -199,7 +213,7 @@ export function ShopFiltersDrawer({ filters, children, activeFilterTags, onClear
           </button>
         </div>
 
-        <div className="px-4 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
           <ShopFiltersPanel
             filters={filters}
             onClearAll={onClearAll}
@@ -210,7 +224,7 @@ export function ShopFiltersDrawer({ filters, children, activeFilterTags, onClear
           </ShopFiltersPanel>
         </div>
 
-        <div className="sticky bottom-0 border-t border-brand-champagne/20 bg-brand-white px-4 py-3 sm:px-6">
+        <div className="sticky bottom-0 shrink-0 border-t border-brand-champagne/20 bg-brand-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <Button onClick={() => filters.setShowFilters(false)} className="w-full">
             {t("shop.apply")}
           </Button>

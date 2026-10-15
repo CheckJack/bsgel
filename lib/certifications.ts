@@ -19,6 +19,7 @@ export type PurchaseAccessCode =
   | "CERTIFICATION_INSUFFICIENT"
   | "USER_NOT_FOUND"
   | "PRODUCT_NOT_FOUND"
+  | "PRODUCT_HIDDEN"
   | "ACCESS_CHECK_FAILED"
 
 export type PurchaseAccessResult = {
@@ -134,7 +135,14 @@ export async function canUserPurchaseFromCategory(
       return { canPurchase: true }
     }
 
-    if (!user.certification) {
+    // Pending certification (uploaded cert awaiting admin approval) must NOT
+    // unlock professional categories — only approved certs do (certificateUrl null).
+    const certificationPending =
+      typeof user.certificateUrl === "string" && user.certificateUrl.trim() !== ""
+    const approvedCertification =
+      user.certification && !certificationPending ? user.certification : null
+
+    if (!approvedCertification) {
       const categoryWithRestrictions = await db.certificationCategory.findFirst({
         where: {
           categoryId,
@@ -155,7 +163,7 @@ export async function canUserPurchaseFromCategory(
       return { canPurchase: true }
     }
 
-    const canPurchase = user.certification.certificationCategories.some(
+    const canPurchase = approvedCertification.certificationCategories.some(
       (cc) => cc.categoryId === categoryId
     )
 
@@ -164,8 +172,8 @@ export async function canUserPurchaseFromCategory(
         canPurchase: false,
         code: "CERTIFICATION_INSUFFICIENT",
         categoryName: category?.name,
-        certificationName: user.certification.name,
-        error: `Your ${user.certification.name} certification does not allow purchasing from this category. Please contact support if you need access.`,
+        certificationName: approvedCertification.name,
+        error: `Your ${approvedCertification.name} certification does not allow purchasing from this category. Please contact support if you need access.`,
       }
     }
 
@@ -209,6 +217,14 @@ export async function canUserPurchaseProduct(
         canPurchase: false,
         code: "PRODUCT_NOT_FOUND",
         error: "Product not found",
+      }
+    }
+
+    if (product.hidden) {
+      return {
+        canPurchase: false,
+        code: "PRODUCT_HIDDEN",
+        error: "This product is not available",
       }
     }
 

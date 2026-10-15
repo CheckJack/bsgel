@@ -64,9 +64,11 @@ export type InvoiceData = {
   shippingAddress?: string | null;
   billingNif?: string | null;
   billingAddress?: string | null;
+  billingPostalCode?: string | null;
   paymentMethodLabel: string;
   items: InvoiceLineItem[];
   shippingAmount: number;
+  paymentFeeAmount?: number;
   taxAmount: number;
   taxRate?: number | null;
   total: number;
@@ -196,16 +198,37 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
     width: pageWidth,
   });
 
-  if (data.billingNif || data.billingAddress) {
+  if (data.billingNif || data.billingAddress || data.billingPostalCode) {
     const billingTop = cardTop + cardHeight + 28;
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor("#1a1a1a").text("Faturação / Billing", pageLeft, billingTop);
+    let y = billingTop;
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(9.5)
+      .fillColor("#1a1a1a")
+      .text("Faturação / Billing", pageLeft, y);
+    y += 14;
     doc.font("Helvetica").fontSize(9).fillColor("#555");
-    if (data.billingNif) doc.text(`NIF: ${data.billingNif}`, pageLeft + 92, billingTop, { width: pageWidth - 92 });
-    if (data.billingAddress) {
-      const firstLine = data.billingAddress.split("\n").filter(Boolean)[0];
-      if (firstLine) doc.text(firstLine, pageLeft, billingTop + 12, { width: pageWidth });
+    if (data.billingNif) {
+      doc.text(`NIF: ${data.billingNif}`, pageLeft, y, { width: pageWidth });
+      y = doc.y + 2;
     }
-    doc.y = billingTop + 26;
+    if (data.billingAddress) {
+      const lines = data.billingAddress
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      for (const line of lines) {
+        doc.text(line, pageLeft, y, { width: pageWidth });
+        y = doc.y + 1;
+      }
+    }
+    if (data.billingPostalCode) {
+      doc.text(`Código postal: ${data.billingPostalCode}`, pageLeft, y, {
+        width: pageWidth,
+      });
+      y = doc.y + 2;
+    }
+    doc.y = y + 4;
   }
 
   if (isProforma) {
@@ -259,9 +282,10 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
     0
   );
   let shippingAmount = Number(data.shippingAmount) || 0;
+  const paymentFeeAmount = Number(data.paymentFeeAmount) || 0;
   const totalAmount = Number(data.total) || 0;
-  if (shippingAmount <= 0 && totalAmount > productsSubtotal + 0.009) {
-    shippingAmount = Math.round((totalAmount - productsSubtotal) * 100) / 100;
+  if (shippingAmount <= 0 && totalAmount > productsSubtotal + paymentFeeAmount + 0.009) {
+    shippingAmount = Math.round((totalAmount - productsSubtotal - paymentFeeAmount) * 100) / 100;
   }
   const taxRate = data.taxRate != null && Number(data.taxRate) > 0 ? Number(data.taxRate) : 23;
 
@@ -274,6 +298,9 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
 
   writeTotalRow("Subtotal", num(productsSubtotal));
   writeTotalRow("Envio / Shipping", shippingAmount <= 0 ? "Grátis" : num(shippingAmount));
+  if (paymentFeeAmount > 0) {
+    writeTotalRow("Taxa pagamento / Fee", num(paymentFeeAmount));
+  }
   y += 4;
   writeTotalRow("Total", num(data.total), true, "#111");
   doc.font("Helvetica").fontSize(8).fillColor("#777");

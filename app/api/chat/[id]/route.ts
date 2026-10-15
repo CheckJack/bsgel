@@ -48,6 +48,9 @@ export async function PUT(
             name: true,
           },
         },
+        replies: {
+          orderBy: { createdAt: "asc" },
+        },
       },
     });
 

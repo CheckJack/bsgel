@@ -6,6 +6,12 @@ import {
   resolveOfflinePaymentCopy,
   saveOfflinePaymentDetails,
 } from "@/lib/checkout/resolve-offline-payment-copy";
+import {
+  getPaymentFeeConfig,
+  mergePaymentFeeConfig,
+  savePaymentFeeConfig,
+  type PaymentFeeConfig,
+} from "@/lib/checkout/payment-fees";
 
 export async function GET() {
   try {
@@ -14,7 +20,10 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const copy = await resolveOfflinePaymentCopy();
+    const [copy, fees] = await Promise.all([
+      resolveOfflinePaymentCopy(),
+      getPaymentFeeConfig(),
+    ]);
     return NextResponse.json({
       mbwayPhone: copy.details.mbwayPhone,
       bankAccountName: copy.details.bankAccountName,
@@ -23,6 +32,7 @@ export async function GET() {
       bankBic: copy.details.bankBic,
       mbwayHtml: copy.mbway,
       bankTransferHtml: copy.bankTransfer,
+      fees,
     });
   } catch (error) {
     console.error("admin offline-payment-instructions GET:", error);
@@ -72,17 +82,23 @@ export async function PUT(req: Request) {
       bankBic,
     });
 
+    let fees: PaymentFeeConfig = await getPaymentFeeConfig();
+    if (body.fees != null) {
+      fees = await savePaymentFeeConfig(mergePaymentFeeConfig(body.fees));
+    }
+
     await logAdminAction({
       userId: session.user.id,
       actionType: "UPDATE",
       resourceType: "SystemSettings",
-      description: "Updated offline payment instructions (MB Way / bank transfer)",
+      description: "Updated offline payment instructions (MB Way / bank transfer) and fees",
       details: {
         mbwayPhone: saved.details.mbwayPhone,
         bankAccountName: saved.details.bankAccountName,
         bankNameSet: Boolean(saved.details.bankName),
         bankIbanSet: Boolean(saved.details.bankIban),
         bankBicSet: Boolean(saved.details.bankBic),
+        fees,
       },
     });
 
@@ -95,6 +111,7 @@ export async function PUT(req: Request) {
       bankBic: saved.details.bankBic,
       mbwayHtml: saved.mbway,
       bankTransferHtml: saved.bankTransfer,
+      fees,
     });
   } catch (error) {
     console.error("admin offline-payment-instructions PUT:", error);

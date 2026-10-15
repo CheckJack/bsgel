@@ -179,9 +179,31 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
 
+    const clearMobileCartChrome = () => {
+      document.documentElement.style.removeProperty("--cart-drawer-top");
+      document.documentElement.style.removeProperty("--cart-drawer-height");
+    };
+
+    // Size the mobile cart to the *visible* viewport (Safari URL bar),
+    // same idea as the mobile menu — not 100lvh, which hides the footer CTAs.
     const syncMobileCartViewport = () => {
-      if (!window.matchMedia("(max-width: 1023px)").matches) return;
+      if (!window.matchMedia("(max-width: 1023px)").matches) {
+        clearMobileCartChrome();
+        return;
+      }
+
       syncIosViewportHeight();
+      const vv = window.visualViewport;
+      if (!vv) {
+        document.documentElement.style.setProperty("--cart-drawer-top", "0px");
+        document.documentElement.style.setProperty("--cart-drawer-height", "100dvh");
+        return;
+      }
+
+      const top = Math.round(vv.offsetTop || 0);
+      const height = Math.max(0, Math.round(vv.height));
+      document.documentElement.style.setProperty("--cart-drawer-top", `${top}px`);
+      document.documentElement.style.setProperty("--cart-drawer-height", `${height}px`);
     };
 
     syncMobileCartViewport();
@@ -190,6 +212,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     window.visualViewport?.addEventListener("scroll", syncMobileCartViewport, { passive: true });
 
     return () => {
+      clearMobileCartChrome();
       window.removeEventListener("resize", syncMobileCartViewport);
       window.visualViewport?.removeEventListener("resize", syncMobileCartViewport);
       window.visualViewport?.removeEventListener("scroll", syncMobileCartViewport);
@@ -225,7 +248,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-0 z-[1500] max-lg:ios-overlay-bleed"
+      className="pointer-events-none fixed inset-0 z-[1500] max-lg:inset-x-0 max-lg:bottom-auto max-lg:top-[var(--cart-drawer-top,0px)] max-lg:h-[var(--cart-drawer-height,100dvh)]"
       aria-hidden={!isVisible}
     >
       <div
@@ -237,7 +260,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       />
 
       <div
-        className={`pointer-events-none absolute inset-y-0 right-0 flex h-dvh max-w-full transform transition-transform duration-300 ease-out max-lg:inset-0 max-lg:h-full max-lg:min-h-[var(--ios-viewport-height,100lvh)] max-lg:w-full ${
+        className={`pointer-events-none absolute inset-y-0 right-0 flex h-dvh max-w-full transform transition-transform duration-300 ease-out max-lg:inset-0 max-lg:h-full max-lg:max-h-full max-lg:w-full ${
           isOpen && isVisible ? "pointer-events-auto translate-x-0" : "translate-x-full"
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -496,7 +519,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             </div>
 
             {isCartReady && session && itemCount > 0 && (
-              <div className="shrink-0 border-t border-gray-200 bg-white px-5 py-4 max-lg:pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+1.25rem))]">
+              <div className="shrink-0 border-t border-gray-200 bg-white px-5 py-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
                 <div className="mb-4 flex items-center justify-between">
                   <span className="text-sm font-medium text-brand-black">{t("cart.subtotal")}</span>
                   <span className="text-base font-semibold text-brand-black">{formatPrice(subtotal)}</span>

@@ -13,6 +13,7 @@ export async function saveCheckoutDetailsToUser(
     shippingAddressRaw?: string | null;
     billingNif?: string | null;
     billingAddress?: string | null;
+    billingPostalCode?: string | null;
   }
 ): Promise<void> {
   const fromStructured = input.structured
@@ -49,6 +50,7 @@ export async function saveCheckoutDetailsToUser(
     phone?: string;
     billingNif?: string | null;
     billingAddress?: string | null;
+    billingPostalCode?: string | null;
   } = {};
 
   if (fields) {
@@ -65,6 +67,10 @@ export async function saveCheckoutDetailsToUser(
   if (input.billingAddress !== undefined) {
     const v = input.billingAddress?.trim() ?? "";
     data.billingAddress = v === "" ? null : v;
+  }
+  if (input.billingPostalCode !== undefined) {
+    const v = input.billingPostalCode?.trim() ?? "";
+    data.billingPostalCode = v === "" ? null : v;
   }
 
   if (Object.keys(data).length === 0) return;

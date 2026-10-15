@@ -215,7 +215,7 @@ export default function CartPage() {
                 <span>{formatPrice(subtotal)}</span>
               </div>
               <div className="text-xs text-gray-500 italic">
-                Tax will be calculated at checkout based on your shipping address
+                {t("cart.taxAtCheckout")}
               </div>
               <div className="border-t pt-4 flex justify-between font-bold text-base sm:text-lg">
                 <span>{t("cart.total")}</span>

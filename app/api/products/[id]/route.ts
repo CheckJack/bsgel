@@ -33,6 +33,7 @@ export async function GET(
           images: true,
           featured: true,
           outOfStock: true,
+          hidden: true,
           stockQuantity: true,
           hemaFree: true,
           categoryId: true,
@@ -172,6 +173,14 @@ export async function GET(
       return NextResponse.json({ error: "Product not found" }, { status: 404 })
     }
 
+    // Hidden products: 404 for storefront; admins can still load for edit.
+    if ((product as { hidden?: boolean }).hidden) {
+      const session = await getServerSession(authOptions)
+      if (session?.user?.role !== "ADMIN") {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 })
+      }
+    }
+
     // Calculate review stats for this product
     let reviewCount = 0;
     let rating = 0;
@@ -303,7 +312,7 @@ export async function PATCH(
     }
 
     const body = await req.json()
-    const { id: newId, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, attributes, showcasingSections, stockQuantity } = body
+    const { id: newId, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, attributes, showcasingSections, stockQuantity } = body
 
     // Handle ID change - must check for duplicates first
     if (newId !== undefined && typeof newId === "string" && newId.trim().length > 0) {
@@ -351,6 +360,7 @@ export async function PATCH(
       }
     }
     if (featured !== undefined) updateData.featured = featured
+    if (hidden !== undefined) updateData.hidden = Boolean(hidden)
     // Product tags are mutually exclusive - only one can be set at a time
     // Only add these fields if columns exist in database (will be removed if they don't exist)
     if (stockQuantity !== undefined && stockQuantity !== null) {
@@ -433,6 +443,7 @@ export async function PATCH(
                   images: true,
                   featured: true,
                   outOfStock: true,
+                  hidden: true,
                   hemaFree: true,
                   categoryId: true,
                   attributes: true,
@@ -487,6 +498,10 @@ export async function PATCH(
                 featured: updateDataScalars.featured ?? currentProduct.featured,
                 outOfStock:
                   updateDataScalars.outOfStock ?? currentProduct.outOfStock,
+                hidden:
+                  updateDataScalars.hidden !== undefined
+                    ? Boolean(updateDataScalars.hidden)
+                    : currentProduct.hidden,
                 hemaFree: updateDataScalars.hemaFree ?? currentProduct.hemaFree,
                 stockQuantity: currentProduct.stockQuantity,
                 categoryId:

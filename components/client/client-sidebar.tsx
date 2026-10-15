@@ -15,6 +15,7 @@ import {
   Menu,
   Award,
   Tag,
+  ShieldCheck,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { signOutToLogin } from "@/lib/auth-client";
@@ -51,6 +52,12 @@ export function ClientSidebar({ isMobileOpen, onMobileClose }: ClientSidebarProp
     {
       title: t("clientPanel.sidebar.account"),
       items: [
+        {
+          title: t("clientPanel.sidebar.accountStatus"),
+          href: "/dashboard/account-status",
+          icon: ShieldCheck,
+          badge: null,
+        },
         {
           title: t("clientPanel.sidebar.orderHistory"),
           href: "/dashboard/orders",

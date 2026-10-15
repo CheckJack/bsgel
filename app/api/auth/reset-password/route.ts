@@ -39,7 +39,10 @@ export async function POST(req: Request) {
     });
 
     if (!record) {
-      return NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid or expired reset link", code: "INVALID_RESET_LINK" },
+        { status: 400 }
+      );
     }
 
     const hashedPassword = await hash(password, 10);
@@ -62,9 +65,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, message: "Password updated successfully" });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid input", code: "INVALID_INPUT" }, { status: 400 });
     }
     console.error("reset-password error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error", code: "INTERNAL_ERROR" }, { status: 500 });
   }
 }

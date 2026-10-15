@@ -31,12 +31,15 @@ export default function NewCouponPage() {
     minPurchaseAmount: "",
     maxDiscountAmount: "",
     minPurchaseIncludesDelivery: false,
+    freeShipping: false,
     usageLimit: "",
     userUsageLimit: "",
     validFrom: new Date().toISOString().slice(0, 16), // Format: YYYY-MM-DDTHH:mm
     validUntil: "",
     isActive: true,
     includedProducts: [] as string[],
+    /** Max discountable qty per included product (empty = unlimited). */
+    includedProductLimits: {} as Record<string, string>,
     excludedProducts: [] as string[],
     includedCategories: [] as string[],
     excludedCategories: [] as string[],
@@ -96,10 +99,18 @@ export default function NewCouponPage() {
       return;
     }
 
-    // Validate discount value
-    const discountValueNum = parseFloat(formData.discountValue)
-    if (!formData.discountValue || isNaN(discountValueNum) || discountValueNum <= 0) {
-      setError("Discount value must be a positive number");
+    // Validate discount value (0 OK for free-shipping-only coupons)
+    const discountValueNum = parseFloat(formData.discountValue || "0")
+    if (
+      isNaN(discountValueNum) ||
+      discountValueNum < 0 ||
+      (discountValueNum === 0 && !formData.freeShipping)
+    ) {
+      setError(
+        formData.freeShipping
+          ? "Discount value must be zero or positive"
+          : "Discount value must be a positive number, or enable free shipping"
+      );
       return;
     }
 
@@ -180,6 +191,7 @@ export default function NewCouponPage() {
           ? parseFloat(formData.maxDiscountAmount)
           : null,
         minPurchaseIncludesDelivery: formData.minPurchaseIncludesDelivery,
+        freeShipping: formData.freeShipping,
         usageLimit: formData.usageLimit ? parseInt(formData.usageLimit) : null,
         userUsageLimit: formData.userUsageLimit
           ? parseInt(formData.userUsageLimit)
@@ -188,6 +200,17 @@ export default function NewCouponPage() {
         validUntil: formData.validUntil || null,
         isActive: formData.isActive,
         includedProducts: formData.includedProducts,
+        includedProductLimits: Object.fromEntries(
+          formData.includedProducts
+            .map((id) => {
+              const raw = formData.includedProductLimits[id]?.trim();
+              if (!raw) return null;
+              const n = parseInt(raw, 10);
+              if (!Number.isFinite(n) || n <= 0) return null;
+              return [id, n] as const;
+            })
+            .filter(Boolean) as Array<[string, number]>
+        ),
         excludedProducts: formData.excludedProducts,
         includedCategories: formData.includedCategories,
         excludedCategories: formData.excludedCategories,
@@ -399,6 +422,22 @@ export default function NewCouponPage() {
                     Include delivery cost in minimum purchase amount
                   </span>
                 </label>
+                <label className="flex items-center gap-2 mt-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.freeShipping}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        freeShipping: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-xs text-gray-600 dark:text-gray-400">
+                    Offer free shipping (portes a 0€ when this coupon is applied)
+                  </span>
+                </label>
               </div>
 
               <div>
@@ -557,34 +596,63 @@ export default function NewCouponPage() {
                   ))}
                 </select>
                 {formData.includedProducts.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2 space-y-2">
                     {formData.includedProducts.map((productId) => {
                       const product = products.find(p => p.id === productId);
                       return product ? (
-                        <span
+                        <div
                           key={productId}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded text-xs"
+                          className="flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950"
                         >
-                          {product.name}
+                          <span className="min-w-0 flex-1 text-xs font-medium text-blue-900 dark:text-blue-100">
+                            {product.name}
+                          </span>
+                          <label className="flex items-center gap-1 text-[11px] text-blue-800 dark:text-blue-200">
+                            Max qty
+                            <Input
+                              type="number"
+                              min={1}
+                              step={1}
+                              placeholder="∞"
+                              value={formData.includedProductLimits[productId] || ""}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  includedProductLimits: {
+                                    ...formData.includedProductLimits,
+                                    [productId]: e.target.value.replace(/[^\d]/g, ""),
+                                  },
+                                })
+                              }
+                              className="h-8 w-16 px-2 text-xs"
+                            />
+                          </label>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const nextLimits = { ...formData.includedProductLimits };
+                              delete nextLimits[productId];
                               setFormData({
                                 ...formData,
-                                includedProducts: formData.includedProducts.filter(id => id !== productId),
-                              })
-                            }
-                            className="hover:text-blue-600"
+                                includedProducts: formData.includedProducts.filter(
+                                  (id) => id !== productId
+                                ),
+                                includedProductLimits: nextLimits,
+                              });
+                            }}
+                            className="text-blue-700 hover:text-blue-900 dark:text-blue-200"
+                            aria-label={`Remove ${product.name}`}
                           >
-                            <X className="h-3 w-3" />
+                            <X className="h-3.5 w-3.5" />
                           </button>
-                        </span>
+                        </div>
                       ) : null;
                     })}
                   </div>
                 )}
                 <p className="mt-1 text-xs text-gray-500">
-                  Only these products will be eligible for the coupon. Leave empty to allow all products.
+                  Discount applies only to these products (cart may include others). Optional max qty
+                  per product limits how many units get the discount. Leave empty for unlimited.
                 </p>
               </div>
 
@@ -597,10 +665,13 @@ export default function NewCouponPage() {
                   onChange={(e) => {
                     const productId = e.target.value;
                     if (productId && !formData.excludedProducts.includes(productId)) {
+                      const nextLimits = { ...formData.includedProductLimits };
+                      delete nextLimits[productId];
                       setFormData({
                         ...formData,
                         excludedProducts: [...formData.excludedProducts, productId],
                         includedProducts: formData.includedProducts.filter(id => id !== productId),
+                        includedProductLimits: nextLimits,
                       });
                     }
                     e.target.value = "";

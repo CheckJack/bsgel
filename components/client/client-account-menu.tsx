@@ -5,11 +5,14 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { signOutToLogin } from "@/lib/auth-client";
 import { LogOut } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import { useClientNavSections, type ClientNavItem } from "@/components/client/use-client-nav-sections";
-import { headerNavActionClass } from "@/components/layout/header-nav-actions";
+import {
+  headerNavActionClass,
+  headerNavBadgeClass,
+} from "@/components/layout/header-nav-actions";
 
 const linkClassName =
   "font-header flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand-black transition-colors hover:bg-black/5 hover:text-brand-champagne-dark";
@@ -25,12 +28,36 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
   const { t } = useLanguage();
   const { sections } = useClientNavSections();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const setOpen = (open: boolean) => {
     setMenuOpen(open);
     onOpenChange?.(open);
   };
   const closeMenu = () => setOpen(false);
+
+  useEffect(() => {
+    if (!session?.user || session.user.role === "ADMIN") return;
+
+    const fetchUnread = async () => {
+      try {
+        const response = await fetch("/api/notifications");
+        if (!response.ok) {
+          setUnreadCount(0);
+          return;
+        }
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : [];
+        setUnreadCount(list.filter((n: { read?: boolean }) => !n.read).length);
+      } catch {
+        setUnreadCount(0);
+      }
+    };
+
+    void fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, [session?.user, session?.user?.role]);
 
   const isItemActive = (item: ClientNavItem) => {
     if (!item.href) return false;
@@ -39,6 +66,9 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
       (item.href !== "/dashboard" && pathname?.startsWith(`${item.href}/`))
     );
   };
+
+  const isNotificationsItem = (item: ClientNavItem) =>
+    item.href === "/dashboard/notifications";
 
   const renderNavItem = (item: ClientNavItem, nested = false) => {
     const Icon = item.icon;
@@ -56,6 +86,8 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
 
     if (!item.href) return null;
 
+    const showCount = isNotificationsItem(item) && unreadCount > 0;
+
     return (
       <Link
         key={item.href}
@@ -70,7 +102,12 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
         onClick={closeMenu}
       >
         <Icon className="size-4 shrink-0 opacity-70" aria-hidden />
-        <span>{item.title}</span>
+        <span className="flex-1">{item.title}</span>
+        {showCount && (
+          <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-brand-champagne px-1.5 py-0.5 text-[10px] font-medium leading-none text-brand-white">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
       </Link>
     );
   };
@@ -109,7 +146,7 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
         type="button"
         className={cn(
           headerNavActionClass,
-          "overflow-hidden p-0 text-sm font-semibold text-brand-champagne-dark"
+          "relative overflow-hidden p-0 text-sm font-semibold text-brand-champagne-dark"
         )}
         aria-haspopup="true"
         aria-expanded={menuOpen}
@@ -118,6 +155,12 @@ export function ClientAccountMenu({ className, onOpenChange }: ClientAccountMenu
       >
         {avatarContent}
       </button>
+      {/* Badge outside overflow-hidden button so it isn’t clipped — mobile only */}
+      {unreadCount > 0 && (
+        <span className={cn(headerNavBadgeClass, "pointer-events-none lg:hidden")}>
+          {unreadCount > 9 ? "9+" : unreadCount}
+        </span>
+      )}
 
       <div
         className={cn(

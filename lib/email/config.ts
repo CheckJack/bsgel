@@ -8,20 +8,33 @@ export function isEmailConfigured(): boolean {
   return Boolean(user && pass);
 }
 
-/** Live shop origin for buttons and reset links (not WordPress). */
+/** Server/auth origin (NextAuth callbacks). */
 export const APP_URL = (
   process.env.NEXTAUTH_URL ||
   "http://localhost:3000"
 ).replace(/\/$/, "");
 
-/** Brand URL shown in email footers. */
-export const EMAIL_BRAND_URL = (
-  process.env.EMAIL_SITE_URL ||
-  "https://biosculpture.pt"
-).replace(/\/$/, "");
+/** Public shop origin for email footers and CTAs (must match the live site). */
+function resolvePublicSiteUrl(): string {
+  return (
+    process.env.EMAIL_SITE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.NEXTAUTH_URL?.trim() ||
+    "https://biosculpture.pt"
+  ).replace(/\/$/, "");
+}
 
-/** Functional site origin used in email CTAs. */
-export const SITE_URL = APP_URL;
+/** Brand URL shown in email footers. */
+export const EMAIL_BRAND_URL = resolvePublicSiteUrl();
+
+/** Absolute origin for links in transactional emails. */
+export const SITE_URL = resolvePublicSiteUrl();
+
+/** Build absolute URL for email buttons and deep links. */
+export function emailPath(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${SITE_URL}${normalized}`;
+}
 
 export const CRON_SECRET = process.env.CRON_SECRET || "";
 
@@ -44,3 +57,22 @@ export const OFFLINE_PAYMENT_EXPIRY_DAYS = Number(
 
 /** Re-send cart abandonment at most once per this many days. */
 export const ABANDONMENT_RESEND_DAYS = Number(process.env.ABANDONMENT_RESEND_DAYS || 30);
+
+/** Single inbox for new-order admin alerts (not every ADMIN user). */
+export const ADMIN_ORDER_EMAIL = (
+  process.env.ADMIN_ORDER_EMAIL ||
+  "info.biosculptureportugal@gmail.com"
+).trim();
+
+/** Inbox for contact-form submissions (defaults to same ops Gmail). */
+export const CONTACT_INBOX_EMAIL = (
+  process.env.CONTACT_INBOX_EMAIL ||
+  process.env.ADMIN_ORDER_EMAIL ||
+  "info.biosculptureportugal@gmail.com"
+).trim();
+
+/** Public-facing support address shown on the site (mailto / footer). */
+export const PUBLIC_CONTACT_EMAIL = (
+  process.env.PUBLIC_CONTACT_EMAIL ||
+  "info@biosculpture.pt"
+).trim();

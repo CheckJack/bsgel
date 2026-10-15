@@ -65,6 +65,7 @@ export async function GET(
         const frequentlyBoughtProducts = await db.product.findMany({
           where: {
             id: { in: frequentlyBoughtProductIds },
+            hidden: false,
           },
           include: {
             category: true,
@@ -122,6 +123,7 @@ export async function GET(
         where: {
           categoryId: product.categoryId,
           id: { notIn: Array.from(productIds) }, // Exclude already included products
+          hidden: false,
         },
         include: {
           category: true,
@@ -176,6 +178,7 @@ export async function GET(
         where: {
           featured: true,
           id: { notIn: Array.from(productIds) },
+          hidden: false,
         },
         include: {
           category: true,

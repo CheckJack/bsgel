@@ -7,6 +7,7 @@ import { LanguageProvider } from "@/contexts/language-context";
 import { ToastContainer } from "@/components/ui/toast";
 import { CartStockToastBridge } from "@/components/stock/cart-stock-toast-bridge";
 import { IosViewportSync } from "@/components/layout/ios-viewport-sync";
+import { ScrollToTop } from "@/components/layout/scroll-to-top";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <LanguageProvider>
           <CartProvider>
             <IosViewportSync />
+            <ScrollToTop />
             <CartStockToastBridge />
             {children}
             <ToastContainer />

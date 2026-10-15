@@ -85,6 +85,30 @@ export function resolveNotificationCopy(
     };
   }
 
+  if (asString(metadata.kind).toUpperCase() === "CERTIFICATION_CHANGED") {
+    const previousName = asString(metadata.previousCertificationName || metadata.previousName);
+    return {
+      title: t("inApp.certificationChangedTitle"),
+      message: previousName
+        ? t("inApp.certificationChangedMessage", {
+            previousName,
+            certName: certName || t("inApp.yourCertification"),
+          })
+        : t("inApp.certificationAssignedMessage", {
+            certName: certName || t("inApp.yourCertification"),
+          }),
+    };
+  }
+
+  if (asString(metadata.kind).toUpperCase() === "CERTIFICATION_REMOVED") {
+    return {
+      title: t("inApp.certificationRemovedTitle"),
+      message: t("inApp.certificationRemovedMessage", {
+        certName: certName || t("inApp.yourCertification"),
+      }),
+    };
+  }
+
   if (asString(metadata.kind).toUpperCase() === "CERTIFICATION_REJECTED") {
     const reason = asString(metadata.reason) || notification.message;
     return {
@@ -290,6 +314,18 @@ export function resolveNotificationCopy(
       message: t("inApp.newChatMessage", {
         name: customerName || customerEmail || t("inApp.customer"),
       }),
+    };
+  }
+
+  if (
+    titleLower.includes("chat reply") ||
+    titleLower.includes("nova resposta do suporte") ||
+    titleLower.includes("new reply from support")
+  ) {
+    const preview = asString(metadata.preview) || notification.message;
+    return {
+      title: t("inApp.chatReplyTitle"),
+      message: t("inApp.chatReplyMessage", { preview }),
     };
   }
 

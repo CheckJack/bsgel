@@ -301,7 +301,10 @@ export async function listChatMessages(): Promise<AdminAiToolResult> {
   const messages = await db.chatMessage.findMany({
     orderBy: { createdAt: "desc" },
     take: 20,
-    include: { user: { select: { name: true, email: true } } },
+    include: {
+      user: { select: { name: true, email: true } },
+      replies: { orderBy: { createdAt: "asc" }, take: 20 },
+    },
   });
   return { success: true, data: messages };
 }

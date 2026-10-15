@@ -72,15 +72,16 @@ export async function getProductSeoByParam(param: string) {
     image: true,
     images: true,
     outOfStock: true,
+    hidden: true,
     updatedAt: true,
     category: { select: { id: true, name: true, slug: true } },
   } as const;
 
   const bySlug = await db.product.findUnique({ where: { slug: key }, select });
-  if (bySlug) return { product: bySlug, matchedBy: "slug" as const };
+  if (bySlug && !bySlug.hidden) return { product: bySlug, matchedBy: "slug" as const };
 
   const byId = await db.product.findUnique({ where: { id: key }, select });
-  if (byId) return { product: byId, matchedBy: "id" as const };
+  if (byId && !byId.hidden) return { product: byId, matchedBy: "id" as const };
 
   return null;
 }

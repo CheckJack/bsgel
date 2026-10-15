@@ -15,7 +15,19 @@ type SendEmailOptions = {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
   attachments?: EmailAttachment[];
+  /**
+   * Auth / sensitive CTAs: ask Brevo not to rewrite links through sendibt*.
+   * Applied via API `trackingClick: false` and SMTP X-Mailin-Track-* headers.
+   */
+  disableClickTracking?: boolean;
+};
+
+const BREVO_DISABLE_CLICK_TRACKING_HEADERS: Record<string, string> = {
+  "X-Mailin-Track": "false",
+  "X-Mailin-Track-Clicks": "false",
+  "X-Mailin-Track-Opens": "false",
 };
 
 type ParsedFrom = { name?: string; email: string };
@@ -45,6 +57,7 @@ function stripHtml(html: string): string {
 function getInlineLogoAttachment(): EmailAttachment | null {
   const candidates = [
     path.join(process.cwd(), "public", "email-logo.png"),
+    path.join(process.cwd(), "public", "email-logo-transparent.png"),
     path.join(process.cwd(), "public", "bio-sculpture-black.png"),
   ];
   for (const file of candidates) {
@@ -64,7 +77,13 @@ function getInlineLogoAttachment(): EmailAttachment | null {
   return null;
 }
 
-/** Send via Brevo Transactional API (preferred). */
+function hasSmtpCredentials(): boolean {
+  const user = process.env.BREVO_SMTP_LOGIN || process.env.SMTP_USER;
+  const pass = process.env.BREVO_SMTP_KEY || process.env.SMTP_PASS;
+  return Boolean(user && pass);
+}
+
+/** Send via Brevo Transactional API (no CID inline logo support). */
 async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
   const apiKey = process.env.BREVO_API_KEY?.trim();
   if (!apiKey) return false;
@@ -82,6 +101,16 @@ async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
     htmlContent: opts.html,
     textContent: text,
   };
+
+  if (opts.disableClickTracking) {
+    // Brevo support: keep original URLs on password-reset / auth CTAs.
+    payload.trackingClick = false;
+    payload.headers = { ...BREVO_DISABLE_CLICK_TRACKING_HEADERS };
+  }
+
+  if (opts.replyTo?.trim()) {
+    payload.replyTo = { email: opts.replyTo.trim() };
+  }
 
   if (opts.attachments?.length) {
     payload.attachment = opts.attachments.map((a) => ({
@@ -109,7 +138,7 @@ async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
   return true;
 }
 
-/** Send via SMTP — defaults to Brevo relay when host unset but SMTP creds exist. */
+/** Send via SMTP — embeds logo as CID inline attachment. */
 async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
   const user = process.env.BREVO_SMTP_LOGIN || process.env.SMTP_USER;
   const pass = process.env.BREVO_SMTP_KEY || process.env.SMTP_PASS;
@@ -136,6 +165,10 @@ async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
     subject: opts.subject,
     html: opts.html,
     text: opts.text || stripHtml(opts.html),
+    ...(opts.replyTo?.trim() ? { replyTo: opts.replyTo.trim() } : {}),
+    ...(opts.disableClickTracking
+      ? { headers: { ...BREVO_DISABLE_CLICK_TRACKING_HEADERS } }
+      : {}),
     attachments: [
       ...(logo
         ? [
@@ -153,7 +186,9 @@ async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
         content: a.content,
         contentType: a.contentType || "application/pdf",
         cid: a.cid,
-        contentDisposition: a.contentDisposition || ("attachment" as const),
+        contentDisposition:
+          a.contentDisposition ||
+          (a.cid ? ("inline" as const) : ("attachment" as const)),
       })) ?? []),
     ],
   });
@@ -162,22 +197,26 @@ async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
 }
 
 /**
- * Sends transactional email via Brevo (API preferred, SMTP fallback).
- * If neither is configured, logs and returns false (dev-safe).
+ * Sends transactional email via Brevo.
+ * Prefers SMTP so the brand logo embeds as CID.
  */
 export async function sendEmail(opts: SendEmailOptions): Promise<boolean> {
   const { to, subject } = opts;
 
   try {
+    if (hasSmtpCredentials()) {
+      try {
+        const smtpOk = await sendViaSmtp(opts);
+        if (smtpOk) return true;
+      } catch (err) {
+        console.warn("[email] SMTP send failed, trying Brevo API:", err);
+      }
+    }
+
     if (process.env.BREVO_API_KEY?.trim()) {
       const ok = await sendViaBrevoApi(opts);
       if (ok) return true;
-      console.warn("[email] Brevo API send failed; not falling back to SMTP for same message");
-      return false;
     }
-
-    const smtpOk = await sendViaSmtp(opts);
-    if (smtpOk) return true;
 
     console.log("[email] Brevo/SMTP not configured — skipped:", { to, subject });
     return false;

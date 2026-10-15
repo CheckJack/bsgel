@@ -138,20 +138,18 @@ export function handleApiError(error: any, context: string): void {
 }
 
 /**
- * Shows a loading toast that can be manually closed
- * Returns the toast ID for later closing (currently not used but available for future)
+ * Shows a loading toast that stays until dismissed (duration 0).
+ * Returns the toast ID for closeLoadingToast().
  */
 export function showLoadingToast(message: string = "Processing..."): string {
   const toastFn = require("@/components/ui/toast").toast;
-  return toastFn(message, "info", 0); // 0 = don't auto-close
+  return toastFn(message, "info", 0);
 }
 
-/**
- * Closes a loading toast by ID (if needed in future)
- * Currently toasts auto-close, but this is for future extensibility
- */
+/** Closes a toast by ID (e.g. loading toast from showLoadingToast). */
 export function closeLoadingToast(toastId: string): void {
-  // Future implementation if needed
+  const { dismissToast } = require("@/components/ui/toast");
+  dismissToast(toastId);
 }
 
 /**

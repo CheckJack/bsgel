@@ -2,11 +2,30 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { ManualPaymentReviewStatus, NotificationType, ShopPaymentMethod } from "@prisma/client"
+import {
+  ManualPaymentReviewStatus,
+  NotificationType,
+  OrderStatus,
+  ShopPaymentMethod,
+} from "@prisma/client"
 import { applyRewardsAfterManualPaymentConfirmed } from "@/lib/manual-order-rewards"
 import { maybeSendOrderConfirmation } from "@/lib/email/order-confirmation"
+import { sendOrderShippedEmail } from "@/lib/email/order-emails"
 import { confirmTrainingBookings } from "@/lib/cart-training"
 import { releaseOrderReservations } from "@/lib/order-reservations"
+
+function normalizeTrackingUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
 
 const ORDER_DETAIL_INCLUDE = {
   items: {
@@ -86,7 +105,8 @@ export async function PATCH(
     }
 
     const body = await req.json()
-    const { status, trackingNumber, carrier, estimatedDelivery, manualPaymentAction } = body
+    const { status, trackingUrl: trackingUrlRaw, manualPaymentAction } = body
+    const trackingUrl = normalizeTrackingUrl(trackingUrlRaw)
 
     // Get the order first to check ownership and current status
     const existingOrder = await db.order.findUnique({
@@ -252,6 +272,34 @@ export async function PATCH(
     }
 
     if (existingOrder.status === status) {
+      // Allow updating tracking URL while already SHIPPED
+      if (status === "SHIPPED" && trackingUrl && trackingUrl !== existingOrder.trackingUrl) {
+        const updated = await db.order.update({
+          where: { id },
+          data: { trackingUrl },
+          include: ORDER_DETAIL_INCLUDE,
+        })
+        if (!existingOrder.shippedEmailSentAt && existingOrder.user?.email) {
+          try {
+            const emailed = await sendOrderShippedEmail({
+              to: existingOrder.user.email,
+              name: existingOrder.user.name,
+              orderId: id,
+              trackingUrl,
+            })
+            if (emailed) {
+              await db.order.update({
+                where: { id },
+                data: { shippedEmailSentAt: new Date() },
+              })
+            }
+          } catch (emailError) {
+            console.error("Failed to send shipped email:", emailError)
+          }
+        }
+        return NextResponse.json(updated)
+      }
+
       const unchanged = await db.order.findUnique({
         where: { id },
         include: ORDER_DETAIL_INCLUDE,
@@ -259,7 +307,21 @@ export async function PATCH(
       return NextResponse.json(unchanged)
     }
 
-    const updateData = { status }
+    if (status === "SHIPPED") {
+      if (!trackingUrl) {
+        return NextResponse.json(
+          { error: "Tracking URL is required when marking an order as shipped" },
+          { status: 400 }
+        )
+      }
+    }
+
+    const updateData: { status: OrderStatus; trackingUrl?: string } = {
+      status: status as OrderStatus,
+    }
+    if (status === "SHIPPED" && trackingUrl) {
+      updateData.trackingUrl = trackingUrl
+    }
 
     const order = await db.order.update({
       where: { id },
@@ -284,7 +346,9 @@ export async function PATCH(
       if (status === "SHIPPED") {
         notificationType = "ORDER_SHIPPED"
         title = "Order Shipped"
-        message = `Great news! Your order #${id.slice(0, 8)} has been shipped and is on its way.`
+        message = trackingUrl
+          ? `Great news! Your order #${id.slice(0, 8)} has been shipped. Track it here: ${trackingUrl}`
+          : `Great news! Your order #${id.slice(0, 8)} has been shipped and is on its way.`
       } else if (status === "DELIVERED") {
         notificationType = "ORDER_DELIVERED"
         title = "Order Delivered"
@@ -303,9 +367,32 @@ export async function PATCH(
           metadata: {
             orderId: id,
             orderStatus: status,
+            ...(trackingUrl ? { trackingUrl } : {}),
           },
         },
       })
+    }
+
+    if (status === "SHIPPED" && trackingUrl && !existingOrder.shippedEmailSentAt) {
+      const to = existingOrder.user?.email
+      if (to) {
+        try {
+          const emailed = await sendOrderShippedEmail({
+            to,
+            name: existingOrder.user?.name,
+            orderId: id,
+            trackingUrl,
+          })
+          if (emailed) {
+            await db.order.update({
+              where: { id },
+              data: { shippedEmailSentAt: new Date() },
+            })
+          }
+        } catch (emailError) {
+          console.error("Failed to send shipped email:", emailError)
+        }
+      }
     }
 
     return NextResponse.json(order)

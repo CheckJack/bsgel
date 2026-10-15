@@ -3,27 +3,43 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Elements, CardElement, CardNumberElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import {
+  CardElement,
+  CardNumberElement,
+  Elements,
+  useElements,
+  useStripe,
+} from "@stripe/react-stripe-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, toast } from "@/lib/utils";
 import { useCart } from "@/contexts/cart-context";
 import { useLanguage } from "@/contexts/language-context";
 import Image from "next/image";
 import { getStripe } from "@/lib/stripe-browser";
-import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import type { CheckoutPaymentChoice } from "@/components/checkout/payment-method-brands";
 import type { OfflinePaymentDetails } from "@/lib/checkout/offline-payment-instructions";
+import {
+  calculatePaymentFee,
+  checkoutChoiceToPaymentMethod,
+  DEFAULT_PAYMENT_FEE_CONFIG,
+  type PaymentFeeConfig,
+} from "@/lib/checkout/payment-fees";
 import {
   parseStoredShippingAddress,
   splitFullName,
   type CheckoutShippingFields,
 } from "@/lib/checkout/checkout-address";
+import {
+  PORTUGAL_COUNTRY_NAME,
+  formatPortugalPostalCode,
+  maskPortugalPostalCodeInput,
+  type PortugalShippingErrorCode,
+} from "@/lib/checkout/portugal-shipping";
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price";
-
-import { PaymentMethodModal } from "@/components/checkout/payment-method-modal";
+import { PaymentMethodSection } from "@/components/checkout/payment-method-section";
 
 interface ShippingAddress {
   firstName: string;
@@ -56,7 +72,7 @@ function CheckoutForm() {
     city: "",
     postalCode: "",
     district: "",
-    country: "Portugal",
+    country: PORTUGAL_COUNTRY_NAME,
   });
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState("");
@@ -65,6 +81,7 @@ function CheckoutForm() {
     code: string;
     discountAmount: string;
     description?: string;
+    freeShipping?: boolean;
   } | null>(null);
   const [couponError, setCouponError] = useState("");
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
@@ -73,15 +90,19 @@ function CheckoutForm() {
     shippingZone: string;
     isFreeShipping: boolean;
   } | null>(null);
+  const [shippingError, setShippingError] = useState("");
   const [isCalculatingShipping, setIsCalculatingShipping] = useState(false);
   const [billingNif, setBillingNif] = useState("");
   const [billingAddress, setBillingAddress] = useState("");
+  const [billingPostalCode, setBillingPostalCode] = useState("");
   type PaymentChoice = CheckoutPaymentChoice;
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>("CARD");
   const [offlineDetails, setOfflineDetails] = useState<OfflinePaymentDetails | null>(null);
   const [offlineExpiryDays, setOfflineExpiryDays] = useState(5);
+  const [paymentFees, setPaymentFees] = useState<PaymentFeeConfig>({
+    ...DEFAULT_PAYMENT_FEE_CONFIG,
+  });
   const [showAllOrderItems, setShowAllOrderItems] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   useEffect(() => {
     fetch("/api/checkout/offline-payment-copy")
@@ -98,6 +119,17 @@ function CheckoutForm() {
         }
         if (typeof d?.expiryDays === "number") {
           setOfflineExpiryDays(d.expiryDays);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/checkout/payment-fees")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.fees) {
+          setPaymentFees({ ...DEFAULT_PAYMENT_FEE_CONFIG, ...d.fees });
         }
       })
       .catch(() => {});
@@ -140,7 +172,7 @@ function CheckoutForm() {
           city: prev.city || saved.city || "",
           postalCode: prev.postalCode || saved.postalCode || "",
           district: prev.district || saved.district || "",
-          country: saved.country || prev.country || "Portugal",
+          country: PORTUGAL_COUNTRY_NAME,
         }));
 
         if (user?.billingNif) {
@@ -148,6 +180,11 @@ function CheckoutForm() {
         }
         if (user?.billingAddress) {
           setBillingAddress((prev) => prev || String(user.billingAddress));
+        }
+        if (user?.billingPostalCode) {
+          setBillingPostalCode((prev) =>
+            prev || maskPortugalPostalCodeInput(String(user.billingPostalCode))
+          );
         }
       } catch (error) {
         console.error("Failed to load saved address:", error);
@@ -179,6 +216,21 @@ function CheckoutForm() {
       year: "numeric",
     });
 
+  const shippingErrorFromCode = (code?: string) => {
+    switch (code as PortugalShippingErrorCode | undefined) {
+      case "COUNTRY_NOT_PORTUGAL":
+        return t("checkout.portugalOnlyDelivery");
+      case "INVALID_POSTAL_CODE":
+        return t("checkout.invalidPostalCode");
+      case "NO_SHIPPING_ZONE":
+        return t("checkout.noShippingZone");
+      case "POSTAL_REQUIRED":
+        return t("checkout.postalRequired");
+      default:
+        return t("checkout.invalidPostalCode");
+    }
+  };
+
   // Calculate shipping when postal code or subtotal changes
   useEffect(() => {
     const calculateShippingForPostalCode = async () => {
@@ -186,16 +238,20 @@ function CheckoutForm() {
       const discount = appliedCoupon ? parseFloat(appliedCoupon.discountAmount) : 0;
       const subtotalAfterDiscount = Math.max(0, subtotal - discount);
 
-      if (!shippingAddress.postalCode || items.length === 0) {
+      if (!shippingAddress.postalCode || (items.length === 0 && trainingItems.length === 0)) {
         setShippingInfo(null);
+        setShippingError("");
         return;
       }
 
-      // Extract postal code (handle both "XXXX-XXX" and "XXXXXXX" formats)
-      const postalCode = shippingAddress.postalCode.replace(/\D/g, "").slice(0, 7);
-      
-      if (postalCode.length < 7) {
+      const formatted = formatPortugalPostalCode(shippingAddress.postalCode);
+      if (!formatted) {
         setShippingInfo(null);
+        // Only show error once the user has typed a full-looking code
+        const digits = shippingAddress.postalCode.replace(/\D/g, "");
+        setShippingError(
+          digits.length >= 7 ? t("checkout.invalidPostalCode") : ""
+        );
         return;
       }
 
@@ -206,25 +262,30 @@ function CheckoutForm() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             subtotal: subtotalAfterDiscount,
-            postalCode: shippingAddress.postalCode,
+            postalCode: formatted,
+            country: PORTUGAL_COUNTRY_NAME,
           }),
         });
         if (shipRes.ok) {
           const data = await shipRes.json();
           setShippingInfo(data);
+          setShippingError("");
         } else {
-          console.error("Failed to calculate shipping");
+          const errJson = await shipRes.json().catch(() => ({} as { code?: string }));
           setShippingInfo(null);
+          setShippingError(shippingErrorFromCode(errJson.code));
         }
       } catch (error) {
         console.error("Error calculating shipping:", error);
         setShippingInfo(null);
+        setShippingError(t("checkout.invalidPostalCode"));
       } finally {
         setIsCalculatingShipping(false);
       }
     };
 
     calculateShippingForPostalCode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getSubtotal/t stable enough for postal-driven calc
   }, [shippingAddress.postalCode, items, trainingItems, appliedCoupon]);
 
   const cartLineCount = items.length + trainingItems.length;
@@ -245,8 +306,16 @@ function CheckoutForm() {
   const subtotal = getSubtotal();
   const discount = appliedCoupon ? parseFloat(appliedCoupon.discountAmount) : 0;
   const subtotalAfterDiscount = Math.max(0, subtotal - discount);
-  const shipping = shippingInfo?.shippingAmount || 0;
-  const total = subtotalAfterDiscount + shipping;
+  const couponFreeShipping = Boolean(appliedCoupon?.freeShipping);
+  const shipping = couponFreeShipping ? 0 : shippingInfo?.shippingAmount || 0;
+  const showFreeShipping =
+    couponFreeShipping || Boolean(shippingInfo?.isFreeShipping);
+  const paymentFee = calculatePaymentFee(
+    checkoutChoiceToPaymentMethod(paymentChoice),
+    subtotalAfterDiscount + shipping,
+    paymentFees
+  );
+  const total = subtotalAfterDiscount + shipping + paymentFee;
   const orderLines = [
     ...trainingItems.map((item) => ({ kind: "training" as const, item })),
     ...items.map((item) => ({ kind: "product" as const, item })),
@@ -255,35 +324,61 @@ function CheckoutForm() {
     orderLines.length > 2 && !showAllOrderItems ? orderLines.slice(0, 2) : orderLines;
   const hiddenOrderCount = Math.max(0, orderLines.length - 2);
 
-  const handleContinue = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isProcessing) return;
-    setError("");
-    setShowPaymentModal(true);
+  const assertPortugalShippingReady = (): boolean => {
+    const formatted = formatPortugalPostalCode(shippingAddress.postalCode);
+    if (!formatted) {
+      const msg = t("checkout.invalidPostalCode");
+      setShippingError(msg);
+      setError(msg);
+      toast(msg, "error");
+      return false;
+    }
+    if (!shippingInfo || shippingError) {
+      const msg = shippingError || t("checkout.noShippingZone");
+      setShippingError(msg);
+      setError(msg);
+      toast(msg, "error");
+      return false;
+    }
+    return true;
   };
 
-  const handlePlaceOrder = async (
-    stripeClient?: Stripe | null,
-    elementsClient?: StripeElements | null
-  ) => {
+  const handlePlaceOrder = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (isProcessing) return;
     setError("");
+    if (!assertPortugalShippingReady()) {
+      setIsProcessing(false);
+      return;
+    }
 
-    const stripeSdk = stripeClient ?? stripe;
-    const elementsSdk = elementsClient ?? elements;
+    const stripeSdk = stripe;
+    const elementsSdk = elements;
 
     const needsStripe = paymentChoice === "CARD" || paymentChoice === "KLARNA";
     if (needsStripe && !stripeSdk) {
+      setError(t("checkout.cardUnavailable"));
       return;
     }
 
     setIsProcessing(true);
 
     try {
-      const formattedAddress = `${shippingAddress.firstName} ${shippingAddress.lastName}\n${shippingAddress.email}\n${shippingAddress.phone}\n${shippingAddress.addressLine1}${shippingAddress.addressLine2 ? `\n${shippingAddress.addressLine2}` : ""}\n${shippingAddress.postalCode} ${shippingAddress.city}\n${shippingAddress.district}\n${shippingAddress.country}`;
+      const safePostal =
+        formatPortugalPostalCode(shippingAddress.postalCode) ||
+        shippingAddress.postalCode;
+      const addressForOrder = {
+        ...shippingAddress,
+        postalCode: safePostal,
+        country: PORTUGAL_COUNTRY_NAME,
+      };
+      const formattedAddress = `${addressForOrder.firstName} ${addressForOrder.lastName}\n${addressForOrder.email}\n${addressForOrder.phone}\n${addressForOrder.addressLine1}${addressForOrder.addressLine2 ? `\n${addressForOrder.addressLine2}` : ""}\n${addressForOrder.postalCode} ${addressForOrder.city}\n${addressForOrder.district}\n${addressForOrder.country}`;
 
-      const addressJson = JSON.stringify(shippingAddress);
+      const addressJson = JSON.stringify(addressForOrder);
       const nifTrim = billingNif.trim();
       const billingTrim = billingAddress.trim();
+      const billingPostalTrim =
+        formatPortugalPostalCode(billingPostalCode) || billingPostalCode.trim();
       const fullName = `${shippingAddress.firstName} ${shippingAddress.lastName}`.trim();
       try {
         await fetch("/api/users/profile", {
@@ -295,6 +390,7 @@ function CheckoutForm() {
             shippingAddress: addressJson,
             billingNif: nifTrim,
             billingAddress: billingTrim,
+            billingPostalCode: billingPostalTrim,
           }),
         });
       } catch (error) {
@@ -303,11 +399,12 @@ function CheckoutForm() {
 
       const orderBodyBase = {
         shippingAddress: formattedAddress,
-        postalCode: shippingAddress.postalCode,
+        postalCode: addressForOrder.postalCode,
         couponCode: appliedCoupon?.code || null,
         billingNif: nifTrim,
         billingAddress: billingTrim,
-        shippingStructured: shippingAddress,
+        billingPostalCode: billingPostalTrim,
+        shippingStructured: addressForOrder,
       };
 
       if (paymentChoice === "MBWAY" || paymentChoice === "BANK") {
@@ -319,9 +416,14 @@ function CheckoutForm() {
             shopPaymentMethod: paymentChoice === "MBWAY" ? "MBWAY" : "BANK_TRANSFER",
           }),
         });
-        const errJson = orderRes.ok ? null : await orderRes.json().catch(() => ({} as { error?: string }));
+        const errJson = orderRes.ok
+          ? null
+          : await orderRes.json().catch(() => ({} as { error?: string; code?: string }));
         if (!orderRes.ok) {
-          throw new Error(errJson?.error || "Failed to create order");
+          const msg = errJson?.code
+            ? shippingErrorFromCode(errJson.code)
+            : errJson?.error || "Failed to create order";
+          throw new Error(msg);
         }
         const order = await orderRes.json();
         await clearCart();
@@ -335,28 +437,20 @@ function CheckoutForm() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             shippingAddress: formattedAddress,
-            postalCode: shippingAddress.postalCode,
+            postalCode: addressForOrder.postalCode,
             couponCode: appliedCoupon?.code || null,
             paymentMode: "klarna",
             billingNif: nifTrim,
             billingAddress: billingTrim,
-            shippingStructured: {
-              firstName: shippingAddress.firstName,
-              lastName: shippingAddress.lastName,
-              email: shippingAddress.email,
-              phone: shippingAddress.phone,
-              addressLine1: shippingAddress.addressLine1,
-              addressLine2: shippingAddress.addressLine2 || "",
-              city: shippingAddress.city,
-              postalCode: shippingAddress.postalCode,
-              district: shippingAddress.district,
-              country: shippingAddress.country,
-            },
+            billingPostalCode: billingPostalTrim,
+            shippingStructured: addressForOrder,
           }),
         });
         const data = await res.json();
         if (!res.ok || !data.clientSecret) {
-          throw new Error(data.error || "Failed to create payment intent");
+          throw new Error(
+            data.code ? shippingErrorFromCode(data.code) : data.error || "Failed to create payment intent"
+          );
         }
         const { error: kErr } = await stripeSdk!.confirmKlarnaPayment(data.clientSecret, {
           return_url: `${window.location.origin}/checkout/payment-return`,
@@ -374,20 +468,25 @@ function CheckoutForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           shippingAddress: formattedAddress,
-          postalCode: shippingAddress.postalCode,
+          postalCode: addressForOrder.postalCode,
           couponCode: appliedCoupon?.code || null,
           paymentMode: "card",
           billingNif: nifTrim,
           billingAddress: billingTrim,
-          shippingStructured: shippingAddress,
+          billingPostalCode: billingPostalTrim,
+          shippingStructured: addressForOrder,
         }),
       });
 
-      const data = await res.json().catch(() => ({} as { clientSecret?: string; error?: string }));
+      const data = await res
+        .json()
+        .catch(() => ({} as { clientSecret?: string; error?: string; code?: string }));
       const clientSecret = data.clientSecret;
 
       if (!res.ok || !clientSecret) {
-        throw new Error(data.error || "Failed to create payment intent");
+        throw new Error(
+          data.code ? shippingErrorFromCode(data.code) : data.error || "Failed to create payment intent"
+        );
       }
 
       const cardElement =
@@ -445,6 +544,7 @@ function CheckoutForm() {
   };
 
   const handleAddressChange = (field: keyof ShippingAddress, value: string) => {
+    if (field === "country") return;
     setShippingAddress((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -484,6 +584,7 @@ function CheckoutForm() {
           code: data.coupon.code,
           discountAmount: data.discountAmount,
           description: data.coupon.description,
+          freeShipping: Boolean(data.freeShipping ?? data.coupon?.freeShipping),
         });
         setCouponError("");
       }
@@ -503,7 +604,7 @@ function CheckoutForm() {
 
   return (
     <form
-      onSubmit={handleContinue}
+      onSubmit={handlePlaceOrder}
       className="flex flex-col gap-4 sm:gap-6 md:gap-8 lg:flex-row lg:items-start"
     >
       <div className="order-2 flex-1 space-y-4 sm:space-y-6 lg:order-1">
@@ -633,12 +734,15 @@ function CheckoutForm() {
 
           <div>
             <label className="block text-sm font-medium mb-1">{t("checkout.country")} *</label>
-            <Input
-              value={shippingAddress.country}
-              onChange={(e) => handleAddressChange("country", e.target.value)}
-              required
-            />
+            <Input value={PORTUGAL_COUNTRY_NAME} readOnly disabled className="bg-muted/50" />
+            <p className="mt-1 text-xs text-muted-foreground">{t("checkout.countryLockedHint")}</p>
           </div>
+
+          {shippingError ? (
+            <p className="text-sm text-red-600" role="alert">
+              {shippingError}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -674,6 +778,22 @@ function CheckoutForm() {
               required
               rows={4}
               className="resize-y min-h-[100px]"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              {t("checkout.billingPostalCode")} *
+            </label>
+            <Input
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder={t("checkout.postalCodePlaceholder")}
+              value={billingPostalCode}
+              onChange={(e) =>
+                setBillingPostalCode(maskPortugalPostalCodeInput(e.target.value))
+              }
+              required
+              maxLength={8}
             />
           </div>
         </CardContent>
@@ -871,24 +991,47 @@ function CheckoutForm() {
             </div>
           )}
           <p className="text-xs sm:text-sm text-gray-500">
-            Todos os produtos ja incluem IVA a 23%.
+            {t("checkout.ivaIncluded")}
           </p>
           <div className="flex justify-between text-sm sm:text-base">
             <span>
               {isCalculatingShipping ? (
-                <span className="text-gray-500">{t("checkout.shipping")} (Calculating...)</span>
-              ) : shippingInfo?.isFreeShipping ? (
-                `${t("checkout.shipping")} (Free)`
+                <span className="text-gray-500">
+                  {t("checkout.shipping")} ({t("checkout.shippingCalculating")})
+                </span>
+              ) : showFreeShipping ? (
+                `${t("checkout.shipping")} (${t("checkout.shippingFree")})`
               ) : (
                 t("checkout.shipping")
               )}
             </span>
             <span>
               {isCalculatingShipping ? (
-                <span className="text-gray-500">Calculating...</span>
+                <span className="text-gray-500">{t("checkout.shippingCalculating")}</span>
+              ) : showFreeShipping ? (
+                formatPrice(0)
               ) : (
                 formatPrice(shipping)
               )}
+            </span>
+          </div>
+          <div className="flex justify-between text-sm sm:text-base">
+            <span>
+              {t("checkout.paymentFee")}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                (
+                {paymentChoice === "CARD"
+                  ? t("checkout.payCardShort")
+                  : paymentChoice === "KLARNA"
+                    ? t("checkout.payKlarna")
+                    : paymentChoice === "MBWAY"
+                      ? t("checkout.payMbway")
+                      : t("checkout.payBank")}
+                )
+              </span>
+            </span>
+            <span>
+              {paymentFee > 0 ? formatPrice(paymentFee) : t("checkout.noPaymentFee")}
             </span>
           </div>
           <div className="border-t pt-2 flex justify-between font-bold text-base sm:text-lg">
@@ -898,36 +1041,45 @@ function CheckoutForm() {
         </CardContent>
       </Card>
 
-      {error && !showPaymentModal && (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl">
+            {t("checkout.paymentMethod")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PaymentMethodSection
+            paymentChoice={paymentChoice}
+            onPaymentChoiceChange={setPaymentChoice}
+            offlineDetails={offlineDetails}
+            expiryDays={offlineExpiryDays}
+            feeBaseAmount={subtotalAfterDiscount + shipping}
+            paymentFees={paymentFees}
+            isProcessing={isProcessing}
+          />
+        </CardContent>
+      </Card>
+
+      {error ? (
         <div className="p-3 text-sm text-red-600 bg-red-50 rounded-md">
           {error}
         </div>
-      )}
+      ) : null}
 
       <Button
         type="submit"
         className="w-full"
         size="lg"
-        disabled={isProcessing}
+        disabled={
+          isProcessing ||
+          ((paymentChoice === "CARD" || paymentChoice === "KLARNA") && !stripe)
+        }
       >
-        {t("checkout.continueToPayment")}
+        {isProcessing
+          ? t("checkout.processing")
+          : `${t("checkout.placeOrder")} ${formatPrice(total)}`}
       </Button>
       </div>
-
-      <PaymentMethodModal
-        open={showPaymentModal}
-        onClose={() => {
-          if (!isProcessing) setShowPaymentModal(false);
-        }}
-        paymentChoice={paymentChoice}
-        onPaymentChoiceChange={setPaymentChoice}
-        offlineDetails={offlineDetails}
-        expiryDays={offlineExpiryDays}
-        total={total}
-        error={error}
-        isProcessing={isProcessing}
-        onConfirm={handlePlaceOrder}
-      />
     </form>
   );
 }

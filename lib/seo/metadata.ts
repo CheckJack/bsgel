@@ -60,6 +60,14 @@ export async function getMetadataForPath(pathname: string): Promise<Metadata> {
     };
   }
 
+  // Per-course metadata is handled in app/training/[id]/page.tsx
+  if (/^\/training\/[^/]+$/.test(normalized) && normalized !== "/training") {
+    return {
+      title: SITE_NAME,
+      description: "Formação profissional Bio Sculpture.",
+    };
+  }
+
   const routeKey = matchDynamicPath(normalized);
 
   let record = routeKey ? await getCachedPageSeo(routeKey) : null;

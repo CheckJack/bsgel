@@ -12,6 +12,7 @@ import { ProductReviews } from "@/components/product/product-reviews";
 import { ProductHeaderLayout } from "@/components/product/product-header-layout";
 import { productPath } from "@/lib/products/paths";
 import { findCategoryByBrandSlug } from "@/lib/brand-lines";
+import { dispatchStockToast } from "@/lib/stock-client";
 
 const NAIL_CARE_FLIPBOOK_SRC = "https://heyzine.com/flip-book/1f3bd82134.html";
 
@@ -184,12 +185,30 @@ export function ProductDetailClient({
 
   const storePath = product ? productPath(product) : productPath(routeKey);
 
+  // On product open: if OOS, show the existing notify toast (not shown on listing cards).
+  useEffect(() => {
+    if (!product?.id || !product.outOfStock) return;
+    dispatchStockToast({
+      error: "OUT_OF_STOCK",
+      productId: product.id,
+      available: 0,
+    });
+  }, [product?.id, product?.outOfStock]);
+
   const addToCart = async () => {
     if (!session) {
       router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       return;
     }
     if (!product) return;
+    if (product.outOfStock) {
+      dispatchStockToast({
+        error: "OUT_OF_STOCK",
+        productId: product.id,
+        available: 0,
+      });
+      return;
+    }
     setIsAdding(true);
     try {
       const result = await addItemDetailed(product.id, quantity);
@@ -211,6 +230,14 @@ export function ProductDetailClient({
       return;
     }
     if (!product) return;
+    if (product.outOfStock) {
+      dispatchStockToast({
+        error: "OUT_OF_STOCK",
+        productId: product.id,
+        available: 0,
+      });
+      return;
+    }
     setIsAdding(true);
     try {
       const result = await addItemDetailed(product.id, quantity);

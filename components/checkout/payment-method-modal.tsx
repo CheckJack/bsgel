@@ -31,6 +31,7 @@ type Props = {
   offlineDetails: OfflinePaymentDetails | null;
   expiryDays: number;
   total: number;
+  paymentFee?: number;
   error?: string;
   isProcessing: boolean;
   onConfirm: (stripe: Stripe | null, elements: StripeElements | null) => void;
@@ -67,6 +68,7 @@ function PaymentMethodModalInner({
   offlineDetails,
   expiryDays,
   total,
+  paymentFee = 0,
   error,
   isProcessing,
   onConfirm,
@@ -83,12 +85,20 @@ function PaymentMethodModalInner({
     }
   }, [open, paymentChoice]);
 
-  const methods = [
-    ["CARD", t("checkout.payCard")],
-    ["KLARNA", t("checkout.payKlarna")],
-    ["MBWAY", t("checkout.payMbway")],
-    ["BANK", t("checkout.payBank")],
-  ] as const;
+  // Stripe Card + Klarna enabled in checkout.
+  const SHOW_STRIPE_CHECKOUT_METHODS = true;
+
+  const methods = (
+    [
+      ["CARD", t("checkout.payCard")],
+      ["KLARNA", t("checkout.payKlarna")],
+      ["MBWAY", t("checkout.payMbway")],
+      ["BANK", t("checkout.payBank")],
+    ] as const
+  ).filter(
+    ([value]) =>
+      SHOW_STRIPE_CHECKOUT_METHODS || (value !== "CARD" && value !== "KLARNA")
+  );
 
   const needsStripe = paymentChoice === "CARD" || paymentChoice === "KLARNA";
   const stripeReady = Boolean(stripe);
@@ -228,6 +238,13 @@ function PaymentMethodModalInner({
 
         {error && (
           <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-600">{error}</div>
+        )}
+
+        {paymentFee > 0 && (
+          <div className="mt-4 flex justify-between text-sm text-gray-600">
+            <span>{t("checkout.paymentFee")}</span>
+            <span>{formatPrice(paymentFee)}</span>
+          </div>
         )}
 
         <Button

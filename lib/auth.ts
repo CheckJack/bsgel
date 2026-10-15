@@ -143,6 +143,7 @@ export const authOptions: NextAuthOptions = {
                       title: "Certification Pending Review",
                       message: "Your certification has been uploaded and is pending review. We'll notify you once it's been reviewed.",
                       userId: userId,
+                      linkUrl: "/dashboard/account-status",
                       metadata: withNotificationI18n(
                         {
                           certificationId: userCertificationId,

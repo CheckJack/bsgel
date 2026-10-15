@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/contexts/language-context";
 
+interface ChatReply {
+  id: string;
+  body: string;
+  createdAt: string;
+}
+
 interface ChatMessage {
   id: string;
   message: string;
@@ -17,11 +23,26 @@ interface ChatMessage {
   readByAdmin: boolean;
   readAt: string | null;
   createdAt: string;
+  replies?: ChatReply[];
   user: {
     id: string;
     email: string;
     name: string | null;
   };
+}
+
+function getAdminReplies(message: ChatMessage): ChatReply[] {
+  if (message.replies && message.replies.length > 0) return message.replies;
+  if (message.adminResponse) {
+    return [
+      {
+        id: `${message.id}-legacy`,
+        body: message.adminResponse,
+        createdAt: message.readAt || message.createdAt,
+      },
+    ];
+  }
+  return [];
 }
 
 export default function CustomerMessagesPage() {
@@ -373,19 +394,19 @@ export default function CustomerMessagesPage() {
                   </span>
                 </div>
 
-                {/* Admin Response */}
-                {selectedMessage.adminResponse ? (
-                  <div className="flex flex-col items-start">
-                    <div className="max-w-[80%] w-full rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 p-4 break-words">
-                      <p className="text-sm font-medium mb-1">{t("clientPanel.messages.adminResponse")}:</p>
-                      <p className="text-sm whitespace-pre-wrap break-words">{selectedMessage.adminResponse}</p>
-                    </div>
-                    {selectedMessage.readAt && (
+                {/* Admin replies */}
+                {getAdminReplies(selectedMessage).length > 0 ? (
+                  getAdminReplies(selectedMessage).map((reply) => (
+                    <div key={reply.id} className="flex flex-col items-start">
+                      <div className="max-w-[80%] w-full rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 p-4 break-words">
+                        <p className="text-sm font-medium mb-1">{t("clientPanel.messages.adminResponse")}</p>
+                        <p className="text-sm whitespace-pre-wrap break-words">{reply.body}</p>
+                      </div>
                       <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("clientPanel.messages.read", { time: formatTime(selectedMessage.readAt) })}
+                        {formatTime(reply.createdAt)}
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  ))
                 ) : (
                   <div className="flex flex-col items-start">
                     <div className="max-w-[80%] w-full rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 p-4">

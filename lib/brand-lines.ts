@@ -31,7 +31,19 @@ const BRAND_LINE_NAME_MATCHERS: Record<BrandLineSlug, RegExp> = {
   gemini: /verniz\s*cl[aá]ssico|gemini/i,
 };
 
-export const ADMIN_SHOWCASING_SECTIONS = [
+/** Fallback colour tones for admin showcasing if API/DB unavailable. */
+export const ADMIN_COLOUR_TONE_SECTIONS = [
+  { value: "reds", label: "Cores — Vermelhos e Castanhos" },
+  { value: "oranges", label: "Cores — Laranjas e Amarelos" },
+  { value: "brights", label: "Cores — Brights" },
+  { value: "fluorescents", label: "Cores — Fluorescentes" },
+  { value: "blues-greens", label: "Cores — Azuis e Verdes" },
+  { value: "pinks", label: "Cores — Rosas e Roxos" },
+  { value: "nudes", label: "Cores — Brancos e Nudes" },
+] as const;
+
+/** Non-colour showcasing options (colour tones are loaded from DB). */
+export const BASE_ADMIN_SHOWCASING_SECTIONS = [
   { value: "bases", label: "Bases" },
   { value: "builders", label: "Construtores" },
   { value: "softs", label: "Softs" },
@@ -47,7 +59,34 @@ export const ADMIN_SHOWCASING_SECTIONS = [
   { value: "evo", label: BRAND_LINE_ADMIN_LABELS.evo },
   { value: "ethos", label: BRAND_LINE_ADMIN_LABELS.ethos },
   { value: "gemini", label: BRAND_LINE_ADMIN_LABELS.gemini },
+  /** Cores Gama only — does not drive /bio-gel category page (that uses BIOGEL category). */
+  { value: "biogel", label: "BIO Gel" },
 ] as const;
+
+/** Static fallback including default colour tones. Prefer merging DB tones at runtime. */
+export const ADMIN_SHOWCASING_SECTIONS = [
+  ...BASE_ADMIN_SHOWCASING_SECTIONS,
+  ...ADMIN_COLOUR_TONE_SECTIONS,
+] as const;
+
+export type AdminShowcasingSection = { value: string; label: string };
+
+export function mergeShowcasingWithColourTones(
+  colourTones: Array<{ showcasingSection: string; labelPt: string }>
+): AdminShowcasingSection[] {
+  const toneSections = colourTones.map((tone) => ({
+    value: tone.showcasingSection,
+    label: `Cores — ${tone.labelPt}`,
+  }));
+  return [...BASE_ADMIN_SHOWCASING_SECTIONS, ...toneSections];
+}
+
+/** Showcasing tags used by /colours Gama filter (keep category = CORES). */
+export const COLOURS_GAMA_SHOWCASING: Record<"evo" | "gemini" | "bio gel", string> = {
+  evo: "evo",
+  gemini: "gemini",
+  "bio gel": "biogel",
+};
 
 export function findCategoryByBrandSlug<
   T extends { slug?: string | null; name?: string | null },

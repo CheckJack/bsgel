@@ -133,7 +133,8 @@ export default function ShopSectionPage() {
           <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <ShopProductsTitle>
-                {config.showcasingSection === "utensilios"
+                {config.showcasingSection === "utensilios" ||
+                config.showcasingSection === "promocoes"
                   ? sectionTitle
                   : `${sectionTitle} BIO Sculpture`}
               </ShopProductsTitle>

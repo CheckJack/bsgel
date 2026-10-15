@@ -21,9 +21,15 @@ model User {
   lastLoginAt        DateTime?
   certificationId    String?
   certificateUrl     String?
+  /// Set when admin refuses a pending professional certification (cleared on re-upload / approve).
+  certificationRejectionReason String? @db.Text
+  certificationRejectedAt      DateTime?
+  certificationRejectedName    String?
   shippingAddress    String?
   billingNif         String?
   billingAddress     String?             @db.Text
+  /// Tax / invoice postal code only — not used for shipping calculation.
+  billingPostalCode  String?
   pointsBalance      Int                 @default(0)
   emailVerifiedAt    DateTime?
   createdAt          DateTime            @default(now())
@@ -114,6 +120,8 @@ model Product {
   updatedAt          DateTime                 @updatedAt
   hemaFree           Boolean                  @default(false)
   outOfStock         Boolean                  @default(false)
+  /// When true, product is omitted from storefront lists/search/PDP; admin still sees it.
+  hidden             Boolean                  @default(false)
   stockQuantity      Int                      @default(0)
   cartItems          CartItem[]
   stockAlerts        StockBackInStockAlert[]
@@ -193,13 +201,19 @@ model Order {
   shippingAddress          String?
   billingNif               String?
   billingAddress           String?                    @db.Text
+  /// Tax / invoice postal code only — not used for shipping calculation.
+  billingPostalCode        String?
   shopPaymentMethod        ShopPaymentMethod?
   manualPaymentStatus      ManualPaymentReviewStatus?
   appliedCouponCode        String?
   affiliateReferralId      String?
   confirmationEmailSentAt  DateTime?
   awaitingPaymentEmailSentAt DateTime?
+  adminNewOrderEmailSentAt DateTime?
   reviewRequestEmailSentAt DateTime?
+  /// Carrier tracking URL entered when admin marks the order SHIPPED.
+  trackingUrl              String?
+  shippedEmailSentAt       DateTime?
   /// Set when order stock was decremented (paid commit or offline reservation).
   stockReservedAt          DateTime?
   /// Set when reserved stock was returned (cancel / expiry).
@@ -208,6 +222,8 @@ model Order {
   updatedAt                DateTime                   @updatedAt
   taxAmount                Decimal?                   @db.Decimal(10, 2)
   shippingAmount           Decimal?                   @db.Decimal(10, 2)
+  /// Fee applied based on selected payment method (fixed and/or %).
+  paymentFeeAmount         Decimal?                   @db.Decimal(10, 2)
   taxRate                  Decimal?                   @db.Decimal(5, 2)
   taxRegion                String?
   affiliateReferral        AffiliateReferral?         @relation(fields: [affiliateReferralId], references: [id])
@@ -368,18 +384,32 @@ model Notification {
 }
 
 model ChatMessage {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   userId        String
   message       String
+  /// Latest admin reply body (denormalized for filters/search/unread). Prefer `replies`.
   adminResponse String?
-  readByAdmin   Boolean   @default(false)
+  readByAdmin   Boolean     @default(false)
   readAt        DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replies       ChatReply[]
 
   @@index([userId])
   @@index([readByAdmin])
+  @@index([createdAt])
+}
+
+/// Admin follow-up messages on a customer chat thread (append-only).
+model ChatReply {
+  id            String      @id @default(cuid())
+  chatMessageId String
+  body          String
+  createdAt     DateTime    @default(now())
+  chatMessage   ChatMessage @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+
+  @@index([chatMessageId])
   @@index([createdAt])
 }
 
@@ -513,6 +543,8 @@ model Coupon {
   minPurchaseAmount           Decimal?          @db.Decimal(10, 2)
   maxDiscountAmount           Decimal?          @db.Decimal(10, 2)
   minPurchaseIncludesDelivery Boolean           @default(false)
+  /// When true, checkout forces shippingAmount = 0 for a valid coupon.
+  freeShipping                Boolean           @default(false)
   usageLimit                  Int?
   usedCount                   Int               @default(0)
   userUsageLimit              Int?
@@ -523,6 +555,9 @@ model Coupon {
   excludedProducts            String[]          @default([])
   includedCategories          String[]          @default([])
   excludedCategories          String[]          @default([])
+  /// Optional max discountable qty per included product: { [productId]: number }.
+  /// Missing product or non-positive value = unlimited for that product.
+  includedProductLimits       Json?
   source                      CouponSource      @default(MANUAL)
   createdAt                   DateTime          @default(now())
   updatedAt                   DateTime          @updatedAt
@@ -932,6 +967,22 @@ model SystemSettings {
   updatedAt   DateTime @updatedAt
 
   @@index([key])
+}
+
+/// Admin-managed colour tone groups for /colours filters + product showcasing.
+model ColourTone {
+  id                 String   @id
+  showcasingSection  String   @unique
+  labelPt            String
+  labelEn            String
+  swatch             String
+  sparkle            Boolean  @default(false)
+  sortOrder          Int      @default(0)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
 }
 
 enum UserRole {

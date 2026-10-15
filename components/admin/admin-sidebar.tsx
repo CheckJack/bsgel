@@ -32,7 +32,9 @@ import {
   Star,
   Calendar,
   Receipt,
-  Landmark
+  Landmark,
+  MessagesSquare,
+  Palette,
 } from "lucide-react";
 import { signOutToLogin } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -116,6 +118,12 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
               badge: null,
             },
             {
+              title: t("sidebar.colourTones"),
+              href: "/admin/colour-tones",
+              icon: Palette,
+              badge: null,
+            },
+            {
               title: t("sidebar.orders"),
               href: "/admin/orders",
               icon: ShoppingCart,
@@ -139,6 +147,12 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
               icon: Landmark,
               badge: null,
             },
+            {
+              title: t("sidebar.analytics"),
+              href: "/admin/analytics",
+              icon: BarChart3,
+              badge: null,
+            },
           ],
         },
         {
@@ -159,15 +173,15 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
               badge: null,
             },
             {
-              title: t("sidebar.coupons"),
-              href: "/admin/coupons",
-              icon: Ticket,
+              title: t("sidebar.blogComments"),
+              href: "/admin/comments",
+              icon: MessagesSquare,
               badge: null,
             },
             {
-              title: t("sidebar.analytics"),
-              href: "/admin/analytics",
-              icon: BarChart3,
+              title: t("sidebar.coupons"),
+              href: "/admin/coupons",
+              icon: Ticket,
               badge: null,
             },
             {

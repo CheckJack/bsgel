@@ -26,30 +26,3 @@ export async function sendCustomerBackInStockEmail(opts: {
     }),
   });
 }
-
-export async function sendAdminLowStockEmail(opts: {
-  to: string;
-  adminName: string | null;
-  productName: string;
-  stockQuantity: number;
-  productId: string;
-}) {
-  const stockUrl = `${SITE_URL}/admin/stock?urgent=true`;
-  const greeting = emailGreeting(opts.adminName);
-  const name = escapeHtml(opts.productName);
-  const units = opts.stockQuantity === 1 ? "unidade" : "unidades";
-
-  await sendEmail({
-    to: opts.to,
-    subject: `Stock baixo: ${opts.productName}`,
-    html: emailLayout({
-      title: "Alerta de stock baixo",
-      preheader: `${opts.productName} tem apenas ${opts.stockQuantity} ${units}`,
-      bodyHtml: `
-        <p style="margin:0 0 12px;">${greeting}</p>
-        <p style="margin:0 0 12px;"><strong>${name}</strong> tem apenas ${opts.stockQuantity} ${units}.</p>
-        ${emailButton(stockUrl, "Gerir stock")}
-      `,
-    }),
-  });
-}

@@ -51,6 +51,7 @@ interface Order {
   shippingAddress: string | null;
   billingNif: string | null;
   billingAddress: string | null;
+  billingPostalCode: string | null;
   shopPaymentMethod?: string | null;
   manualPaymentStatus?: string | null;
   paymentIntentId?: string | null;
@@ -333,7 +334,9 @@ export default function OrderConfirmationPage() {
             </Section>
           ) : null}
 
-          {(order.billingNif || order.billingAddress) && (
+          {(order.billingNif ||
+            order.billingAddress ||
+            order.billingPostalCode) && (
             <Section title={t("orderConfirmation.billingInvoice")}>
               <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                 <AddressField
@@ -341,6 +344,10 @@ export default function OrderConfirmationPage() {
                   value={order.billingNif ? order.billingNif : null}
                 />
                 <AddressField label={t("orderConfirmation.address")} value={order.billingAddress} />
+                <AddressField
+                  label={t("orderConfirmation.billingPostalCode")}
+                  value={order.billingPostalCode}
+                />
               </dl>
             </Section>
           )}

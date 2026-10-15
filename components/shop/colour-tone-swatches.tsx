@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { COLOUR_TONES } from "@/lib/colour-tones";
+import { useEffect, useState } from "react";
+import {
+  DEFAULT_COLOUR_TONES,
+  getColourToneLabel,
+  type ColourTone,
+} from "@/lib/colour-tones";
 import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +14,7 @@ type ColourToneSwatchesProps = {
   onToneChange: (toneId: string) => void;
   /** When false, omit the name label under the swatches (default true). */
   showPreviewLabel?: boolean;
+  tones?: ColourTone[];
 };
 
 function SparkleIcon({ className }: { className?: string }) {
@@ -32,27 +37,50 @@ function SwatchSparkles() {
   );
 }
 
-function toneLabel(
-  toneId: string,
-  t: (key: string) => string
-): string {
-  if (toneId === "all") return t("productPages.colours.allTones");
-  const tone = COLOUR_TONES.find((item) => item.id === toneId);
-  return tone ? t(tone.labelKey) : t("productPages.colours.allTones");
-}
-
 export function ColourToneSwatches({
   selectedTone,
   onToneChange,
   showPreviewLabel = true,
+  tones: tonesProp,
 }: ColourToneSwatchesProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const [tones, setTones] = useState<ColourTone[]>(tonesProp || DEFAULT_COLOUR_TONES);
   const [previewTone, setPreviewTone] = useState<string | null>(null);
 
-  const activePreview = previewTone ?? selectedTone;
-  const previewLabel = toneLabel(activePreview, t);
+  useEffect(() => {
+    if (tonesProp) {
+      setTones(tonesProp);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/colour-tones")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.tones?.length) return;
+        setTones(data.tones);
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tonesProp]);
 
+  const toneLabel = (toneId: string): string => {
+    if (toneId === "all") return t("productPages.colours.allTones");
+    const tone = tones.find((item) => item.id === toneId);
+    return tone ? getColourToneLabel(tone, language, t) : t("productPages.colours.allTones");
+  };
+
+  const activePreview = previewTone ?? selectedTone;
+  const previewLabel = toneLabel(activePreview);
   const clearPreview = () => setPreviewTone(null);
+
+  const rainbow =
+    tones.length > 0
+      ? `conic-gradient(from 0deg, ${[...tones.map((tone) => tone.swatch), tones[0].swatch].join(", ")})`
+      : "conic-gradient(from 0deg, #8B1E1E, #E87A2E, #FF3CAC, #CCFF00, #2E6B8A, #D4568A, #E8D5C4, #8B1E1E)";
 
   return (
     <div className="space-y-2">
@@ -77,13 +105,10 @@ export function ColourToneSwatches({
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-champagne focus-visible:ring-offset-2",
             selectedTone === "all" && "ring-2 ring-brand-black ring-offset-2"
           )}
-          style={{
-            background:
-              "conic-gradient(from 0deg, #8B1E1E, #E87A2E, #FF3CAC, #CCFF00, #2E6B8A, #D4568A, #E8D5C4, #8B1E1E)",
-          }}
+          style={{ background: rainbow }}
         />
-        {COLOUR_TONES.map((tone) => {
-          const label = t(tone.labelKey);
+        {tones.map((tone) => {
+          const label = getColourToneLabel(tone, language, t);
           return (
             <button
               key={tone.id}

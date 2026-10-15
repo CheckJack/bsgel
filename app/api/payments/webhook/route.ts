@@ -17,7 +17,7 @@ import {
   isCartEmpty,
 } from "@/lib/cart-training"
 import { ShopPaymentMethod, Prisma } from "@prisma/client"
-import { maybeSendOrderConfirmation } from "@/lib/email/order-confirmation"
+import { maybeSendOrderConfirmation, maybeSendAdminNewOrderEmail } from "@/lib/email/order-confirmation"
 import { saveCheckoutDetailsToUser } from "@/lib/checkout/save-checkout-profile"
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price"
 
@@ -66,6 +66,7 @@ export async function POST(req: Request) {
       discountAmount,
       postalCode,
       shippingAmount,
+      paymentFeeAmount: paymentFeeMeta,
       shopPaymentMethod: shopPaymentMethodMeta,
     } = paymentIntent.metadata
 
@@ -110,14 +111,22 @@ export async function POST(req: Request) {
           console.error("Failed to calculate shipping:", error)
         }
       }
+
+      const calculatedPaymentFee = paymentFeeMeta ? parseFloat(paymentFeeMeta) : 0
       
-      // Use the actual payment amount from Stripe (which already has discount and tax applied)
+      // Use the actual payment amount from Stripe (which already has discount, shipping and fee)
       const actualTotal = paymentIntent.amount / 100
 
       // Get user info for notification + saved billing (Stripe metadata is too small for full morada)
       const user = await db.user.findUnique({
         where: { id: userId },
-        select: { name: true, email: true, billingNif: true, billingAddress: true },
+        select: {
+          name: true,
+          email: true,
+          billingNif: true,
+          billingAddress: true,
+          billingPostalCode: true,
+        },
       })
 
       // Check for affiliate referral
@@ -143,6 +152,7 @@ export async function POST(req: Request) {
           shippingAddress: shippingAddress || null,
           billingNif: user?.billingNif?.trim() || null,
           billingAddress: user?.billingAddress?.trim() || null,
+          billingPostalCode: user?.billingPostalCode?.trim() || null,
           paymentIntentId: paymentIntent.id,
           shopPaymentMethod: stripeShopMethod,
           appliedCouponCode: couponCode?.trim() ? String(couponCode).trim() : null,
@@ -150,6 +160,7 @@ export async function POST(req: Request) {
           taxRate: calculatedTaxRate,
           taxAmount: calculatedTaxAmount,
           shippingAmount: calculatedShippingAmount,
+          paymentFeeAmount: Number.isFinite(calculatedPaymentFee) ? calculatedPaymentFee : 0,
           taxRegion: calculatedTaxRegion,
           status: "PROCESSING",
           items: {
@@ -303,6 +314,12 @@ export async function POST(req: Request) {
       } catch (notificationError) {
         // Log notification error but don't fail the order creation
         console.error("Failed to create order notification:", notificationError)
+      }
+
+      try {
+        await maybeSendAdminNewOrderEmail(order.id)
+      } catch (adminEmailError) {
+        console.error("Failed to send admin new-order email:", adminEmailError)
       }
 
       // Create notification for the customer

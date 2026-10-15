@@ -1,6 +1,7 @@
 import { sendEmail } from "@/lib/email/send";
 import { emailButton, emailGreeting, emailLayout, escapeHtml } from "@/lib/email/layout";
 import { SITE_URL } from "@/lib/email/config";
+import { buildInlineProductImages } from "@/lib/email/inline-images";
 import { formatPrice } from "@/lib/utils";
 
 export type OrderEmailItem = {
@@ -21,10 +22,14 @@ export type OrderEmailOrder = {
   id: string;
   total: number | string;
   shippingAmount?: number | string | null;
+  paymentFeeAmount?: number | string | null;
   taxAmount?: number | string | null;
   taxRate?: number | string | null;
   shopPaymentMethod?: string | null;
   shippingAddress?: string | null;
+  billingNif?: string | null;
+  billingAddress?: string | null;
+  billingPostalCode?: string | null;
 };
 
 export function paymentMethodLabel(method?: string | null): string {
@@ -53,10 +58,23 @@ function roundMoney(value: number): number {
 
 function toAbsoluteEmailImageUrl(url?: string | null): string | null {
   if (!url || url.startsWith("data:") || url.startsWith("blob:")) return null;
+  // Already an embedded CID from buildInlineProductImages
+  if (url.startsWith("cid:")) return url;
   if (/^https?:\/\//i.test(url)) return url;
   if (url.startsWith("//")) return `https:${url}`;
   const path = url.startsWith("/") ? url : `/${url}`;
   return `${SITE_URL}${path}`;
+}
+
+function withInlineImageSrcs<T extends { image?: string | null }>(
+  items: T[],
+  cidByUrl: Map<string, string>
+): T[] {
+  return items.map((item) => {
+    if (!item.image) return item;
+    const cidSrc = cidByUrl.get(item.image);
+    return cidSrc ? { ...item, image: cidSrc } : { ...item, image: null };
+  });
 }
 
 /** Prefer a public file URL; fall back to the product image API for inline/data URLs. */
@@ -111,9 +129,10 @@ function orderSummaryTables(opts: {
   );
   const subtotal = productSubtotal + trainingSubtotal;
   let shipping = num(opts.order.shippingAmount);
+  const paymentFee = num(opts.order.paymentFeeAmount);
   const total = num(opts.order.total);
-  if (shipping <= 0 && total > subtotal + 0.009) {
-    shipping = roundMoney(total - subtotal);
+  if (shipping <= 0 && total > subtotal + paymentFee + 0.009) {
+    shipping = roundMoney(total - subtotal - paymentFee);
   }
   const taxRate = num(opts.order.taxRate) || 23;
 
@@ -146,6 +165,14 @@ function orderSummaryTables(opts: {
         <td style="padding:4px 0;color:#666;">Envio</td>
         <td style="padding:4px 0;text-align:right;">${shipping <= 0 ? "Grátis" : formatPrice(shipping)}</td>
       </tr>
+      ${
+        paymentFee > 0
+          ? `<tr>
+        <td style="padding:4px 0;color:#666;">Taxa de pagamento</td>
+        <td style="padding:4px 0;text-align:right;">${formatPrice(paymentFee)}</td>
+      </tr>`
+          : ""
+      }
       <tr>
         <td colspan="2" style="padding:4px 0;color:#666;">IVA ${taxRate}% incluído</td>
       </tr>
@@ -159,7 +186,7 @@ function orderSummaryTables(opts: {
 }
 
 /**
- * Paid order confirmation — attaches PDF invoice when provided.
+ * Paid order confirmation — summary in email; invoice PDF is available in the client area.
  */
 export async function sendOrderConfirmationEmail(opts: {
   to: string;
@@ -167,20 +194,24 @@ export async function sendOrderConfirmationEmail(opts: {
   order: OrderEmailOrder;
   items: OrderEmailItem[];
   trainingItems?: OrderEmailTrainingItem[];
-  invoicePdf?: { filename: string; content: Buffer } | null;
 }): Promise<boolean> {
   const greeting = emailGreeting(opts.name);
+  const trainingItems = opts.trainingItems || [];
+  const { cidByUrl, attachments: imageAttachments } = await buildInlineProductImages([
+    ...opts.items.map((i) => i.image),
+    ...trainingItems.map((i) => i.image),
+  ]);
   const { rows, totals, orderIdShort } = orderSummaryTables({
     order: opts.order,
-    items: opts.items,
-    trainingItems: opts.trainingItems || [],
+    items: withInlineImageSrcs(opts.items, cidByUrl),
+    trainingItems: withInlineImageSrcs(trainingItems, cidByUrl),
   });
+
+  const orderUrl = `${SITE_URL}/dashboard/orders/${opts.order.id}`;
 
   const bodyHtml = `
     <p style="margin:0 0 12px;">${greeting}</p>
-    <p style="margin:0 0 16px;">Obrigado pela sua encomenda. Segue o resumo da fatura${
-      opts.invoicePdf ? " (PDF em anexo)" : ""
-    }:</p>
+    <p style="margin:0 0 16px;">Obrigado pela sua encomenda. Segue o resumo:</p>
     <p style="margin:0 0 4px;font-size:13px;color:#666;">Encomenda <strong style="color:#1a1a1a;">#${escapeHtml(orderIdShort)}</strong></p>
     <p style="margin:0 0 16px;font-size:13px;color:#666;">Pagamento: ${escapeHtml(paymentMethodLabel(opts.order.shopPaymentMethod))}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
@@ -197,7 +228,7 @@ export async function sendOrderConfirmationEmail(opts: {
         ? `<p style="margin:20px 0 0;font-size:13px;color:#666;"><strong style="color:#333;">Morada de envio</strong><br/>${escapeHtml(opts.order.shippingAddress).replace(/\n/g, "<br/>")}</p>`
         : ""
     }
-    ${emailButton(`${SITE_URL}/dashboard/orders/${opts.order.id}`, "Ver encomenda")}
+    <p style="margin:20px 0 0;font-size:13px;color:#666;">Pode descarregar a fatura em PDF na sua área de cliente, na página desta encomenda.</p>
   `;
 
   const subject = `Confirmação de encomenda #${orderIdShort} — Bio Sculpture`;
@@ -207,18 +238,11 @@ export async function sendOrderConfirmationEmail(opts: {
     subject,
     html: emailLayout({
       title: subject,
-      preheader: `Fatura da encomenda #${orderIdShort}`,
+      preheader: `Confirmação da encomenda #${orderIdShort}`,
       bodyHtml,
     }),
-    attachments: opts.invoicePdf
-      ? [
-          {
-            filename: opts.invoicePdf.filename,
-            content: opts.invoicePdf.content,
-            contentType: "application/pdf",
-          },
-        ]
-      : undefined,
+    text: `${greeting.replace(/<[^>]+>/g, "")}\n\nObrigado pela sua encomenda. Segue o resumo da encomenda #${orderIdShort}.\nPagamento: ${paymentMethodLabel(opts.order.shopPaymentMethod)}\n\nPode descarregar a fatura em PDF na sua área de cliente:\n${orderUrl}`,
+    attachments: [...imageAttachments],
   });
 }
 
@@ -238,10 +262,15 @@ export async function sendAwaitingPaymentEmail(opts: {
   proformaPdf?: { filename: string; content: Buffer } | null;
 }): Promise<boolean> {
   const greeting = emailGreeting(opts.name);
+  const trainingItems = opts.trainingItems || [];
+  const { cidByUrl, attachments: imageAttachments } = await buildInlineProductImages([
+    ...opts.items.map((i) => i.image),
+    ...trainingItems.map((i) => i.image),
+  ]);
   const { rows, totals, orderIdShort } = orderSummaryTables({
     order: opts.order,
-    items: opts.items,
-    trainingItems: opts.trainingItems || [],
+    items: withInlineImageSrcs(opts.items, cidByUrl),
+    trainingItems: withInlineImageSrcs(trainingItems, cidByUrl),
   });
 
   const paymentInstructionsBlock = opts.paymentInstructionsHtml
@@ -275,7 +304,6 @@ export async function sendAwaitingPaymentEmail(opts: {
         ? `<p style="margin:20px 0 0;font-size:13px;color:#666;"><strong style="color:#333;">Morada de envio</strong><br/>${escapeHtml(opts.order.shippingAddress).replace(/\n/g, "<br/>")}</p>`
         : ""
     }
-    ${emailButton(`${SITE_URL}/dashboard/orders/${opts.order.id}`, "Ver encomenda")}
   `;
 
   const subject = `Encomenda recebida #${orderIdShort} — aguarda pagamento`;
@@ -288,15 +316,59 @@ export async function sendAwaitingPaymentEmail(opts: {
       preheader: `Encomenda #${orderIdShort} — instruções de pagamento`,
       bodyHtml,
     }),
-    attachments: opts.proformaPdf
-      ? [
-          {
-            filename: opts.proformaPdf.filename,
-            content: opts.proformaPdf.content,
-            contentType: "application/pdf",
-          },
-        ]
-      : undefined,
+    attachments: [
+      ...imageAttachments,
+      ...(opts.proformaPdf
+        ? [
+            {
+              filename: opts.proformaPdf.filename,
+              content: opts.proformaPdf.content,
+              contentType: "application/pdf",
+            },
+          ]
+        : []),
+    ],
+  });
+}
+
+/**
+ * Order marked SHIPPED — plain site order URL only (no CTA button / no carrier link).
+ * Carrier tracking stays on the order page so Brevo click-tracking cannot break it.
+ */
+export async function sendOrderShippedEmail(opts: {
+  to: string;
+  name?: string | null;
+  orderId: string;
+  /** Stored on the order; shown on the site, not inlined in the email. */
+  trackingUrl?: string;
+}): Promise<boolean> {
+  const greeting = emailGreeting(opts.name);
+  const orderIdShort = opts.orderId.slice(0, 8).toUpperCase();
+  // Plain URL only (no <a>/button) so Brevo cannot wrap/suppress it.
+  const orderUrl = `${SITE_URL}/dashboard/orders/${opts.orderId}`;
+  const safeOrderUrl = escapeHtml(orderUrl);
+
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">${greeting}</p>
+    <p style="margin:0 0 16px;">Boa notícia — a sua encomenda <strong>#${escapeHtml(orderIdShort)}</strong> já foi enviada e está a caminho.</p>
+    <p style="margin:0 0 8px;font-size:13px;color:#666;">Consulte o estado e o link de seguimento na sua área de cliente:</p>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;word-break:break-all;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a;">
+      ${safeOrderUrl}
+    </p>
+  `;
+
+  const subject = `Encomenda #${orderIdShort} enviada — Bio Sculpture`;
+
+  return sendEmail({
+    to: opts.to,
+    subject,
+    html: emailLayout({
+      title: subject,
+      preheader: `A sua encomenda #${orderIdShort} está a caminho`,
+      bodyHtml,
+    }),
+    text: `${greeting.replace(/<[^>]+>/g, "")}\n\nA sua encomenda #${orderIdShort} foi enviada e está a caminho.\n\nConsulte o estado e o link de seguimento na sua área de cliente:\n${orderUrl}`,
+    disableClickTracking: true,
   });
 }
 
@@ -328,6 +400,88 @@ export async function sendOrderReviewRequestEmail(opts: {
     html: emailLayout({
       title: "Avalie a sua encomenda",
       preheader: "Partilhe a sua experiência com a Bio Sculpture",
+      bodyHtml,
+    }),
+  });
+}
+
+/** Ops alert — single shared inbox for new shop orders. */
+export async function sendAdminNewOrderEmail(opts: {
+  to: string;
+  order: OrderEmailOrder;
+  customerName?: string | null;
+  customerEmail?: string | null;
+  items: OrderEmailItem[];
+  trainingItems?: OrderEmailTrainingItem[];
+}): Promise<boolean> {
+  const trainingItems = opts.trainingItems || [];
+  const { rows, totals, orderIdShort } = orderSummaryTables({
+    order: opts.order,
+    items: opts.items,
+    trainingItems,
+  });
+
+  const customerLine = [
+    opts.customerName?.trim() || null,
+    opts.customerEmail?.trim() || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const paymentNote =
+    opts.order.shopPaymentMethod === "MBWAY" ||
+    opts.order.shopPaymentMethod === "BANK_TRANSFER"
+      ? " — aguarda confirmação de pagamento"
+      : "";
+
+  const shippingBlock = opts.order.shippingAddress?.trim()
+    ? `<p style="margin:0 0 12px;font-size:13px;color:#666;"><strong style="color:#333;">Morada de envio</strong><br/>${escapeHtml(opts.order.shippingAddress).replace(/\n/g, "<br/>")}</p>`
+    : "";
+
+  const billingBits: string[] = [];
+  if (opts.order.billingNif?.trim()) {
+    billingBits.push(
+      `<strong style="color:#333;">NIF</strong>: ${escapeHtml(opts.order.billingNif.trim())}`
+    );
+  }
+  if (opts.order.billingAddress?.trim()) {
+    billingBits.push(
+      `<strong style="color:#333;">Morada de faturação</strong><br/>${escapeHtml(opts.order.billingAddress.trim()).replace(/\n/g, "<br/>")}`
+    );
+  }
+  if (opts.order.billingPostalCode?.trim()) {
+    billingBits.push(
+      `<strong style="color:#333;">Código postal (faturação)</strong>: ${escapeHtml(opts.order.billingPostalCode.trim())}`
+    );
+  }
+  const billingBlock = billingBits.length
+    ? `<p style="margin:0 0 16px;font-size:13px;color:#666;">${billingBits.join("<br/><br/>")}</p>`
+    : "";
+
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">Nova encomenda na loja.</p>
+    <p style="margin:0 0 4px;font-size:13px;color:#666;">Encomenda <strong style="color:#1a1a1a;">#${escapeHtml(orderIdShort)}</strong></p>
+    <p style="margin:0 0 4px;font-size:13px;color:#666;">Cliente: ${escapeHtml(customerLine || "—")}</p>
+    <p style="margin:0 0 12px;font-size:13px;color:#666;">Pagamento: ${escapeHtml(paymentMethodLabel(opts.order.shopPaymentMethod))}${escapeHtml(paymentNote)}</p>
+    ${shippingBlock}
+    ${billingBlock}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      <tr>
+        <th align="left" style="padding:0 0 8px;border-bottom:2px solid #1a1a1a;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;">Artigo</th>
+        <th align="center" style="padding:0 0 8px;border-bottom:2px solid #1a1a1a;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;">Qtd</th>
+        <th align="right" style="padding:0 0 8px;border-bottom:2px solid #1a1a1a;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;">Preço</th>
+      </tr>
+      ${rows || `<tr><td colspan="3" style="padding:12px 0;color:#888;">Sem itens</td></tr>`}
+    </table>
+    ${totals}
+  `;
+
+  return sendEmail({
+    to: opts.to,
+    subject: `Nova encomenda #${orderIdShort} — ${formatPrice(num(opts.order.total))}`,
+    html: emailLayout({
+      title: "Nova encomenda",
+      preheader: `Encomenda #${orderIdShort} — ${customerLine || "cliente"}`,
       bodyHtml,
     }),
   });

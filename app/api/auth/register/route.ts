@@ -61,7 +61,10 @@ export async function POST(req: Request) {
       const session = await getServerSession(authOptions)
       if (!session?.user?.id || session.user.role !== "ADMIN") {
         return NextResponse.json(
-          { error: "Unauthorized — only admins can create admin accounts" },
+          {
+            error: "Unauthorized — only admins can create admin accounts",
+            code: "UNAUTHORIZED",
+          },
           { status: 403 }
         )
       }
@@ -81,7 +84,7 @@ export async function POST(req: Request) {
 
     if (effectiveRole === "USER" && !phone?.trim()) {
       return NextResponse.json(
-        { error: "Phone is required" },
+        { error: "Phone is required", code: "PHONE_REQUIRED" },
         { status: 400 }
       )
     }
@@ -96,7 +99,11 @@ export async function POST(req: Request) {
 
     if (bannedEmail) {
       return NextResponse.json(
-        { error: "This email address is not allowed to create an account. Please contact support if you believe this is an error." },
+        {
+          error:
+            "This email address is not allowed to create an account. Please contact support if you believe this is an error.",
+          code: "EMAIL_BANNED",
+        },
         { status: 403 }
       )
     }
@@ -108,7 +115,7 @@ export async function POST(req: Request) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "User already exists" },
+        { error: "User already exists", code: "USER_EXISTS" },
         { status: 400 }
       )
     }
@@ -124,19 +131,25 @@ export async function POST(req: Request) {
       })
       if (!cert) {
         return NextResponse.json(
-          { error: "Invalid certification ID" },
+          { error: "Invalid certification ID", code: "INVALID_CERTIFICATION" },
           { status: 400 }
         )
       }
       if (!cert.isActive) {
         return NextResponse.json(
-          { error: "Cannot assign inactive certification" },
+          {
+            error: "Cannot assign inactive certification",
+            code: "INACTIVE_CERTIFICATION",
+          },
           { status: 400 }
         )
       }
       if (cert.isSystem) {
         return NextResponse.json(
-          { error: "Cannot assign a system certification to users" },
+          {
+            error: "Cannot assign a system certification to users",
+            code: "SYSTEM_CERTIFICATION",
+          },
           { status: 400 }
         )
       }
@@ -364,14 +377,14 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Invalid input", details: error.errors },
+        { error: "Invalid input", code: "INVALID_INPUT", details: error.errors },
         { status: 400 }
       )
     }
 
     console.error("Registration error:", error)
     return NextResponse.json(
-      { error: "Internal server error" },
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
       { status: 500 }
     )
   }

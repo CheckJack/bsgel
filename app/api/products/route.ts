@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     const featured = searchParams.get("featured")
     const showcasingSection = searchParams.get("showcasingSection")
     const showcasingSectionsParam = searchParams.get("showcasingSections")
+    const requireShowcasingSection = searchParams.get("requireShowcasingSection")
     const minPrice = searchParams.get("minPrice")
     const maxPrice = searchParams.get("maxPrice")
     const sortBy = searchParams.get("sortBy") || "newest"
@@ -26,6 +27,17 @@ export async function GET(req: Request) {
     const requestedLimit = limitParam ? parseInt(limitParam, 10) : 12
     // Admin product manager asks for up to 1000; shop grids stay small.
     const maxLimit = requestedLimit > 48 ? 1000 : 48
+
+    // Storefront never lists hidden products. Admin product manager opts in via ?includeHidden=true.
+    let includeHidden = false
+    if (searchParams.get("includeHidden") === "true") {
+      try {
+        const session = await getServerSession(authOptions)
+        includeHidden = session?.user?.role === "ADMIN"
+      } catch {
+        includeHidden = false
+      }
+    }
 
     const showcasingSections = showcasingSectionsParam
       ? showcasingSectionsParam.split(",").map((section) => section.trim()).filter(Boolean)
@@ -37,6 +49,7 @@ export async function GET(req: Request) {
       featured: featured === "true",
       showcasingSection,
       showcasingSections,
+      requireShowcasingSection,
       minPrice: minPrice ? parseFloat(minPrice) : null,
       maxPrice: maxPrice ? parseFloat(maxPrice) : null,
       sortBy,
@@ -44,6 +57,7 @@ export async function GET(req: Request) {
       limit: requestedLimit || 12,
       skipReviews,
       maxLimit,
+      includeHidden,
     })
 
     const headers = new Headers()
@@ -83,7 +97,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json()
-    const { id, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, attributes, showcasingSections, stockQuantity } = body
+    const { id, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, attributes, showcasingSections, stockQuantity } = body
 
     // Validate required fields
     if (!name || typeof name !== "string" || name.trim().length === 0) {
@@ -141,6 +155,7 @@ export async function POST(req: Request) {
           ? Math.max(0, parseInt(String(stockQuantity), 10) || 0) <= 0
           : outOfStock === true,
       hemaFree: hemaFree === true,
+      hidden: hidden === true,
       attributes: attributes || null,
       showcasingSections: Array.isArray(showcasingSections) ? showcasingSections : [],
     };

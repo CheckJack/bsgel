@@ -1,9 +1,6 @@
 import { db } from "@/lib/db";
 import { NotificationType } from "@prisma/client";
-import {
-  sendCustomerBackInStockEmail,
-  sendAdminLowStockEmail,
-} from "@/lib/email/stock-alerts";
+import { sendCustomerBackInStockEmail } from "@/lib/email/stock-alerts";
 
 export type StockValidationCode = "OK" | "OUT_OF_STOCK" | "INSUFFICIENT_STOCK";
 
@@ -75,7 +72,7 @@ const LOW_STOCK_NOTIFY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 async function notifyAdminsLowStock(productId: string, productName: string, stockQuantity: number) {
   const admins = await db.user.findMany({
     where: { role: "ADMIN", isActive: true },
-    select: { id: true, email: true, name: true },
+    select: { id: true },
   });
 
   const since = new Date(Date.now() - LOW_STOCK_NOTIFY_COOLDOWN_MS);
@@ -91,9 +88,10 @@ async function notifyAdminsLowStock(productId: string, productName: string, stoc
   const title = "Low stock alert";
   const message = `${productName} has only ${stockQuantity} unit${stockQuantity === 1 ? "" : "s"} left.`;
 
+  // In-app only — no low-stock emails to admins
   await Promise.all(
-    admins.map(async (admin) => {
-      await db.notification.create({
+    admins.map((admin) =>
+      db.notification.create({
         data: {
           type: NotificationType.STOCK_LOW,
           title,
@@ -102,15 +100,8 @@ async function notifyAdminsLowStock(productId: string, productName: string, stoc
           linkUrl: `/admin/stock?urgent=true`,
           metadata: { productId, productName, stockQuantity: String(stockQuantity) },
         },
-      });
-      await sendAdminLowStockEmail({
-        to: admin.email,
-        adminName: admin.name,
-        productName,
-        stockQuantity,
-        productId,
-      });
-    })
+      })
+    )
   );
 }
 

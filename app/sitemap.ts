@@ -29,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const products = await db.product.findMany({
+      where: { hidden: false },
       select: { slug: true, updatedAt: true },
       orderBy: { updatedAt: "desc" },
     });

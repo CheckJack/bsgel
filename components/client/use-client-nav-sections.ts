@@ -11,6 +11,7 @@ import {
   Bell,
   Award,
   Tag,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
@@ -41,6 +42,11 @@ export function useClientNavSections() {
     {
       title: t("clientPanel.sidebar.account"),
       items: [
+        {
+          title: t("clientPanel.sidebar.accountStatus"),
+          href: "/dashboard/account-status",
+          icon: ShieldCheck,
+        },
         {
           title: t("clientPanel.sidebar.orderHistory"),
           href: "/dashboard/orders",

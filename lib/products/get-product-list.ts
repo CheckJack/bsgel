@@ -8,6 +8,8 @@ export type ProductListQuery = {
   featured?: boolean;
   showcasingSection?: string | null;
   showcasingSections?: string[];
+  /** Extra required tag (AND). Used e.g. Cores Gama + colour tones together. */
+  requireShowcasingSection?: string | null;
   minPrice?: number | null;
   maxPrice?: number | null;
   sortBy?: string;
@@ -16,6 +18,8 @@ export type ProductListQuery = {
   skipReviews?: boolean;
   /** Hard cap. Public lists should stay small; admin can pass 1000. */
   maxLimit?: number;
+  /** Admin only — when false/omitted, hidden products are excluded (default). */
+  includeHidden?: boolean;
 };
 
 export type ProductListItem = {
@@ -28,6 +32,7 @@ export type ProductListItem = {
   images: string[];
   featured: boolean;
   outOfStock: boolean;
+  hidden: boolean;
   hemaFree: boolean;
   categoryId: string | null;
   createdAt: string;
@@ -64,6 +69,10 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
   const limit = Math.min(Math.max(toNumber(query.limit, 12), 1), maxLimit);
 
   const where: any = {};
+  // Storefront default: never surface hidden products. Admin passes includeHidden.
+  if (!query.includeHidden) {
+    where.hidden = false;
+  }
   const normalizedSearch = query.search?.trim() || "";
   const searchTokens = Array.from(
     new Set(
@@ -102,10 +111,30 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
     where.featured = true;
   }
 
+  const showcasingClauses: Array<{ showcasingSections: Record<string, unknown> }> = [];
+  const requireSection = query.requireShowcasingSection?.trim();
+  if (requireSection) {
+    showcasingClauses.push({ showcasingSections: { has: requireSection } });
+  }
   if (query.showcasingSection) {
-    where.showcasingSections = { has: query.showcasingSection };
+    showcasingClauses.push({ showcasingSections: { has: query.showcasingSection } });
   } else if (query.showcasingSections && query.showcasingSections.length > 0) {
-    where.showcasingSections = { hasSome: query.showcasingSections };
+    showcasingClauses.push({ showcasingSections: { hasSome: query.showcasingSections } });
+  }
+
+  if (showcasingClauses.length === 1 && !where.AND && !where.OR) {
+    where.showcasingSections = showcasingClauses[0].showcasingSections;
+  } else if (showcasingClauses.length > 0) {
+    if (where.OR) {
+      where.AND = [{ OR: where.OR }, ...showcasingClauses];
+      delete where.OR;
+    } else if (where.AND) {
+      where.AND.push(...showcasingClauses);
+    } else if (showcasingClauses.length === 1) {
+      where.showcasingSections = showcasingClauses[0].showcasingSections;
+    } else {
+      where.AND = showcasingClauses;
+    }
   }
 
   if (query.minPrice != null || query.maxPrice != null) {
@@ -121,26 +150,28 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
     }
   }
 
-  let orderBy: Record<string, "asc" | "desc"> = { createdAt: "desc" };
+  // In-stock first (outOfStock=false), then the selected sort — never hide OOS products.
+  let secondaryOrder: Record<string, "asc" | "desc"> = { createdAt: "desc" };
   switch (query.sortBy) {
     case "price-asc":
-      orderBy = { price: "asc" };
+      secondaryOrder = { price: "asc" };
       break;
     case "price-desc":
-      orderBy = { price: "desc" };
+      secondaryOrder = { price: "desc" };
       break;
     case "name-asc":
-      orderBy = { name: "asc" };
+      secondaryOrder = { name: "asc" };
       break;
     case "name-desc":
-      orderBy = { name: "desc" };
+      secondaryOrder = { name: "desc" };
       break;
     case "oldest":
-      orderBy = { createdAt: "asc" };
+      secondaryOrder = { createdAt: "asc" };
       break;
     default:
-      orderBy = { createdAt: "desc" };
+      secondaryOrder = { createdAt: "desc" };
   }
+  const orderBy = [{ outOfStock: "asc" as const }, secondaryOrder];
 
   const [fetchedProducts, total] = await Promise.all([
     db.product.findMany({
@@ -157,6 +188,9 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
 
   if (isSearchRequest) {
     products = [...products].sort((a, b) => {
+      const aOut = Boolean(a.outOfStock);
+      const bOut = Boolean(b.outOfStock);
+      if (aOut !== bOut) return aOut ? 1 : -1;
       const scoreDiff =
         relevanceScore(b, normalizedSearchLower, searchTokens)
         - relevanceScore(a, normalizedSearchLower, searchTokens);
@@ -185,6 +219,7 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
     images: product.images || [],
     featured: product.featured,
     outOfStock: product.outOfStock,
+    hidden: Boolean((product as { hidden?: boolean }).hidden),
     hemaFree: product.hemaFree,
     categoryId: product.categoryId,
     createdAt:

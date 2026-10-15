@@ -11,6 +11,10 @@ import { toast } from "@/components/ui/toast";
 import { Camera, Save, Loader2 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { parseStoredShippingAddress } from "@/lib/checkout/checkout-address";
+import {
+  PORTUGAL_COUNTRY_NAME,
+  maskPortugalPostalCodeInput,
+} from "@/lib/checkout/portugal-shipping";
 
 export default function SettingsPage() {
   const { data: session, status, update } = useSession();
@@ -35,10 +39,11 @@ export default function SettingsPage() {
     city: "",
     postalCode: "",
     district: "",
-    country: "Portugal",
+    country: PORTUGAL_COUNTRY_NAME,
   });
   const [billingNif, setBillingNif] = useState("");
   const [billingAddress, setBillingAddress] = useState("");
+  const [billingPostalCode, setBillingPostalCode] = useState("");
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -75,13 +80,18 @@ export default function SettingsPage() {
               city: parsed?.city || "",
               postalCode: parsed?.postalCode || "",
               district: parsed?.district || "",
-              country: parsed?.country || "Portugal",
+              country: PORTUGAL_COUNTRY_NAME,
             });
             if (data.user?.billingNif) {
               setBillingNif(String(data.user.billingNif));
             }
             if (data.user?.billingAddress) {
               setBillingAddress(String(data.user.billingAddress));
+            }
+            if (data.user?.billingPostalCode) {
+              setBillingPostalCode(
+                maskPortugalPostalCodeInput(String(data.user.billingPostalCode))
+              );
             }
           }
         } catch (error) {
@@ -151,9 +161,13 @@ export default function SettingsPage() {
       }
 
       // Include shipping address
-      updateData.shippingAddress = JSON.stringify(shippingAddress);
+      updateData.shippingAddress = JSON.stringify({
+        ...shippingAddress,
+        country: PORTUGAL_COUNTRY_NAME,
+      });
       updateData.billingNif = billingNif.trim();
       updateData.billingAddress = billingAddress.trim();
+      updateData.billingPostalCode = billingPostalCode.trim();
       updateData.phone = shippingAddress.phone.trim();
 
       // Handle image upload if new image is selected
@@ -281,7 +295,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div>
+    <div className="max-lg:pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+5.5rem))]">
       <div className="mb-8">
         <h1 className="text-4xl font-bold mb-2">{t("clientPanel.settings.title")}</h1>
         <p className="text-gray-600 dark:text-gray-400">
@@ -471,10 +485,8 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-sm font-medium mb-2">{t("clientPanel.settings.country")}</label>
-                <Input
-                  value={shippingAddress.country}
-                  onChange={(e) => setShippingAddress((prev) => ({ ...prev, country: e.target.value }))}
-                />
+                <Input value={PORTUGAL_COUNTRY_NAME} readOnly disabled className="bg-muted/50" />
+                <p className="mt-1 text-xs text-muted-foreground">{t("checkout.countryLockedHint")}</p>
               </div>
             </CardContent>
           </Card>
@@ -505,6 +517,21 @@ export default function SettingsPage() {
                   rows={4}
                   className="resize-y min-h-[100px]"
                   placeholder={t("checkout.billingAddressPlaceholder")}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  {t("clientPanel.settings.billingPostalCode")}
+                </label>
+                <Input
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  value={billingPostalCode}
+                  onChange={(e) =>
+                    setBillingPostalCode(maskPortugalPostalCodeInput(e.target.value))
+                  }
+                  maxLength={8}
+                  placeholder={t("checkout.postalCodePlaceholder")}
                 />
               </div>
             </CardContent>

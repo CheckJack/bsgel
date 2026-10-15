@@ -29,10 +29,10 @@ import { setAppScrollLocked } from "@/lib/mobile-scroll-root";
 import { cn } from "@/lib/utils";
 
 const MOBILE_MENU_SOCIAL_LINKS = [
-  { href: "https://facebook.com/biosculpture", label: "Facebook", Icon: Facebook },
-  { href: "https://instagram.com/biosculpture", label: "Instagram", Icon: Instagram },
+  { href: "https://www.facebook.com/BioSculpturePortugal/", label: "Facebook", Icon: Facebook },
+  { href: "https://www.instagram.com/biosculpture.pt/", label: "Instagram", Icon: Instagram },
   { href: "https://twitter.com/biosculpture", label: "Twitter", Icon: Twitter },
-  { href: "https://youtube.com/biosculpture", label: "YouTube", Icon: Youtube },
+  { href: "https://www.youtube.com/@BioSculpturePortugal", label: "YouTube", Icon: Youtube },
 ] as const;
 
 type NavbarProps = {
@@ -317,7 +317,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
 
               {/* Desktop only — on tablet this crowded the centered logo with the hamburger */}
               <Link
-                href="/colours#products"
+                href="/colours"
                 className="hidden lg:inline-flex items-center rounded-full border border-brand-black px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] text-brand-black transition-colors hover:bg-brand-black hover:text-brand-white"
               >
                 {t("header.buildersCta")}
@@ -351,9 +351,11 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
               <Search className={headerNavIconClass} aria-hidden />
             </HeaderNavIconButton>
 
-            {/* Notifications - Only show for logged-in users */}
+            {/* Notifications — desktop/tablet only; mobile uses client menu badge */}
             {session && (
-              <NotificationDropdown onOpenChange={setNotificationsOpen} />
+              <div className="hidden lg:block">
+                <NotificationDropdown onOpenChange={setNotificationsOpen} />
+              </div>
             )}
 
             {session ? (
@@ -524,7 +526,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
             <div className="flex h-full w-full flex-col bg-brand-white shadow-[2px_0_16px_rgba(0,0,0,0.06)]">
           <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6">
             <Link
-              href="/colours#products"
+              href="/colours"
               onClick={closeMobileMenu}
               className="font-header mb-4 flex min-h-11 w-full items-center justify-center rounded-full bg-brand-black px-4 text-sm uppercase tracking-[0.12em] text-brand-white transition-colors hover:bg-brand-champagne-dark"
             >

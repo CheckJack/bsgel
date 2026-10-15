@@ -130,6 +130,7 @@ export function tooManyRequestsResponse(
   return NextResponse.json(
     {
       error: message,
+      code: "RATE_LIMITED",
       retryAfterSeconds: result.retryAfterSeconds,
     },
     {

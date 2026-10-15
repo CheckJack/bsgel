@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
+import { normalizeIncludedProductLimitsInput } from "@/lib/coupons/apply-coupon"
 
 export async function GET(req: Request) {
   try {
@@ -79,6 +80,7 @@ export async function POST(req: Request) {
       minPurchaseAmount,
       maxDiscountAmount,
       minPurchaseIncludesDelivery,
+      freeShipping,
       usageLimit,
       userUsageLimit,
       validFrom,
@@ -88,6 +90,7 @@ export async function POST(req: Request) {
       excludedProducts,
       includedCategories,
       excludedCategories,
+      includedProductLimits,
     } = body
 
     // Log incoming data for debugging
@@ -128,11 +131,20 @@ export async function POST(req: Request) {
       )
     }
 
-    // Validate discount value
+    // Validate discount value (0 allowed when freeShipping-only)
     const discountValueNum = parseFloat(discountValue)
-    if (isNaN(discountValueNum) || discountValueNum <= 0) {
+    const grantsFreeShipping = Boolean(freeShipping)
+    if (
+      isNaN(discountValueNum) ||
+      discountValueNum < 0 ||
+      (discountValueNum === 0 && !grantsFreeShipping)
+    ) {
       return NextResponse.json(
-        { error: "Discount value must be a positive number" },
+        {
+          error: grantsFreeShipping
+            ? "Discount value must be a non-negative number"
+            : "Discount value must be a positive number (or enable free shipping)",
+        },
         { status: 400 }
       )
     }
@@ -257,6 +269,7 @@ export async function POST(req: Request) {
       minPurchaseAmount: getDecimalValue(minPurchaseAmount),
       maxDiscountAmount: getDecimalValue(maxDiscountAmount),
       minPurchaseIncludesDelivery: minPurchaseIncludesDelivery !== undefined ? Boolean(minPurchaseIncludesDelivery) : false,
+      freeShipping: grantsFreeShipping,
       usageLimit: getIntValue(usageLimit),
       userUsageLimit: getIntValue(userUsageLimit),
       validFrom: validFromDate,
@@ -266,6 +279,16 @@ export async function POST(req: Request) {
       excludedProducts: Array.isArray(excludedProducts) ? excludedProducts : [],
       includedCategories: Array.isArray(includedCategories) ? includedCategories : [],
       excludedCategories: Array.isArray(excludedCategories) ? excludedCategories : [],
+      includedProductLimits: (() => {
+        const limits = normalizeIncludedProductLimitsInput(includedProductLimits)
+        // Only keep limits for products that are actually included
+        const included = Array.isArray(includedProducts) ? includedProducts : []
+        const filtered: Record<string, number> = {}
+        for (const id of included) {
+          if (limits[id] != null) filtered[id] = limits[id]
+        }
+        return Object.keys(filtered).length > 0 ? filtered : null
+      })(),
     }
 
     console.log("Prepared coupon data:", JSON.stringify(couponData, null, 2))

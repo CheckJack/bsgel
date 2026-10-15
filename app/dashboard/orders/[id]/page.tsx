@@ -59,10 +59,12 @@ interface Order {
   shippingAddress: string | null;
   billingNif: string | null;
   billingAddress: string | null;
+  billingPostalCode: string | null;
   shopPaymentMethod?: string | null;
   manualPaymentStatus?: string | null;
   paymentIntentId?: string | null;
   shippingAmount?: string | null;
+  trackingUrl?: string | null;
   taxRate: number | null;
   taxAmount: string | null;
   taxRegion: string | null;
@@ -299,6 +301,19 @@ export default function OrderDetailPage() {
           {t("orderConfirmation.placedOn", { date: dateLabel })}
           {paymentLabel ? ` · ${paymentLabel}` : ""}
         </p>
+        {order.trackingUrl ? (
+          <p className="mt-3 text-sm">
+            <span className="text-brand-black/50">{t("orderConfirmation.trackingLink")}: </span>
+            <a
+              href={order.trackingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all font-medium text-brand-black underline underline-offset-2"
+            >
+              {order.trackingUrl}
+            </a>
+          </p>
+        ) : null}
       </header>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
@@ -358,7 +373,9 @@ export default function OrderDetailPage() {
             </OrderSection>
           ) : null}
 
-          {(order.billingNif || order.billingAddress) && (
+          {(order.billingNif ||
+            order.billingAddress ||
+            order.billingPostalCode) && (
             <OrderSection title={t("orderConfirmation.billingInvoice")}>
               <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                 <OrderAddressField
@@ -368,6 +385,10 @@ export default function OrderDetailPage() {
                 <OrderAddressField
                   label={t("orderConfirmation.address")}
                   value={order.billingAddress}
+                />
+                <OrderAddressField
+                  label={t("orderConfirmation.billingPostalCode")}
+                  value={order.billingPostalCode}
                 />
               </dl>
             </OrderSection>

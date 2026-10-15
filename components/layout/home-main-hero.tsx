@@ -157,7 +157,7 @@ export function HomeMainHero({
 
             <div className="mx-auto mt-7 inline-flex w-full max-w-md flex-col items-center sm:mt-8 lg:mx-0 lg:w-fit lg:items-start">
               <Link
-                href="/colours#products"
+                href="/colours"
                 className="font-header inline-flex min-h-12 w-full max-w-md items-center justify-center rounded-full bg-brand-black px-8 text-center text-sm uppercase tracking-[0.14em] text-brand-white transition-colors hover:bg-brand-champagne-dark sm:min-h-[3.25rem] sm:w-fit sm:max-w-none sm:px-16 sm:text-[13px]"
               >
                 {t("home.mainHeroCta")}

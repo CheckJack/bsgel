@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { stripe } from "@/lib/stripe"
 import { canUserPurchaseProduct } from "@/lib/certifications"
-import { calculateShipping } from "@/lib/shipping"
+import { PORTUGAL_COUNTRY_NAME, validatePortugalShippingForCheckout } from "@/lib/checkout/portugal-shipping"
 import { clampCartItemsToStock, validateCartStock } from "@/lib/stock"
 import {
   cartWithTrainingInclude,
@@ -12,6 +12,9 @@ import {
   isCartEmpty,
 } from "@/lib/cart-training"
 import { saveCheckoutDetailsToUser } from "@/lib/checkout/save-checkout-profile"
+import { resolvePaymentFee } from "@/lib/checkout/payment-fees"
+import { calculateCouponDiscount } from "@/lib/coupons/apply-coupon"
+import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price"
 
 export async function POST(req: Request) {
   try {
@@ -22,7 +25,16 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json()
-    const { shippingAddress, postalCode, couponCode, paymentMode, shippingStructured, billingNif, billingAddress } = body
+    const {
+      shippingAddress,
+      postalCode,
+      couponCode,
+      paymentMode,
+      shippingStructured,
+      billingNif,
+      billingAddress,
+      billingPostalCode,
+    } = body
     const useKlarna = paymentMode === "klarna"
 
     // Validate input
@@ -125,78 +137,44 @@ export async function POST(req: Request) {
 
     const subtotal = getCartSubtotal(cart)
 
-    // Validate and apply coupon if provided
+    // Validate and apply coupon if provided (partial: only eligible lines/qty)
     let discountAmount = 0
-    let appliedCouponCode = null
+    let appliedCouponCode: string | null = null
+    let couponGrantsFreeShipping = false
 
-    if (couponCode) {
+    if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
       const coupon = await db.coupon.findUnique({
         where: { code: couponCode.toUpperCase().trim() },
       })
 
       if (coupon && coupon.isActive) {
         const now = new Date()
-        const isValidDate = 
+        const isValidDate =
           (!coupon.validFrom || now >= coupon.validFrom) &&
           (!coupon.validUntil || now <= coupon.validUntil)
-        
-        const isWithinUsageLimit = 
+        const isWithinUsageLimit =
           !coupon.usageLimit || coupon.usedCount < coupon.usageLimit
 
-        // Check product restrictions
-        let meetsProductRestrictions = true
-        if (coupon.includedProducts && coupon.includedProducts.length > 0) {
-          const cartProductIds = cart.items.map(item => item.productId)
-          meetsProductRestrictions = cartProductIds.every(id => 
-            coupon.includedProducts.includes(id)
-          ) && cart.items.length > 0
-        }
-        if (meetsProductRestrictions && coupon.excludedProducts && coupon.excludedProducts.length > 0) {
-          const cartProductIds = cart.items.map(item => item.productId)
-          meetsProductRestrictions = !cartProductIds.some(id => 
-            coupon.excludedProducts.includes(id)
-          )
-        }
-
-        // Check category restrictions
-        let meetsCategoryRestrictions = true
-        if (coupon.includedCategories && coupon.includedCategories.length > 0) {
-          const cartCategoryIds = cart.items
-            .map(item => item.product.categoryId)
-            .filter(id => id !== null)
-          meetsCategoryRestrictions = cartCategoryIds.every(id => 
-            coupon.includedCategories.includes(id!)
-          ) && cartCategoryIds.length > 0
-        }
-        if (meetsCategoryRestrictions && coupon.excludedCategories && coupon.excludedCategories.length > 0) {
-          const cartCategoryIds = cart.items
-            .map(item => item.product.categoryId)
-            .filter(id => id !== null)
-          meetsCategoryRestrictions = !cartCategoryIds.some(id => 
-            coupon.excludedCategories.includes(id!)
-          )
-        }
-
-        // Check minimum purchase amount (considering delivery if needed)
-        const purchaseAmountForCheck = coupon.minPurchaseIncludesDelivery 
-          ? subtotal
-          : subtotal
-        const meetsMinPurchase = 
-          !coupon.minPurchaseAmount || purchaseAmountForCheck >= Number(coupon.minPurchaseAmount)
-
-        if (isValidDate && isWithinUsageLimit && meetsMinPurchase && meetsProductRestrictions && meetsCategoryRestrictions) {
-          // Calculate discount
-          if (coupon.discountType === "PERCENTAGE") {
-            discountAmount = (subtotal * Number(coupon.discountValue)) / 100
-            if (coupon.maxDiscountAmount) {
-              discountAmount = Math.min(discountAmount, Number(coupon.maxDiscountAmount))
-            }
-          } else {
-            // FIXED discount
-            discountAmount = Number(coupon.discountValue)
-            discountAmount = Math.min(discountAmount, subtotal)
+        if (isValidDate && isWithinUsageLimit) {
+          const discountResult = calculateCouponDiscount({
+            coupon,
+            items: cart.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: resolveEffectiveUnitPrice(
+                item.product.price,
+                item.product.salePrice
+              ),
+              categoryId: item.product.categoryId,
+            })),
+            cartSubtotal: subtotal,
+            deliveryEstimate: 10,
+          })
+          if (discountResult.ok) {
+            discountAmount = discountResult.discountAmount
+            appliedCouponCode = coupon.code
+            couponGrantsFreeShipping = Boolean(coupon.freeShipping)
           }
-          appliedCouponCode = coupon.code
         }
       }
     }
@@ -204,24 +182,41 @@ export async function POST(req: Request) {
     // Calculate subtotal after discount
     const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount)
 
-    const shippingResult = postalCode
-      ? await calculateShipping(subtotalAfterDiscount, postalCode)
-      : {
-          shippingAmount: 0,
-          shippingZone: "Unknown zone",
-          isFreeShipping: false,
-          freeShippingThreshold: null,
-        }
+    const structuredCountry =
+      shippingStructured &&
+      typeof shippingStructured === "object" &&
+      typeof (shippingStructured as { country?: unknown }).country === "string"
+        ? (shippingStructured as { country: string }).country
+        : PORTUGAL_COUNTRY_NAME
+
+    const portugalShipping = await validatePortugalShippingForCheckout({
+      postalCode: typeof postalCode === "string" ? postalCode : null,
+      country: structuredCountry,
+      subtotalAfterDiscount,
+    })
+    if (!portugalShipping.ok) {
+      return NextResponse.json(
+        { error: portugalShipping.error, code: portugalShipping.code },
+        { status: 400 }
+      )
+    }
+    const shippingResult = portugalShipping.shipping
+    const shippingAmount = couponGrantsFreeShipping
+      ? 0
+      : shippingResult.shippingAmount
+    const isFreeShipping =
+      couponGrantsFreeShipping || Boolean(shippingResult.isFreeShipping)
 
     // Prices already include 23% IVA, so no extra tax is added at checkout.
     const taxAmount = 0
     const taxRate = 23.0
     const taxRegion = "IVA 23% included"
 
-    // Calculate final total (tax already included in product prices) + shipping
-    const total = subtotalAfterDiscount + taxAmount + shippingResult.shippingAmount
-
+    // Calculate final total (tax already included in product prices) + shipping + payment fee
     const shopPaymentMethodMeta = useKlarna ? "STRIPE_KLARNA" : "STRIPE_CARD"
+    const baseBeforeFee = subtotalAfterDiscount + taxAmount + shippingAmount
+    const paymentFeeAmount = await resolvePaymentFee(shopPaymentMethodMeta, baseBeforeFee)
+    const total = baseBeforeFee + paymentFeeAmount
 
     await saveCheckoutDetailsToUser(session.user.id, {
       structured:
@@ -231,6 +226,8 @@ export async function POST(req: Request) {
       shippingAddressRaw: typeof shippingAddress === "string" ? shippingAddress : null,
       billingNif: typeof billingNif === "string" ? billingNif : undefined,
       billingAddress: typeof billingAddress === "string" ? billingAddress : undefined,
+      billingPostalCode:
+        typeof billingPostalCode === "string" ? billingPostalCode : undefined,
     })
 
     const intentCreateParams: Parameters<typeof stripe.paymentIntents.create>[0] = {
@@ -241,15 +238,17 @@ export async function POST(req: Request) {
         userId: session.user.id,
         cartId: cart.id,
         shippingAddress: shippingAddress || "",
-        postalCode: postalCode || "",
+        postalCode: portugalShipping.postalCode,
         couponCode: appliedCouponCode || "",
         discountAmount: discountAmount.toFixed(2),
-        shippingAmount: shippingResult.shippingAmount.toFixed(2),
+        shippingAmount: shippingAmount.toFixed(2),
         shippingZone: shippingResult.shippingZone,
-        isFreeShipping: shippingResult.isFreeShipping ? "true" : "false",
+        isFreeShipping: isFreeShipping ? "true" : "false",
+        couponFreeShipping: couponGrantsFreeShipping ? "true" : "false",
         taxAmount: taxAmount.toFixed(2),
         taxRate: taxRate.toFixed(2),
         taxRegion: taxRegion,
+        paymentFeeAmount: paymentFeeAmount.toFixed(2),
         shopPaymentMethod: shopPaymentMethodMeta,
       },
     }

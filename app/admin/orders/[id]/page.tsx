@@ -5,10 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatPrice, cn } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import { toast } from "@/components/ui/toast";
 import { parseOrderShippingAddress } from "@/lib/parse-order-shipping-address";
@@ -17,6 +17,7 @@ import {
   getOrderAdminActions,
   type OrderStatus as AdminOrderStatus,
 } from "@/lib/order-admin-actions";
+import { ShipOrderTrackingModal } from "@/components/admin/ship-order-tracking-modal";
 
 type OrderStatus = "PENDING" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -55,11 +56,13 @@ interface Order {
   shippingAddress: string | null;
   billingNif?: string | null;
   billingAddress?: string | null;
+  billingPostalCode?: string | null;
   shopPaymentMethod?: string | null;
   manualPaymentStatus?: string | null;
   paymentIntentId?: string | null;
   appliedCouponCode?: string | null;
   shippingAmount?: string | null;
+  trackingUrl?: string | null;
   taxRate: number | null;
   taxAmount: string | null;
   taxRegion: string | null;
@@ -125,7 +128,7 @@ export default function AdminOrderDetailPage() {
   const [statusBusy, setStatusBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus>("PROCESSING");
-  const [activeTab, setActiveTab] = useState<"products" | "customer">("products");
+  const [shipModalOpen, setShipModalOpen] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     try {
@@ -149,7 +152,11 @@ export default function AdminOrderDetailPage() {
   }, [params.id, session, fetchOrder]);
 
   const patchOrder = async (
-    payload: { status?: AdminOrderStatus; manualPaymentAction?: "confirm" | "cancel" },
+    payload: {
+      status?: AdminOrderStatus;
+      manualPaymentAction?: "confirm" | "cancel";
+      trackingUrl?: string;
+    },
     setBusy: (value: boolean) => void = setActionBusy
   ) => {
     if (!order) return false;
@@ -174,11 +181,23 @@ export default function AdminOrderDetailPage() {
 
       setOrder(data);
       setSelectedStatus(data.status);
-      toast(t("orders.statusSaved"), "success");
+      toast(
+        payload.status === "SHIPPED" ? t("orders.shippedEmailSent") : t("orders.statusSaved"),
+        "success"
+      );
       return true;
     } finally {
       setBusy(false);
     }
+  };
+
+  const requestStatusChange = (nextStatus: AdminOrderStatus) => {
+    if (!order || nextStatus === order.status) return;
+    if (nextStatus === "SHIPPED") {
+      setShipModalOpen(true);
+      return;
+    }
+    void patchOrder({ status: nextStatus }, setActionBusy);
   };
 
   const patchManualPayment = async (action: "confirm" | "cancel") => {
@@ -187,7 +206,19 @@ export default function AdminOrderDetailPage() {
 
   const saveStatus = async () => {
     if (!order || selectedStatus === order.status) return;
+    if (selectedStatus === "SHIPPED") {
+      setShipModalOpen(true);
+      return;
+    }
     await patchOrder({ status: selectedStatus }, setStatusBusy);
+  };
+
+  const confirmShipWithTracking = async (trackingUrl: string) => {
+    const ok = await patchOrder({ status: "SHIPPED", trackingUrl }, setActionBusy);
+    if (ok) {
+      setShipModalOpen(false);
+      setSelectedStatus("SHIPPED");
+    }
   };
 
   const parsedShipping = useMemo(
@@ -291,11 +322,26 @@ export default function AdminOrderDetailPage() {
             {new Date(order.createdAt).toLocaleString(language === "pt" ? "pt-PT" : "en-GB")}
           </p>
         </div>
-        <span
-          className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-semibold uppercase tracking-wide ${statusBadgeClass(order.status)}`}
-        >
-          {getStatusLabel(order.status)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="inline-flex items-center gap-2"
+            onClick={() => {
+              window.open(`/api/orders/${order.id}/invoice`, "_blank");
+            }}
+          >
+            <Download className="h-4 w-4" />
+            {awaitingManual
+              ? t("orderConfirmation.downloadProforma")
+              : t("orderConfirmation.downloadInvoice")}
+          </Button>
+          <span
+            className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-semibold uppercase tracking-wide ${statusBadgeClass(order.status)}`}
+          >
+            {getStatusLabel(order.status)}
+          </span>
+        </div>
       </div>
 
       <Card className="border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20">
@@ -308,36 +354,7 @@ export default function AdminOrderDetailPage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <div className="border-b border-gray-200 dark:border-gray-700" role="tablist">
-            <div className="flex flex-wrap gap-6">
-              {(
-                [
-                  { id: "products" as const, label: t("orders.tabProducts") },
-                  { id: "customer" as const, label: t("orders.tabCustomer") },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "border-b-2 px-0 pb-3 text-sm font-medium transition-colors",
-                    activeTab === tab.id
-                      ? "border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100"
-                      : "border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {activeTab === "products" && (
-            <div className="space-y-6 pt-2" role="tabpanel">
+        <div className="space-y-6 lg:col-span-2">
               {trainingItems.length > 0 && (
                 <Card>
                   <CardHeader>
@@ -459,11 +476,7 @@ export default function AdminOrderDetailPage() {
                   </div>
                 </CardContent>
               </Card>
-            </div>
-          )}
 
-          {activeTab === "customer" && (
-            <div className="space-y-6 pt-2" role="tabpanel">
               <Card>
                 <CardHeader>
                   <CardTitle>{t("orders.customerSection")}</CardTitle>
@@ -538,7 +551,9 @@ export default function AdminOrderDetailPage() {
                 </Card>
               ) : null}
 
-              {(order.billingNif || order.billingAddress) && (
+              {(order.billingNif ||
+                order.billingAddress ||
+                order.billingPostalCode) && (
                 <Card>
                   <CardHeader>
                     <CardTitle>{t("orders.billingSection")}</CardTitle>
@@ -553,11 +568,17 @@ export default function AdminOrderDetailPage() {
                     {order.billingAddress && (
                       <p className="whitespace-pre-wrap">{order.billingAddress}</p>
                     )}
+                    {order.billingPostalCode && (
+                      <p>
+                        <span className="text-gray-500">
+                          {t("orders.billingPostalCode")}:{" "}
+                        </span>
+                        {order.billingPostalCode}
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
               )}
-            </div>
-          )}
         </div>
 
         <div className="lg:col-span-1">
@@ -620,7 +641,7 @@ export default function AdminOrderDetailPage() {
                           className="w-full"
                           variant={action.variant === "outline" ? "outline" : "default"}
                           disabled={actionBusy || manualBusy || statusBusy}
-                          onClick={() => patchOrder({ status: action.status })}
+                          onClick={() => requestStatusChange(action.status)}
                         >
                           {actionBusy ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -632,6 +653,22 @@ export default function AdminOrderDetailPage() {
                     )}
                   </div>
                 )}
+
+                {order.trackingUrl ? (
+                  <div className="space-y-2 border-t pt-4">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {t("orders.trackingLink")}
+                    </p>
+                    <a
+                      href={order.trackingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all text-sm text-blue-600 underline hover:text-blue-800 dark:text-blue-400"
+                    >
+                      {order.trackingUrl}
+                    </a>
+                  </div>
+                ) : null}
 
                 <div className="space-y-3 border-t pt-4">
                   <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -672,6 +709,16 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
       </div>
+
+      <ShipOrderTrackingModal
+        isOpen={shipModalOpen}
+        isSubmitting={actionBusy || statusBusy}
+        initialUrl={order.trackingUrl}
+        onClose={() => setShipModalOpen(false)}
+        onConfirm={(trackingUrl) => {
+          void confirmShipWithTracking(trackingUrl);
+        }}
+      />
     </div>
   );
 }

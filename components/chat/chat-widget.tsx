@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
 import { hasStoredConsent } from "@/lib/cookie-consent";
 import { HOME_ENTRY_LOADER_COMPLETE_EVENT } from "@/lib/home-entry-loader";
+import { cn } from "@/lib/utils";
+
+interface ChatReply {
+  id: string;
+  body: string;
+  createdAt: string;
+}
 
 interface ChatMessage {
   id: string;
@@ -17,11 +24,29 @@ interface ChatMessage {
   createdAt: string;
   readByAdmin: boolean;
   readAt?: string | null;
+  replies?: ChatReply[];
   user: {
     name: string | null;
     email: string;
   };
 }
+
+function getAdminReplies(msg: ChatMessage): ChatReply[] {
+  if (msg.replies && msg.replies.length > 0) return msg.replies;
+  if (msg.adminResponse) {
+    return [
+      {
+        id: `${msg.id}-legacy`,
+        body: msg.adminResponse,
+        createdAt: msg.readAt || msg.createdAt,
+      },
+    ];
+  }
+  return [];
+}
+
+const OPEN_POLL_MS = 8000;
+const CLOSED_POLL_MS = 30000;
 
 export function ChatWidget() {
   const { data: session, status } = useSession();
@@ -39,25 +64,41 @@ export function ChatWidget() {
   const [consentGiven, setConsentGiven] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
-  // Get viewed message IDs from localStorage
-  const getViewedMessageIds = useCallback(() => {
-    if (typeof window === 'undefined' || !session?.user?.id) return new Set<string>();
-    const key = `chat_viewed_ids_${session.user.id}`;
-    const stored = localStorage.getItem(key);
-    return stored ? new Set<string>(JSON.parse(stored)) : new Set<string>();
-  }, [session?.user?.id]);
-  
-  // Mark messages as viewed by storing their IDs
-  const markMessagesAsViewed = useCallback((messageIds: string[]) => {
-    if (typeof window === 'undefined' || !session?.user?.id || messageIds.length === 0) return;
-    const key = `chat_viewed_ids_${session.user.id}`;
-    const viewed = getViewedMessageIds();
-    messageIds.forEach(id => viewed.add(id));
-    localStorage.setItem(key, JSON.stringify(Array.from(viewed)));
-  }, [session?.user?.id, getViewedMessageIds]);
+  const isOpenRef = useRef(false);
+  const isSendingRef = useRef(false);
 
-  // Check if we should hide the widget on admin pages or if user is an admin
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    isSendingRef.current = isSending;
+  }, [isSending]);
+
+  const getViewedReplyCounts = useCallback(() => {
+    if (typeof window === "undefined" || !session?.user?.id) return {} as Record<string, number>;
+    const key = `chat_viewed_reply_counts_${session.user.id}`;
+    try {
+      const stored = localStorage.getItem(key);
+      return stored ? (JSON.parse(stored) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  }, [session?.user?.id]);
+
+  const markMessagesAsViewed = useCallback(
+    (messagesList: ChatMessage[]) => {
+      if (typeof window === "undefined" || !session?.user?.id || messagesList.length === 0) return;
+      const key = `chat_viewed_reply_counts_${session.user.id}`;
+      const viewed = getViewedReplyCounts();
+      messagesList.forEach((msg) => {
+        viewed[msg.id] = getAdminReplies(msg).length;
+      });
+      localStorage.setItem(key, JSON.stringify(viewed));
+    },
+    [session?.user?.id, getViewedReplyCounts]
+  );
+
   const isAdmin = session?.user?.role === "ADMIN";
   const shouldHide =
     pathname?.startsWith("/admin") ||
@@ -68,106 +109,111 @@ export function ChatWidget() {
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const liftAboveAuth = isAuthPage && isMobile;
 
-  const fetchMessages = useCallback(async () => {
-    if (!session) return;
-    
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/chat");
-      if (res.ok) {
-        const data = await res.json();
-        // Handle both paginated and non-paginated responses
-        const messagesList = Array.isArray(data) ? data : (data.messages || []);
-        setMessages(messagesList);
-        
-        // Don't update unread count when chat is open (user is viewing messages)
-        // Unread count is only updated when chat is closed via fetchUnreadCount
-      } else {
-        const errorData = await res.json().catch(() => ({ error: null }));
-        const errorMessage = errorData.error || t("chat.fetchFailedWithStatus", { status: String(res.status) });
-        setError(errorMessage);
-        console.error("Failed to fetch messages:", errorMessage, res.status);
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : t("chat.fetchFailed");
-      setError(errorMessage);
-      console.error("Failed to fetch messages:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [session, t]);
+  const fetchMessages = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!session) return;
+      if (opts?.silent && isSendingRef.current) return;
 
-  // Fetch unread count periodically when widget is closed and user is logged in
+      const silent = opts?.silent === true;
+      if (!silent) {
+        setIsLoading(true);
+        setError(null);
+      }
+
+      try {
+        const res = await fetch("/api/chat?limit=50&sortField=createdAt&sortDirection=asc");
+        if (res.ok) {
+          const data = await res.json();
+          const messagesList: ChatMessage[] = Array.isArray(data)
+            ? data
+            : data.messages || [];
+          setMessages((prev) => {
+            const temps = prev.filter((m) => m.id.startsWith("temp-"));
+            if (temps.length === 0) return messagesList;
+            return [...messagesList, ...temps];
+          });
+
+          if (isOpenRef.current) {
+            markMessagesAsViewed(messagesList);
+            setUnreadCount(0);
+          }
+        } else if (!silent) {
+          const errorData = await res.json().catch(() => ({ error: null }));
+          const errorMessage =
+            errorData.error ||
+            t("chat.fetchFailedWithStatus", { status: String(res.status) });
+          setError(errorMessage);
+          console.error("Failed to fetch messages:", errorMessage, res.status);
+        }
+      } catch (err) {
+        if (!silent) {
+          const errorMessage = err instanceof Error ? err.message : t("chat.fetchFailed");
+          setError(errorMessage);
+          console.error("Failed to fetch messages:", err);
+        }
+      } finally {
+        if (!silent) setIsLoading(false);
+      }
+    },
+    [session, t, markMessagesAsViewed]
+  );
+
   const fetchUnreadCount = useCallback(async () => {
-    // NEVER fetch unread count if chat is open - user is viewing messages
-    if (!session || isOpen || shouldHide) return;
-    
+    if (!session || isOpenRef.current || shouldHide) return;
+
     try {
-      const res = await fetch("/api/chat");
+      const res = await fetch("/api/chat?limit=50&sortField=createdAt&sortDirection=desc");
       if (res.ok) {
         const data = await res.json();
-        const messagesList = Array.isArray(data) ? data : (data.messages || []);
-        const viewedIds = getViewedMessageIds();
-        
-        // Only count messages with admin responses that haven't been viewed
-        const unread = messagesList.filter((msg: ChatMessage) => {
-          return msg.adminResponse && !viewedIds.has(msg.id);
+        const messagesList: ChatMessage[] = Array.isArray(data)
+          ? data
+          : data.messages || [];
+        const viewed = getViewedReplyCounts();
+        const unread = messagesList.filter((msg) => {
+          const replyCount = getAdminReplies(msg).length;
+          if (replyCount === 0) return false;
+          return replyCount > (viewed[msg.id] || 0);
         }).length;
-        
         setUnreadCount(unread);
       }
-    } catch (error) {
-      // Silently fail for unread count fetch
-      console.error("Failed to fetch unread count:", error);
+    } catch (err) {
+      console.error("Failed to fetch unread count:", err);
     }
-  }, [session, isOpen, shouldHide, getViewedMessageIds]);
+  }, [session, shouldHide, getViewedReplyCounts]);
+
+  // Initial load + poll while open
+  useEffect(() => {
+    if (!isOpen || !session || shouldHide) return;
+
+    fetchMessages({ silent: messages.length > 0 });
+    const interval = setInterval(() => fetchMessages({ silent: true }), OPEN_POLL_MS);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on open/session; avoid reset on messages change
+  }, [isOpen, session, shouldHide, fetchMessages]);
 
   useEffect(() => {
-    if (isOpen && session && !shouldHide) {
-      fetchMessages();
-    }
-  }, [isOpen, session, shouldHide, fetchMessages]);
-  
-  // Mark all messages as viewed when they are loaded and chat is open
-  useEffect(() => {
     if (isOpen && messages.length > 0 && !shouldHide) {
-      const messageIds = messages.map(msg => msg.id);
-      markMessagesAsViewed(messageIds);
-      // Clear unread count since user is viewing messages
+      markMessagesAsViewed(messages);
       setUnreadCount(0);
     }
   }, [isOpen, messages, shouldHide, markMessagesAsViewed]);
 
   useEffect(() => {
     if (isOpen && !shouldHide) {
-      // Auto-scroll to bottom when messages change
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isOpen, shouldHide]);
 
-  // Clear unread count when chat is opened and keep it at 0 while open
   useEffect(() => {
     if (isOpen && !shouldHide) {
-      // Clear immediately when chat opens
       setUnreadCount(0);
     }
   }, [isOpen, shouldHide]);
-  
-  // Ensure unread count stays at 0 while chat is open (prevent any recalculation)
-  useEffect(() => {
-    if (isOpen && !shouldHide && unreadCount > 0) {
-      setUnreadCount(0);
-    }
-  }, [isOpen, shouldHide, unreadCount]);
 
-  // Fetch unread count periodically when widget is closed
   useEffect(() => {
     if (session && !isOpen && !shouldHide) {
-      // Fetch immediately
       fetchUnreadCount();
-      // Then fetch every 30 seconds
-      const interval = setInterval(fetchUnreadCount, 30000);
+      const interval = setInterval(fetchUnreadCount, CLOSED_POLL_MS);
       return () => clearInterval(interval);
     }
   }, [session, isOpen, shouldHide, fetchUnreadCount]);
@@ -209,21 +255,28 @@ export function ChatWidget() {
     return () => media.removeEventListener("change", update);
   }, []);
 
+  // Lock body scroll on mobile when chat is open
+  useEffect(() => {
+    if (!isOpen || !isMobile || shouldHide) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen, isMobile, shouldHide]);
+
   const handleOpen = () => {
     if (status === "unauthenticated") {
       router.push("/login");
       return;
     }
-    // Clear unread count immediately when opening
     setUnreadCount(0);
     setIsOpen(true);
   };
-  
+
   const handleClose = () => {
     setIsOpen(false);
-    // After closing, fetch unread count to see if there are new messages
     if (session && !shouldHide) {
-      // Small delay to ensure state is updated
       setTimeout(() => {
         fetchUnreadCount();
       }, 100);
@@ -234,31 +287,56 @@ export function ChatWidget() {
     e.preventDefault();
     if (!newMessage.trim() || !session || isSending) return;
 
-    setIsSending(true);
+    const text = newMessage.trim();
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: ChatMessage = {
+      id: tempId,
+      message: text,
+      adminResponse: null,
+      createdAt: new Date().toISOString(),
+      readByAdmin: false,
+      replies: [],
+      user: {
+        name: session.user?.name ?? null,
+        email: session.user?.email ?? "",
+      },
+    };
+
+    setNewMessage("");
     setError(null);
+    setIsSending(true);
+    setMessages((prev) => [...prev, optimistic]);
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: newMessage }),
+        body: JSON.stringify({ message: text }),
       });
 
       if (res.ok) {
-        const data = await res.json();
-        setNewMessage("");
-        // Refresh messages to get updated list (includes the new message)
-        await fetchMessages();
+        const created = await res.json();
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...created, user: created.user || optimistic.user } : m))
+        );
+        // Soft sync in background
+        void fetchMessages({ silent: true });
       } else {
-        // Handle error response
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setNewMessage(text);
         const errorData = await res.json().catch(() => ({ error: null }));
-        const errorMessage = errorData.error || t("chat.sendFailedWithStatus", { status: String(res.status) });
+        const errorMessage =
+          errorData.error ||
+          t("chat.sendFailedWithStatus", { status: String(res.status) });
         setError(errorMessage);
         console.error("Failed to send message:", errorMessage, res.status);
       }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : t("chat.sendFailed");
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setNewMessage(text);
+      const errorMessage = err instanceof Error ? err.message : t("chat.sendFailed");
       setError(errorMessage);
-      console.error("Failed to send message:", error);
+      console.error("Failed to send message:", err);
     } finally {
       setIsSending(false);
     }
@@ -280,56 +358,64 @@ export function ChatWidget() {
     return date.toLocaleDateString(locale);
   };
 
-  // Don't render anything on admin pages or while cookie consent is pending
   if (shouldHide || cookieBannerOpen || !consentGiven) {
     return null;
   }
 
   const widget = (
     <>
-      {/* Floating Button */}
       {!isOpen && (
-      <button
-        onClick={handleOpen}
-        data-chat-widget="trigger"
-        className={`fixed bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#857D71] text-white shadow-lg transition-all hover:bg-[#6d685f] hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#857D71] focus:ring-offset-2 sm:bottom-6 sm:right-6 ${liftAboveAuth ? "z-[10050]" : "z-[9999]"}`}
-        aria-label={t("chat.open")}
-      >
-        <MessageCircle className="h-6 w-6" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </button>
+        <button
+          onClick={handleOpen}
+          data-chat-widget="trigger"
+          className={cn(
+            "fixed bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#857D71] text-white shadow-lg transition-all hover:bg-[#6d685f] hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#857D71] focus:ring-offset-2 sm:bottom-6 sm:right-6",
+            liftAboveAuth ? "z-[10050]" : "z-[9999]"
+          )}
+          aria-label={t("chat.open")}
+        >
+          <MessageCircle className="h-6 w-6" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </button>
       )}
 
-      {/* Chat Window */}
       {isOpen && (
-        <div data-chat-widget="panel" className={`fixed bottom-0 right-0 flex h-[min(100dvh,520px)] w-screen flex-col bg-white shadow-2xl dark:bg-gray-800 sm:bottom-6 sm:right-6 sm:h-[480px] sm:w-[400px] sm:rounded-lg ${liftAboveAuth ? "z-[10050]" : "z-[9999]"}`}>
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 bg-[#857D71] text-white p-3 sm:p-4 rounded-t-lg sm:rounded-t-lg">
-            <div className="flex-1 min-w-0 pr-2">
-              <h3 className="font-semibold text-sm sm:text-base">{t("chat.title")}</h3>
-              <p className="text-xs text-gray-300 hidden sm:block">{t("chat.subtitle")}</p>
+        <div
+          data-chat-widget="panel"
+          className={cn(
+            "fixed flex flex-col bg-white shadow-2xl dark:bg-gray-800",
+            // Mobile: full viewport from top
+            "inset-0 h-[100dvh] w-screen rounded-none",
+            // Desktop: floating panel
+            "lg:inset-auto lg:bottom-6 lg:right-6 lg:h-[480px] lg:w-[400px] lg:rounded-lg",
+            liftAboveAuth ? "z-[10050]" : "z-[9999]"
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-gray-200 bg-[#857D71] p-3 text-white sm:p-4 lg:rounded-t-lg">
+            <div className="min-w-0 flex-1 pr-2">
+              <h3 className="text-sm font-semibold sm:text-base">{t("chat.title")}</h3>
+              <p className="hidden text-xs text-white/80 sm:block">{t("chat.subtitle")}</p>
             </div>
             <button
               onClick={handleClose}
-              className="p-1 hover:bg-[#6d685f] rounded transition-colors flex-shrink-0"
+              className="flex-shrink-0 rounded p-1 transition-colors hover:bg-[#6d685f]"
               aria-label={t("chat.close")}
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
-            {isLoading ? (
-              <div className="flex items-center justify-center h-full">
+          <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:space-y-4 sm:p-4">
+            {isLoading && messages.length === 0 ? (
+              <div className="flex h-full items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
               </div>
             ) : messages.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-gray-500 dark:text-gray-400 px-4">
+              <div className="flex h-full items-center justify-center px-4 text-gray-500 dark:text-gray-400">
                 <p className="text-center text-sm sm:text-base">
                   {t("chat.emptyLine1")} <br />
                   {t("chat.emptyStart")}
@@ -338,40 +424,42 @@ export function ChatWidget() {
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className="space-y-2">
-                  {/* User Message */}
                   <div className="flex flex-col items-end">
-                    <div className="max-w-[85%] sm:max-w-[80%] rounded-lg bg-blue-600 text-white p-2.5 sm:p-3">
-                      <p className="text-sm break-words">{msg.message}</p>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      <span>{formatTime(msg.createdAt)}</span>
-                      {msg.readByAdmin && (
-                        <span className="text-green-500">{t("chat.read")}</span>
+                    <div
+                      className={cn(
+                        "max-w-[85%] rounded-lg bg-blue-600 p-2.5 text-white sm:max-w-[80%] sm:p-3",
+                        msg.id.startsWith("temp-") && "opacity-70"
                       )}
+                    >
+                      <p className="break-words text-sm">{msg.message}</p>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                      <span>{formatTime(msg.createdAt)}</span>
                     </div>
                   </div>
 
-                  {/* Admin Response */}
-                  {msg.adminResponse && (
-                    <div className="flex flex-col items-start">
-                      <div className="max-w-[85%] sm:max-w-[80%] rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 p-2.5 sm:p-3">
-                        <p className="text-sm break-words">{msg.adminResponse}</p>
+                  {getAdminReplies(msg).map((reply) => (
+                    <div key={reply.id} className="flex flex-col items-start">
+                      <div className="max-w-[85%] rounded-lg bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-700 dark:text-gray-100 sm:max-w-[80%] sm:p-3">
+                        <p className="break-words text-sm">{reply.body}</p>
                       </div>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("chat.admin")}
+                      <span className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {t("chat.admin")} · {formatTime(reply.createdAt)}
                       </span>
                     </div>
-                  )}
+                  ))}
                 </div>
               ))
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input */}
-          <form onSubmit={handleSend} className="border-t border-gray-200 dark:border-gray-700 p-3 sm:p-4 bg-white dark:bg-gray-800">
+          <form
+            onSubmit={handleSend}
+            className="border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 dark:bg-gray-800 sm:p-4"
+          >
             {error && (
-              <div className="mb-2 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-2">
+              <div className="mb-2 rounded-lg border border-red-200 bg-red-50 p-2 dark:border-red-800 dark:bg-red-900/20">
                 <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
               </div>
             )}
@@ -381,16 +469,16 @@ export function ChatWidget() {
                 value={newMessage}
                 onChange={(e) => {
                   setNewMessage(e.target.value);
-                  setError(null); // Clear error when user types
+                  setError(null);
                 }}
                 placeholder={t("chat.placeholder")}
-                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 sm:px-4 py-2 text-base text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm"
+                className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:placeholder:text-gray-400 sm:px-4 sm:text-sm"
                 disabled={isSending}
               />
               <Button
                 type="submit"
                 disabled={!newMessage.trim() || isSending}
-                className="bg-[#857D71] hover:bg-[#6d685f] text-white px-3 sm:px-4 h-[38px] sm:h-auto flex-shrink-0"
+                className="h-[38px] flex-shrink-0 bg-[#857D71] px-3 text-white hover:bg-[#6d685f] sm:h-auto sm:px-4"
               >
                 {isSending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -411,4 +499,3 @@ export function ChatWidget() {
 
   return widget;
 }
-

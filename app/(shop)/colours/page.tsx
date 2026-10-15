@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
-import mobileColoursHero from "../../../egwkukukg.png";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { Pagination } from "@/components/ui/pagination";
@@ -16,10 +15,18 @@ import { ColourToneSwatches } from "@/components/shop/colour-tone-swatches";
 import { useShopFilters } from "@/hooks/use-shop-filters";
 import {
   COLOUR_TONE_SECTIONS,
+  colourToneSections,
   getColourToneById,
+  getColourToneLabel,
+  type ColourTone,
+  DEFAULT_COLOUR_TONES,
 } from "@/lib/colour-tones";
-import { fetchShopCategories, type ShopCategory } from "@/lib/shop-categories";
+import {
+  BRAND_LINE_SLUGS,
+  COLOURS_GAMA_SHOWCASING,
+} from "@/lib/brand-lines";
 import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
+import { MobileHeroVideo } from "@/components/layout/mobile-hero-video";
 
 interface Product {
   id: string;
@@ -38,8 +45,6 @@ interface Product {
     name: string;
   } | null;
 }
-
-interface Category extends ShopCategory {}
 
 function ProductGrid({ products }: { products: Product[] }) {
   return (
@@ -66,7 +71,7 @@ function ProductGrid({ products }: { products: Product[] }) {
 }
 
 export default function ColoursPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -75,16 +80,23 @@ export default function ColoursPage() {
   const filters = useShopFilters();
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [selectedTone, setSelectedTone] = useState<string>("all");
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [brandCategoryId, setBrandCategoryId] = useState<string | undefined>();
+  const [colourTones, setColourTones] = useState<ColourTone[]>(DEFAULT_COLOUR_TONES);
   const productsSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    fetchShopCategories()
-      .then(setCategories)
-      .catch((fetchError) => {
-        console.error("Failed to fetch categories:", fetchError);
+    let cancelled = false;
+    fetch("/api/colour-tones")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.tones?.length) return;
+        setColourTones(data.tones);
+      })
+      .catch(() => {
+        /* keep defaults */
       });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -101,41 +113,28 @@ export default function ColoursPage() {
         sortBy: filters.sortBy,
       });
 
+      // Gama = showcasing tag only (keep category CORES so brand catalogue pages stay unchanged).
       if (selectedBrand !== "all") {
-        const brandCategory = categories.find((cat) => {
-          const catNameLower = cat.name.toLowerCase().trim();
-          const selectedLower = selectedBrand.toLowerCase().trim();
-
-          if (selectedLower === "bio gel") {
-            return (
-              catNameLower === "bio gel" ||
-              catNameLower === "biogel" ||
-              catNameLower === "bio-gel" ||
-              (catNameLower.includes("bio") && catNameLower.includes("gel"))
-            );
-          }
-
-          return catNameLower === selectedLower;
-        });
-
-        if (brandCategory) {
-          params.set("categoryId", brandCategory.id);
-          setBrandCategoryId(brandCategory.id);
-        } else {
-          params.set("search", selectedBrand);
-          setBrandCategoryId(undefined);
+        const gamaTag =
+          COLOURS_GAMA_SHOWCASING[
+            selectedBrand.toLowerCase().trim() as keyof typeof COLOURS_GAMA_SHOWCASING
+          ];
+        if (gamaTag) {
+          params.set("requireShowcasingSection", gamaTag);
         }
-      } else {
-        setBrandCategoryId(undefined);
       }
 
       if (selectedTone !== "all") {
-        const tone = getColourToneById(selectedTone);
+        const tone = getColourToneById(selectedTone, colourTones);
         if (tone) {
           params.set("showcasingSection", tone.showcasingSection);
         }
       } else {
-        params.set("showcasingSections", COLOUR_TONE_SECTIONS.join(","));
+        const sections = colourToneSections(colourTones);
+        params.set(
+          "showcasingSections",
+          (sections.length ? sections : COLOUR_TONE_SECTIONS).join(",")
+        );
       }
 
       if (filters.minPrice) params.set("minPrice", filters.minPrice);
@@ -171,7 +170,7 @@ export default function ColoursPage() {
     filters.showFeatured,
     selectedBrand,
     selectedTone,
-    categories,
+    colourTones,
   ]);
 
   useEffect(() => {
@@ -200,10 +199,11 @@ export default function ColoursPage() {
   const hasActiveFilters =
     filters.hasActiveFilters || selectedBrand !== "all" || selectedTone !== "all";
 
+  const selectedToneObj = getColourToneById(selectedTone, colourTones);
   const selectedToneLabel =
-    selectedTone === "all"
+    selectedTone === "all" || !selectedToneObj
       ? t("productPages.colours.allTones")
-      : t(getColourToneById(selectedTone)?.labelKey ?? "productPages.colours.allTones");
+      : getColourToneLabel(selectedToneObj, language, t);
 
   return (
     <>
@@ -219,13 +219,10 @@ export default function ColoursPage() {
           />
         </div>
         <div className="absolute inset-0 w-full h-full">
-          <Image
-            src={mobileColoursHero}
-            alt={t("productPages.colours.heroDescription")}
-            fill
+          <MobileHeroVideo
+            src="/colours-hero-mobile.mp4"
+            ariaLabel={t("productPages.colours.heroDescription")}
             className="object-cover object-center md:hidden"
-            priority
-            unoptimized
           />
           <DesktopHeroVideo
             src="/colours-hero.mp4"
@@ -238,10 +235,10 @@ export default function ColoursPage() {
       <section
         id="products"
         ref={productsSectionRef}
-        className="relative w-full min-h-screen bg-gradient-to-b from-gray-50/30 via-white to-white pt-24 pb-16 scroll-mt-24"
+        className="relative w-full min-h-screen bg-gradient-to-b from-gray-50/30 via-white to-white pt-8 pb-16 scroll-mt-24 md:pt-24"
       >
         <div className="container mx-auto px-4 max-w-7xl">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+          <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center md:mb-8 md:gap-4">
             <div>
               <ShopProductsTitle>{t("productPages.coloursProducts")}</ShopProductsTitle>
             </div>
@@ -264,7 +261,13 @@ export default function ColoursPage() {
                 )}
                 {selectedBrand !== "all" && (
                   <span className="rounded bg-brand-champagne/20 px-2 py-1 text-xs font-light text-brand-black">
-                    {selectedBrand}
+                    {selectedBrand === BRAND_LINE_SLUGS.evo
+                      ? t("nav.shopMenu.evo")
+                      : selectedBrand === BRAND_LINE_SLUGS.gemini
+                        ? t("nav.shopMenu.gemini")
+                        : selectedBrand === "bio gel"
+                          ? t("nav.shopMenu.bioGel")
+                          : selectedBrand}
                   </span>
                 )}
               </>
@@ -274,6 +277,7 @@ export default function ColoursPage() {
               <label className="text-sm font-medium text-brand-black">{t("shop.colourTone")}</label>
               <ColourToneSwatches
                 selectedTone={selectedTone}
+                tones={colourTones}
                 onToneChange={(toneId) => {
                   setSelectedTone(toneId);
                   setCurrentPage(1);
@@ -332,10 +336,7 @@ export default function ColoursPage() {
         </div>
       </section>
 
-      <ProductReviews
-        categoryId={brandCategoryId}
-        productIds={products.map((product) => product.id)}
-      />
+      <ProductReviews productIds={products.map((product) => product.id)} />
     </>
   );
 }

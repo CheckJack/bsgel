@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { X, CheckCircle2, AlertCircle, Info, ShieldAlert, Ban } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 
@@ -11,8 +11,17 @@ export interface Toast {
   message: string;
   title?: string;
   type: ToastType;
+  /** ms; `0` = stay until dismissed; omit = type default */
   duration?: number;
 }
+
+const DEFAULT_DURATION_MS: Record<ToastType, number> = {
+  success: 3500,
+  info: 4000,
+  warning: 5000,
+  error: 6500,
+  notice: 8000,
+};
 
 interface ToastProps {
   toast: Toast;
@@ -21,6 +30,14 @@ interface ToastProps {
 
 function ToastComponent({ toast, onClose }: ToastProps) {
   const { t } = useLanguage();
+
+  useEffect(() => {
+    const duration = toast.duration ?? 0;
+    if (duration <= 0) return;
+
+    const timer = window.setTimeout(() => onClose(toast.id), duration);
+    return () => window.clearTimeout(timer);
+  }, [toast.id, toast.duration, onClose]);
 
   const isNotice = toast.type === "notice";
   const isAssertive = toast.type === "error" || isNotice;
@@ -138,16 +155,24 @@ export function ToastContainer() {
       setToasts((prev) => [...prev, newToast]);
     };
 
+    const handleClose = (event: CustomEvent<{ id: string }>) => {
+      const id = event.detail?.id;
+      if (!id) return;
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    };
+
     window.addEventListener("toast" as any, handleToast as EventListener);
+    window.addEventListener("toast-close" as any, handleClose as EventListener);
 
     return () => {
       window.removeEventListener("toast" as any, handleToast as EventListener);
+      window.removeEventListener("toast-close" as any, handleClose as EventListener);
     };
   }, []);
 
-  const handleClose = (id: string) => {
+  const handleClose = useCallback((id: string) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  };
+  }, []);
 
   if (toasts.length === 0) return null;
 
@@ -163,17 +188,28 @@ export function ToastContainer() {
 export function toast(
   message: string,
   type: ToastType = "info",
-  _duration?: number,
+  duration?: number,
   title?: string
-) {
+): string {
+  const id = Math.random().toString(36).substring(7);
+  const resolvedDuration =
+    duration === undefined ? DEFAULT_DURATION_MS[type] : duration;
+
   const event = new CustomEvent<Toast>("toast", {
     detail: {
-      id: Math.random().toString(36).substring(7),
+      id,
       message,
       title,
       type,
-      duration: 0,
+      duration: resolvedDuration,
     },
   });
   window.dispatchEvent(event);
+  return id;
+}
+
+export function dismissToast(id: string): void {
+  window.dispatchEvent(
+    new CustomEvent<{ id: string }>("toast-close", { detail: { id } })
+  );
 }

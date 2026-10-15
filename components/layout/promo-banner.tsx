@@ -451,7 +451,7 @@ export function PromoBanner() {
                 </div>
 
                 <Link
-                  href="/colours#products"
+                  href="/colours"
                   onClick={() => setActivePopup(null)}
                   className="font-header mt-5 hidden items-center gap-2 text-xs uppercase tracking-[0.14em] text-brand-black transition-colors hover:text-brand-champagne-dark md:mt-8 md:inline-flex"
                 >
@@ -483,7 +483,7 @@ export function PromoBanner() {
                         {t("products.noProducts")}
                       </p>
                       <Link
-                        href="/colours#products"
+                        href="/colours"
                         onClick={() => setActivePopup(null)}
                         className={cn(
                           buttonVariants({ variant: "outline" }),

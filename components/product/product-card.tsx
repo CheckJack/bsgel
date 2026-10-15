@@ -85,11 +85,18 @@ export function ProductCard({
   const [isAdding, setIsAdding] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [hoverMediaReady, setHoverMediaReady] = useState(false);
+  /** Desktop / fine-pointer only — no second-image swap on mobile/touch. */
+  const [canHoverSwap, setCanHoverSwap] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const resolvedRating = typeof _rating === "number" ? _rating : 0;
   const resolvedReviewCount = typeof _reviewCount === "number" ? _reviewCount : 0;
-  const variantLabel =
-    outOfStock ? t("products.outOfStock") : hemaFree ? t("products.hemaFree") : language === "pt" ? "Variante" : "Variant";
+  // Do not surface "out of stock" on listing cards (marketing); keep hema / variant only.
+  // Stock block + notify toast still run on add-to-cart / product page.
+  const variantLabel = hemaFree
+    ? t("products.hemaFree")
+    : language === "pt"
+      ? "Variante"
+      : "Variant";
   
   // Combine image and images array, with image as first item
   const allMedia = image ? [image, ...images] : images;
@@ -98,26 +105,47 @@ export function ProductCard({
   const hasSecondMedia = !!secondMedia;
 
   useEffect(() => {
-    if (isHovered && videoRef.current && isVideo(secondMedia || '')) {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia(
+      "(hover: hover) and (pointer: fine) and (min-width: 1024px)"
+    );
+    const update = () => {
+      setCanHoverSwap(mq.matches);
+      if (!mq.matches) {
+        setIsHovered(false);
+      }
+    };
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (isHovered && canHoverSwap && videoRef.current && isVideo(secondMedia || '')) {
       videoRef.current.play().catch(() => {
         // Ignore autoplay errors
       });
-    } else if (!isHovered && videoRef.current) {
+    } else if ((!isHovered || !canHoverSwap) && videoRef.current) {
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
     }
-  }, [isHovered, secondMedia]);
+  }, [isHovered, canHoverSwap, secondMedia]);
 
+  const showHoverMedia = canHoverSwap && isHovered && hoverMediaReady;
   const href = productPath({ id, slug });
 
   return (
     <div 
       className="flex h-full w-full flex-col"
       onMouseEnter={() => {
+        if (!canHoverSwap) return;
         setIsHovered(true);
         if (hasSecondMedia) setHoverMediaReady(true);
       }}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={() => {
+        if (!canHoverSwap) return;
+        setIsHovered(false);
+      }}
     >
       <Link
         href={href}
@@ -127,7 +155,7 @@ export function ProductCard({
         {firstMedia ? (
           <>
             {/* First media (always visible) */}
-            <div className={`absolute inset-0 transition-opacity duration-500 ${isHovered && hoverMediaReady ? 'opacity-0' : 'opacity-100'}`}>
+            <div className={`absolute inset-0 transition-opacity duration-500 ${showHoverMedia ? 'opacity-0' : 'opacity-100'}`}>
               {isVideo(firstMedia) ? (
                 <video
                   src={firstMedia}
@@ -135,7 +163,7 @@ export function ProductCard({
                   muted
                   playsInline
                   loop
-                  autoPlay={!hasSecondMedia}
+                  autoPlay={!hasSecondMedia || !canHoverSwap}
                   preload="metadata"
                 />
               ) : (
@@ -157,8 +185,8 @@ export function ProductCard({
               )}
             </div>
             
-            {/* Second media (fades in on hover) */}
-            {hasSecondMedia && hoverMediaReady && (
+            {/* Second media (desktop hover only — not loaded on mobile/touch) */}
+            {canHoverSwap && hasSecondMedia && hoverMediaReady && (
               <div className={`absolute inset-0 transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
                 {isVideo(secondMedia) ? (
                   <video
@@ -194,18 +222,11 @@ export function ProductCard({
             <span className="text-gray-400 text-sm">{t("products.noImage")}</span>
           </div>
         )}
-        {(outOfStock || hemaFree) && (
+        {hemaFree && (
           <div className="absolute right-3 top-3 z-10 flex flex-col gap-1">
-            {outOfStock && (
-              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
-                {t("products.outOfStock")}
-              </div>
-            )}
-            {hemaFree && (
-              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
-                {t("products.hemaFree")}
-              </div>
-            )}
+            <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+              {t("products.hemaFree")}
+            </div>
           </div>
         )}
       </Link>

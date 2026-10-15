@@ -160,139 +160,152 @@ function BottleWithHighlights({
   priority?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
-  const [tapped, setTapped] = useState(false);
   const items = highlights.slice(0, 4);
-  const show = hovered || tapped;
+  const show = hovered;
 
   return (
-    <div
-      className="relative mx-auto w-full max-w-[380px] sm:max-w-[440px] lg:max-w-[500px]"
-      onMouseEnter={() => {
-        const fine =
-          typeof window !== "undefined" &&
-          window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-        if (fine) setHovered(true);
-      }}
-      onMouseLeave={() => {
-        setHovered(false);
-        setTapped(false);
-      }}
-    >
-      {/* Wide frame: room for rays + labels; bottle stays object-contain in center */}
-      <div className="relative mx-auto aspect-[5/7] w-full">
-        {/* Rays behind the bottle — origins occluded so strokes emerge from beneath */}
-        {items.length > 0 && (
-          <svg
-            className={`pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible text-brand-champagne-dark/70 ${
-              show ? "visible" : "invisible"
-            }`}
-            viewBox="0 0 100 140"
-            preserveAspectRatio="xMidYMid meet"
-            fill="none"
-            aria-hidden
-            style={{
-              opacity: show ? 1 : 0,
-              transition: show ? "opacity 0.05s linear" : "none",
-            }}
-          >
-            {items.map((_, i) => {
-              const ray = CALLOUT_RAYS[i];
-              if (!ray) return null;
-              return (
-                <g
-                  key={`ray-${i}`}
-                  style={{
-                    opacity: show ? 1 : 0,
-                    transition: show
-                      ? `opacity 0.35s ease-out ${ray.delayMs + 80}ms`
-                      : "none",
-                  }}
-                >
-                  {/* Solid continuous stroke — start tucked under bottle (z below img) */}
-                  <path
-                    d={rayPath(ray)}
-                    stroke="currentColor"
-                    strokeWidth={0.85}
-                    strokeLinecap="round"
-                    fill="none"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <RayArrowhead ray={ray} />
-                </g>
-              );
-            })}
-          </svg>
-        )}
+    <div className="mx-auto w-full max-w-[280px] sm:max-w-[320px] lg:max-w-[500px]">
+      {/* Mobile / tablet: bottle + stacked highlight list (no absolute callouts) */}
+      <div className="lg:hidden">
+        <div className="relative mx-auto aspect-[3/5] w-full max-w-[200px] sm:max-w-[240px]">
+          <Image
+            src={src}
+            alt={alt}
+            fill
+            priority={priority}
+            className="object-contain object-center"
+            sizes="(max-width: 640px) 200px, 240px"
+            unoptimized
+          />
+        </div>
+        {items.length > 0 ? (
+          <ul className="mt-6 space-y-2.5 px-1">
+            {items.map((text) => (
+              <li
+                key={text}
+                className="flex gap-2.5 font-header text-[13px] leading-snug text-brand-black/70 sm:text-sm"
+              >
+                <span
+                  className="mt-[0.45em] h-1 w-1 shrink-0 rounded-full bg-brand-champagne-dark/80"
+                  aria-hidden
+                />
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
 
-        <button
-          type="button"
-          className="absolute left-1/2 top-[2%] z-10 h-[88%] w-[42%] max-w-[280px] -translate-x-1/2 cursor-default touch-manipulation border-0 bg-transparent p-0"
-          aria-label={alt}
-          aria-expanded={items.length > 0 ? show : undefined}
-          onClick={() => {
-            if (items.length === 0) return;
-            const fine =
-              typeof window !== "undefined" &&
-              window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-            if (!fine) setTapped((v) => !v);
-          }}
-        >
-          <span className="relative block h-full w-full">
-            <Image
-              src={src}
-              alt={alt}
-              fill
-              priority={priority}
-              className="object-contain object-center"
-              style={{ objectFit: "contain", objectPosition: "center" }}
-              sizes="(max-width: 640px) 160px, (max-width: 1023px) 200px, 280px"
-              unoptimized
-            />
-          </span>
-        </button>
+      {/* Desktop: radiating callouts on hover */}
+      <div
+        className="relative mx-auto hidden w-full lg:block"
+        onMouseEnter={() => {
+          const fine =
+            typeof window !== "undefined" &&
+            window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+          if (fine) setHovered(true);
+        }}
+        onMouseLeave={() => setHovered(false)}
+      >
+        <div className="relative mx-auto aspect-[5/7] w-full">
+          {items.length > 0 && (
+            <svg
+              className={`pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible text-brand-champagne-dark/70 ${
+                show ? "visible" : "invisible"
+              }`}
+              viewBox="0 0 100 140"
+              preserveAspectRatio="xMidYMid meet"
+              fill="none"
+              aria-hidden
+              style={{
+                opacity: show ? 1 : 0,
+                transition: show ? "opacity 0.05s linear" : "none",
+              }}
+            >
+              {items.map((_, i) => {
+                const ray = CALLOUT_RAYS[i];
+                if (!ray) return null;
+                return (
+                  <g
+                    key={`ray-${i}`}
+                    style={{
+                      opacity: show ? 1 : 0,
+                      transition: show
+                        ? `opacity 0.35s ease-out ${ray.delayMs + 80}ms`
+                        : "none",
+                    }}
+                  >
+                    <path
+                      d={rayPath(ray)}
+                      stroke="currentColor"
+                      strokeWidth={0.85}
+                      strokeLinecap="round"
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <RayArrowhead ray={ray} />
+                  </g>
+                );
+              })}
+            </svg>
+          )}
 
-        {/* Labels above bottle — tips stay visible beside the packshot */}
-        {items.length > 0 && (
-          <div
-            className={`pointer-events-none absolute inset-0 z-20 ${
-              show ? "visible" : "invisible"
-            }`}
-            aria-hidden={!show}
-          >
-            {items.map((text, i) => {
-              const ray = CALLOUT_RAYS[i];
-              if (!ray) return null;
-              const isLeftLabel = ray.align === "right";
-
-              return (
-                <div
-                  key={`${text}-${i}`}
-                  className={`absolute max-w-[7.75rem] sm:max-w-[9.25rem] ${
-                    isLeftLabel
-                      ? "-translate-x-full -translate-y-1/2 text-right"
-                      : "-translate-y-1/2 text-left"
-                  }`}
-                  style={{
-                    left: `${ray.ex}%`,
-                    top: `${(ray.ey / 140) * 100}%`,
-                    // Generous gap between chevron tip and label text
-                    paddingInlineEnd: isLeftLabel ? "0.95rem" : undefined,
-                    paddingInlineStart: isLeftLabel ? undefined : "0.95rem",
-                    opacity: show ? 1 : 0,
-                    visibility: show ? "visible" : "hidden",
-                    transition: show
-                      ? `opacity 0.45s ease-out ${ray.delayMs + 100}ms`
-                      : "none",
-                  }}
-                >
-                  <p className="font-header text-[10px] font-medium leading-[1.4] tracking-[0.03em] text-brand-black/68 sm:text-[11px] sm:leading-[1.45]">
-                    {text}
-                  </p>
-                </div>
-              );
-            })}
+          <div className="absolute left-1/2 top-[2%] z-10 h-[88%] w-[42%] max-w-[280px] -translate-x-1/2">
+            <span className="relative block h-full w-full">
+              <Image
+                src={src}
+                alt={alt}
+                fill
+                priority={priority}
+                className="object-contain object-center"
+                style={{ objectFit: "contain", objectPosition: "center" }}
+                sizes="280px"
+                unoptimized
+              />
+            </span>
           </div>
-        )}
+
+          {items.length > 0 && (
+            <div
+              className={`pointer-events-none absolute inset-0 z-20 ${
+                show ? "visible" : "invisible"
+              }`}
+              aria-hidden={!show}
+            >
+              {items.map((text, i) => {
+                const ray = CALLOUT_RAYS[i];
+                if (!ray) return null;
+                const isLeftLabel = ray.align === "right";
+
+                return (
+                  <div
+                    key={`${text}-${i}`}
+                    className={`absolute max-w-[9.25rem] ${
+                      isLeftLabel
+                        ? "-translate-x-full -translate-y-1/2 text-right"
+                        : "-translate-y-1/2 text-left"
+                    }`}
+                    style={{
+                      left: `${ray.ex}%`,
+                      top: `${(ray.ey / 140) * 100}%`,
+                      paddingInlineEnd: isLeftLabel ? "0.95rem" : undefined,
+                      paddingInlineStart: isLeftLabel ? undefined : "0.95rem",
+                      opacity: show ? 1 : 0,
+                      visibility: show ? "visible" : "hidden",
+                      transition: show
+                        ? `opacity 0.45s ease-out ${ray.delayMs + 100}ms`
+                        : "none",
+                    }}
+                  >
+                    <p className="font-header text-[11px] font-medium leading-[1.45] tracking-[0.03em] text-brand-black/68">
+                      {text}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -409,7 +422,7 @@ export function NaturalNailTreatmentsPage() {
                   reverse ? "lg:[&>*:first-child]:order-2" : ""
                 }`}
               >
-                <div className="flex items-center justify-center overflow-visible bg-brand-white px-4 py-14 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
+                <div className="flex items-center justify-center overflow-hidden bg-brand-white px-5 py-10 sm:px-8 sm:py-14 lg:overflow-visible lg:px-10 lg:py-20">
                   <ScrollReveal direction={reverse ? "left" : "right"}>
                     <BottleWithHighlights
                       src={item.bottle}
@@ -422,7 +435,7 @@ export function NaturalNailTreatmentsPage() {
 
                 <ScrollReveal
                   direction={reverse ? "right" : "left"}
-                  className="flex flex-col justify-center px-6 py-14 sm:px-10 md:px-12 lg:px-14 lg:py-20 xl:px-20"
+                  className="flex flex-col justify-center px-5 pb-12 pt-2 sm:px-10 sm:pb-14 sm:pt-4 md:px-12 lg:px-14 lg:py-20 xl:px-20"
                 >
                   {/* Eyebrow — crisp short line, readable size */}
                   <p className="font-header text-xs uppercase tracking-[0.14em] text-brand-champagne-dark sm:text-[13px] sm:tracking-[0.16em]">
@@ -432,7 +445,7 @@ export function NaturalNailTreatmentsPage() {
                   {/* Title — block hero */}
                   <h2
                     id={`nnt-${item.key}-heading`}
-                    className="mt-3 font-display text-[2.15rem] font-normal italic leading-[1.08] tracking-tight text-brand-black sm:mt-3.5 sm:text-[2.6rem] lg:text-[2.85rem]"
+                    className="mt-3 font-display text-[1.85rem] font-normal italic leading-[1.08] tracking-tight text-brand-black sm:mt-3.5 sm:text-[2.6rem] lg:text-[2.85rem]"
                   >
                     {name}
                   </h2>
