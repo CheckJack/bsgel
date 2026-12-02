@@ -12,6 +12,12 @@ import { useCart } from "@/contexts/cart-context";
 import { toast } from "@/components/ui/toast";
 import { dispatchStockToast } from "@/lib/stock-client";
 import { productPath } from "@/lib/products/paths";
+import dynamic from "next/dynamic";
+
+const NailTryOnCardButton = dynamic(
+  () => import("@/components/nail-tryon/nail-tryon-card-button"),
+  { ssr: false }
+);
 
 interface ProductCardProps {
   id: string;
@@ -29,6 +35,8 @@ interface ProductCardProps {
   reviewCount?: number;
   /** Only set for above-the-fold cards (LCP). Default: lazy load. */
   priority?: boolean;
+  /** Show nail try-on under Add to cart (colours grids). */
+  showNailTryOn?: boolean;
 }
 
 const isVideo = (url: string) => {
@@ -44,14 +52,14 @@ function StarRating({ rating = 0 }: { rating?: number }) {
     <div className="flex items-center gap-0.5">
       {[...Array(5)].map((_, i) => {
         if (i < fullStars) {
-          return <Star key={i} className="h-3 w-3 fill-pink-500 text-pink-500" />;
+          return <Star key={i} className="h-3 w-3 fill-amber-400 text-amber-400" />;
         }
         if (i === fullStars && hasHalfStar) {
           return (
             <div key={i} className="relative h-3 w-3">
               <Star className="absolute inset-0 h-3 w-3 fill-gray-200 text-gray-200" />
               <div className="absolute inset-0 overflow-hidden" style={{ width: "50%" }}>
-                <Star className="h-3 w-3 fill-pink-500 text-pink-500" />
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
               </div>
             </div>
           );
@@ -77,6 +85,7 @@ export function ProductCard({
   rating: _rating,
   reviewCount: _reviewCount,
   priority = false,
+  showNailTryOn = false,
 }: ProductCardProps) {
   const { t, language } = useLanguage();
   const router = useRouter();
@@ -92,6 +101,11 @@ export function ProductCard({
   const resolvedReviewCount = typeof _reviewCount === "number" ? _reviewCount : 0;
   // Do not surface "out of stock" on listing cards (marketing); keep hema / variant only.
   // Stock block + notify toast still run on add-to-cart / product page.
+  const isOnPromo =
+    Boolean(salePrice) &&
+    Boolean(price) &&
+    Number(salePrice) > 0 &&
+    Number(salePrice) < Number(price);
   const variantLabel = hemaFree
     ? t("products.hemaFree")
     : language === "pt"
@@ -222,11 +236,18 @@ export function ProductCard({
             <span className="text-gray-400 text-sm">{t("products.noImage")}</span>
           </div>
         )}
-        {hemaFree && (
-          <div className="absolute right-3 top-3 z-10 flex flex-col gap-1">
-            <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
-              {t("products.hemaFree")}
-            </div>
+        {(hemaFree || isOnPromo) && (
+          <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1">
+            {isOnPromo && (
+              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+                {t("products.promoBadge")}
+              </div>
+            )}
+            {hemaFree && (
+              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+                {t("products.hemaFree")}
+              </div>
+            )}
           </div>
         )}
       </Link>
@@ -299,6 +320,17 @@ export function ProductCard({
           {isAdding ? <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden /> : null}
           {t("products.addToCart")}
         </button>
+        {showNailTryOn && slug ? (
+          <NailTryOnCardButton
+            product={{
+              id,
+              slug,
+              name,
+              image,
+              images,
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

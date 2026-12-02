@@ -1,5 +1,6 @@
 import { getProductList } from "@/lib/products/get-product-list";
 import { db } from "@/lib/db";
+import { ItemListJsonLd } from "@/components/seo/item-list-json-ld";
 import { ProductsPageClient } from "./products-page-client";
 
 export const dynamic = "force-dynamic";
@@ -40,18 +41,25 @@ export default async function ProductsPage({
   ]);
 
   return (
-    <ProductsPageClient
-      initialProducts={list.products}
-      initialPage={list.pagination.page}
-      initialTotalPages={list.pagination.totalPages}
-      initialTotal={list.pagination.total}
-      initialCategories={categories}
-      initialCategoryId={categoryId}
-      initialSearch={search}
-      initialMinPrice={minPrice}
-      initialMaxPrice={maxPrice}
-      initialSortBy={sortBy}
-      initialFeatured={featured}
-    />
+    <>
+      <ItemListJsonLd
+        name="Loja de Produtos para Unhas | Bio Sculpture"
+        path="/products"
+        items={list.products}
+      />
+      <ProductsPageClient
+        initialProducts={list.products}
+        initialPage={list.pagination.page}
+        initialTotalPages={list.pagination.totalPages}
+        initialTotal={list.pagination.total}
+        initialCategories={categories}
+        initialCategoryId={categoryId}
+        initialSearch={search}
+        initialMinPrice={minPrice}
+        initialMaxPrice={maxPrice}
+        initialSortBy={sortBy}
+        initialFeatured={featured}
+      />
+    </>
   );
 }

@@ -69,6 +69,8 @@ export type InvoiceData = {
   items: InvoiceLineItem[];
   shippingAmount: number;
   paymentFeeAmount?: number;
+  discountAmount?: number;
+  appliedCouponCode?: string | null;
   taxAmount: number;
   taxRate?: number | null;
   total: number;
@@ -283,9 +285,16 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
   );
   let shippingAmount = Number(data.shippingAmount) || 0;
   const paymentFeeAmount = Number(data.paymentFeeAmount) || 0;
+  const discountAmount = Number(data.discountAmount) || 0;
+  const couponCode = data.appliedCouponCode?.trim() || "";
   const totalAmount = Number(data.total) || 0;
-  if (shippingAmount <= 0 && totalAmount > productsSubtotal + paymentFeeAmount + 0.009) {
-    shippingAmount = Math.round((totalAmount - productsSubtotal - paymentFeeAmount) * 100) / 100;
+  if (
+    shippingAmount <= 0 &&
+    totalAmount + discountAmount > productsSubtotal + paymentFeeAmount + 0.009
+  ) {
+    shippingAmount =
+      Math.round((totalAmount + discountAmount - productsSubtotal - paymentFeeAmount) * 100) /
+      100;
   }
   const taxRate = data.taxRate != null && Number(data.taxRate) > 0 ? Number(data.taxRate) : 23;
 
@@ -297,9 +306,17 @@ export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
   };
 
   writeTotalRow("Subtotal", num(productsSubtotal));
+  if (discountAmount > 0) {
+    writeTotalRow(
+      couponCode ? `Desconto (${couponCode})` : "Desconto / Discount",
+      `-${num(discountAmount)}`
+    );
+  } else if (couponCode) {
+    writeTotalRow("Cupão / Coupon", couponCode);
+  }
   writeTotalRow("Envio / Shipping", shippingAmount <= 0 ? "Grátis" : num(shippingAmount));
   if (paymentFeeAmount > 0) {
-    writeTotalRow("Taxa pagamento / Fee", num(paymentFeeAmount));
+    writeTotalRow("Taxa de serviço / Service fee", num(paymentFeeAmount));
   }
   y += 4;
   writeTotalRow("Total", num(data.total), true, "#111");

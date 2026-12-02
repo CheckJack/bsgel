@@ -127,7 +127,7 @@ export default function OrangesYellowsPage() {
         </div>
         
         <div className="relative z-10 w-full h-full flex items-center">
-          <div className="container mx-auto px-4 max-w-7xl">
+          <div className="relative container mx-auto max-w-7xl px-4">
             <div className="max-w-2xl">
               <div className="text-white space-y-1 drop-shadow-lg">
                 <p className="text-lg md:text-xl lg:text-2xl font-normal leading-tight">
@@ -169,12 +169,15 @@ export default function OrangesYellowsPage() {
       
       <section {...(shouldShowId && { id: "products" })} ref={productsSectionRef} className="relative w-full min-h-screen bg-gradient-to-b from-gray-50/30 via-white to-white pt-24 pb-16">
         <div className="container mx-auto px-4 max-w-7xl">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-12">
-            <div>
-              <ShopProductsTitle>{t("nav.shopMenu.orangesYellows")}</ShopProductsTitle>
-            </div>
-            <ShopFiltersToolbar filters={filters} className="shrink-0" />
+          <div className="mb-8 lg:pl-36">
+            <ShopProductsTitle>{t("nav.shopMenu.orangesYellows")}</ShopProductsTitle>
           </div>
+
+          <ShopFiltersToolbar
+            filters={filters}
+            sticky
+            prominent
+          />
 
           <ShopFiltersDrawer filters={filters} />
 
@@ -213,6 +216,7 @@ export default function OrangesYellowsPage() {
                     hemaFree={(product as any).hemaFree}
                     rating={product.rating}
                     reviewCount={product.reviewCount}
+                    showNailTryOn
                   />
                 ))}
               </div>

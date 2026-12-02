@@ -80,7 +80,7 @@ export default function EditAttributePage() {
     setError("");
 
     if (!formData.category.trim()) {
-      setError("Category name is required");
+      setError(t("admin.attributes.categoryNameRequired"));
       return;
     }
 
@@ -89,7 +89,7 @@ export default function EditAttributePage() {
       .filter((v) => v.length > 0);
 
     if (validValues.length === 0) {
-      setError("At least one value is required");
+      setError(t("admin.attributes.atLeastOneValue"));
       return;
     }
 
@@ -127,24 +127,33 @@ export default function EditAttributePage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div>
-      {/* Header with Title and Breadcrumb */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Attribute information</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Attributes{" "}
-          <span className="mx-2">&gt;</span> Edit attribute
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.attributes.attributeInformation")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.attributes.breadcrumbAttributes")} · {t("admin.attributes.editAttribute")}
+          </p>
         </div>
+                <Button type="button" variant="outline" onClick={() => router.push("/admin/attributes")}>
+          {t("common.back")}
+        </Button>
+
       </div>
 
       {/* Form Card */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -157,9 +166,9 @@ export default function EditAttributePage() {
             <div>
               <label
                 htmlFor="category"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Category name <span className="text-red-500">*</span>
+                {t("admin.attributes.categoryName")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="category"
@@ -169,15 +178,15 @@ export default function EditAttributePage() {
                   setFormData({ ...formData, category: e.target.value })
                 }
                 required
-                placeholder="e.g., Color, Size, Material"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                placeholder={t("admin.attributes.categoryPlaceholder")}
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-white/5 text-[#211f1c] dark:text-white rounded-md focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-brand-champagne placeholder:text-brand-champagne dark:placeholder:text-brand-champagne dark:text-white/40"
               />
             </div>
 
             {/* Values field */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Values <span className="text-red-500">*</span>
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                {t("admin.attributes.values")} <span className="text-red-500">*</span>
               </label>
               <div className="space-y-2">
                 {formData.values.map((value, index) => (
@@ -186,8 +195,8 @@ export default function EditAttributePage() {
                       type="text"
                       value={value}
                       onChange={(e) => handleValueChange(index, e.target.value)}
-                      placeholder={`Value ${index + 1}`}
-                      className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                      placeholder={t("admin.attributes.valueN", { n: String(index + 1) })}
+                      className="flex-1 px-4 py-2 border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-white/5 text-[#211f1c] dark:text-white rounded-md focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-brand-champagne placeholder:text-brand-champagne dark:placeholder:text-brand-champagne dark:text-white/40"
                     />
                     {formData.values.length > 1 && (
                       <button
@@ -204,10 +213,10 @@ export default function EditAttributePage() {
               <button
                 type="button"
                 onClick={handleAddValue}
-                className="mt-2 flex items-center gap-2 text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                className="mt-2 flex items-center gap-2 text-sm text-pink-900 dark:text-brand-sweet-bianca hover:text-brand-black dark:hover:text-white"
               >
                 <Plus className="h-4 w-4" />
-                Add value
+                {t("admin.attributes.addValue")}
               </button>
             </div>
 
@@ -216,9 +225,9 @@ export default function EditAttributePage() {
               <Button
                 type="submit"
                 disabled={isSaving}
-                className="bg-blue-600 hover:bg-blue-700 px-8"
+                className="bg-brand-black text-white hover:bg-pink-900 px-8"
               >
-                {isSaving ? "Saving..." : "Save"}
+                {isSaving ? t("common.saving") : t("common.save")}
               </Button>
             </div>
           </form>

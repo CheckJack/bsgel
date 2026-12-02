@@ -17,6 +17,8 @@ interface CartItem {
     image: string | null;
     description: string | null;
     categoryId: string | null;
+    stockQuantity?: number | null;
+    outOfStock?: boolean;
     category: {
       id: string;
       name: string;
@@ -44,6 +46,8 @@ interface CartTrainingItem {
     format: string;
   };
 }
+
+export type { CartItem, CartTrainingItem };
 
 interface CartContextType {
   items: CartItem[];
@@ -145,6 +149,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    setItems((current) =>
+      current.map((item) => (item.id === itemId ? { ...item, quantity } : item))
+    );
+
     try {
       const res = await fetch(`/api/cart/${itemId}`, {
         method: "PATCH",
@@ -152,11 +160,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ quantity }),
       });
 
-      if (res.ok) {
-        await fetchCart();
+      if (!res.ok) {
+        const result = await parseCartStockResponse(res, t("cart.quantityLimited"), t);
+        if (result === "blocked") toast(t("cart.addFailedRetry"), "error");
       }
     } catch (error) {
       console.error("Failed to update quantity:", error);
+      toast(t("cart.addFailedRetry"), "error");
+    } finally {
+      await fetchCart();
     }
   };
 

@@ -4,6 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import DOMPurify from "isomorphic-dompurify";
 import { parseBlogContent } from "@/lib/blog-product-grid";
 import { BlogProductGridCards, type BlogProductSummary } from "@/components/blog/blog-product-grid-cards";
+import {
+  BlogTrainingGridCards,
+  type BlogTrainingSummary,
+} from "@/components/blog/blog-training-grid-cards";
+import { ensureImgAltInHtml } from "@/lib/html/ensure-img-alt";
+import {
+  createCitationLinkState,
+  ensureCitationLinksInHtml,
+} from "@/lib/html/blog-citation-links";
 
 const SANITIZE_OPTIONS = {
   ALLOWED_TAGS: [
@@ -32,11 +41,22 @@ const SANITIZE_OPTIONS = {
     "span",
     "mark",
   ],
-  ALLOWED_ATTR: ["href", "src", "alt", "class", "target", "rel"],
+  ALLOWED_ATTR: [
+    "href",
+    "src",
+    "alt",
+    "class",
+    "target",
+    "rel",
+    "title",
+    "aria-label",
+  ],
 };
 
 type BlogRichContentProps = {
   content: string;
+  /** Used when embedded <img> tags have no alt (render-time only; does not rewrite DB). */
+  imageAltFallback?: string;
 };
 
 function BlogProductGridBlock({
@@ -79,26 +99,94 @@ function BlogProductGridBlock({
   }
 
   return (
-    <div className="blog-product-grid-embed my-8 not-prose">
+    <div className="blog-product-grid-embed my-5 not-prose">
       <BlogProductGridCards products={products} columns={columns} />
     </div>
   );
 }
 
-export function BlogRichContent({ content }: BlogRichContentProps) {
+function BlogTrainingGridBlock({
+  trainingIds,
+  columns,
+}: {
+  trainingIds: string[];
+  columns: number;
+}) {
+  const [trainings, setTrainings] = useState<BlogTrainingSummary[]>([]);
+
+  const trainingIdsKey = trainingIds.join(",");
+
+  useEffect(() => {
+    if (trainingIds.length === 0) {
+      setTrainings([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch(`/api/trainings/by-ids?ids=${encodeURIComponent(trainingIdsKey)}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled) {
+          setTrainings(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTrainings([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [trainingIds, trainingIdsKey]);
+
+  if (trainings.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="blog-training-grid-embed my-5 not-prose">
+      <BlogTrainingGridCards trainings={trainings} columns={columns} />
+    </div>
+  );
+}
+
+export function BlogRichContent({
+  content,
+  imageAltFallback = "Image",
+}: BlogRichContentProps) {
   const parts = useMemo(() => parseBlogContent(content || ""), [content]);
+
+  const htmlChunks = useMemo(() => {
+    const citationState = createCitationLinkState();
+    return parts.map((part) => {
+      if (part.type !== "html" || !part.content.trim()) return null;
+      const sanitized = DOMPurify.sanitize(part.content, SANITIZE_OPTIONS);
+      const withAlt = ensureImgAltInHtml(sanitized, imageAltFallback);
+      return ensureCitationLinksInHtml(withAlt, citationState);
+    });
+  }, [parts, imageAltFallback]);
 
   return (
     <>
       {parts.map((part, index) => {
         if (part.type === "html") {
-          if (!part.content.trim()) return null;
+          const html = htmlChunks[index];
+          if (!html) return null;
           return (
             <div
               key={`html-${index}`}
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(part.content, SANITIZE_OPTIONS),
-              }}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          );
+        }
+
+        if (part.type === "trainingGrid") {
+          return (
+            <BlogTrainingGridBlock
+              key={`training-grid-${index}-${part.trainingIds.join("-")}`}
+              trainingIds={part.trainingIds}
+              columns={part.columns}
             />
           );
         }

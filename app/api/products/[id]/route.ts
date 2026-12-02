@@ -9,6 +9,8 @@ import { sanitizeProductDetail } from "@/lib/products/list-images"
 import { persistProductMediaFields } from "@/lib/products/persist-media"
 import { findProductIdByParam } from "@/lib/products/resolve"
 import { revalidateProductCache } from "@/lib/products/revalidate-cache"
+import { normalizeFaq } from "@/lib/faq"
+import { PRODUCT_INFO_TAB_FIELDS, normalizeRichTextField } from "@/lib/products/info-tabs"
 
 export async function GET(
   req: Request,
@@ -29,6 +31,7 @@ export async function GET(
           description: true,
           price: true,
           salePrice: true,
+          costPrice: true,
           image: true,
           images: true,
           featured: true,
@@ -36,8 +39,13 @@ export async function GET(
           hidden: true,
           stockQuantity: true,
           hemaFree: true,
+          purchaseAccess: true,
           categoryId: true,
           attributes: true,
+          faq: true,
+          howToUse: true,
+          ingredients: true,
+          specifications: true,
           showcasingSections: true,
           createdAt: true,
           updatedAt: true,
@@ -114,6 +122,7 @@ export async function GET(
               hemaFree: true,
               categoryId: true,
               attributes: true,
+              faq: true,
               showcasingSections: true,
               createdAt: true,
               updatedAt: true,
@@ -234,6 +243,16 @@ export async function GET(
       reviewCount: reviewCount,
     })
 
+    // Purchase cost is admin-only — never expose on the storefront API.
+    const session = await getServerSession(authOptions)
+    if (session?.user?.role !== "ADMIN") {
+      delete (serializedProduct as any).costPrice
+    } else if ((product as any).costPrice != null) {
+      const cp = (product as any).costPrice
+      ;(serializedProduct as any).costPrice =
+        typeof cp === "object" && cp?.toString ? cp.toString() : String(cp)
+    }
+
     // Add caching headers for better performance (short CDN cache; browsers revalidate)
     const headers = new Headers();
     headers.set(
@@ -290,6 +309,7 @@ export async function PATCH(
             featured: true,
             categoryId: true,
             attributes: true,
+            faq: true,
             createdAt: true,
             updatedAt: true,
             category: {
@@ -312,7 +332,7 @@ export async function PATCH(
     }
 
     const body = await req.json()
-    const { id: newId, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, attributes, showcasingSections, stockQuantity } = body
+    const { id: newId, name, description, price, salePrice, costPrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, purchaseAccess, attributes, faq, showcasingSections, stockQuantity } = body
 
     // Handle ID change - must check for duplicates first
     if (newId !== undefined && typeof newId === "string" && newId.trim().length > 0) {
@@ -339,6 +359,14 @@ export async function PATCH(
     if (description !== undefined) updateData.description = description
     if (price !== undefined) updateData.price = price
     if (salePrice !== undefined) updateData.salePrice = salePrice === null ? null : (typeof salePrice === "string" ? parseFloat(salePrice) : salePrice)
+    if (costPrice !== undefined) {
+      updateData.costPrice =
+        costPrice === null || costPrice === ""
+          ? null
+          : typeof costPrice === "string"
+            ? parseFloat(costPrice)
+            : costPrice
+    }
 
     // Persist inline media to disk before saving URLs (does not change other product fields)
     if (image !== undefined || images !== undefined || attributes !== undefined) {
@@ -376,6 +404,26 @@ export async function PATCH(
     }
     if (hemaFree !== undefined) {
       updateData.hemaFree = hemaFree
+    }
+    if (purchaseAccess !== undefined) {
+      const allowed = new Set(["FOLLOW_CATEGORY", "OPEN", "REQUIRE_CERTIFICATION"])
+      if (typeof purchaseAccess === "string" && allowed.has(purchaseAccess)) {
+        updateData.purchaseAccess = purchaseAccess
+      } else if (purchaseAccess === null) {
+        updateData.purchaseAccess = "FOLLOW_CATEGORY"
+      } else {
+        return NextResponse.json(
+          { error: "Invalid purchaseAccess value" },
+          { status: 400 }
+        )
+      }
+    }
+    if (faq !== undefined) {
+      updateData.faq = normalizeFaq(faq) ?? Prisma.JsonNull
+    }
+    for (const field of PRODUCT_INFO_TAB_FIELDS) {
+      const value = normalizeRichTextField(body[field])
+      if (value !== undefined) updateData[field] = value
     }
     if (showcasingSections !== undefined) updateData.showcasingSections = Array.isArray(showcasingSections) ? showcasingSections : []
     
@@ -447,6 +495,10 @@ export async function PATCH(
                   hemaFree: true,
                   categoryId: true,
                   attributes: true,
+                  faq: true,
+                  howToUse: true,
+                  ingredients: true,
+                  specifications: true,
                   showcasingSections: true,
                   stockQuantity: true,
                 },
@@ -515,6 +567,22 @@ export async function PATCH(
                 showcasingSections:
                   updateDataScalars.showcasingSections ??
                   currentProduct.showcasingSections,
+                faq:
+                  updateDataScalars.faq !== undefined
+                    ? updateDataScalars.faq
+                    : (currentProduct.faq ?? Prisma.JsonNull),
+                howToUse:
+                  updateDataScalars.howToUse !== undefined
+                    ? updateDataScalars.howToUse
+                    : currentProduct.howToUse,
+                ingredients:
+                  updateDataScalars.ingredients !== undefined
+                    ? updateDataScalars.ingredients
+                    : currentProduct.ingredients,
+                specifications:
+                  updateDataScalars.specifications !== undefined
+                    ? updateDataScalars.specifications
+                    : currentProduct.specifications,
               };
 
               await tx.product.create({
@@ -599,6 +667,7 @@ export async function PATCH(
               hemaFree: true,
               categoryId: true,
               attributes: true,
+              faq: true,
               showcasingSections: true,
               createdAt: true,
               updatedAt: true,
@@ -637,6 +706,7 @@ export async function PATCH(
               hemaFree: true,
               categoryId: true,
               attributes: true,
+              faq: true,
               showcasingSections: true,
               createdAt: true,
               updatedAt: true,
@@ -672,6 +742,7 @@ export async function PATCH(
                   hemaFree: true,
                   categoryId: true,
                   attributes: true,
+                  faq: true,
                   showcasingSections: true,
                   createdAt: true,
                   updatedAt: true,
@@ -704,6 +775,7 @@ export async function PATCH(
                   hemaFree: true,
                   categoryId: true,
                   attributes: true,
+                  faq: true,
                   showcasingSections: true,
                   createdAt: true,
                   updatedAt: true,
@@ -743,6 +815,7 @@ export async function PATCH(
             hemaFree: true,
             categoryId: true,
             attributes: true,
+            faq: true,
             showcasingSections: true,
             createdAt: true,
             updatedAt: true,
@@ -778,6 +851,7 @@ export async function PATCH(
                 hemaFree: true,
                 categoryId: true,
                 attributes: true,
+                faq: true,
                 showcasingSections: true,
                 createdAt: true,
                 updatedAt: true,
@@ -810,6 +884,7 @@ export async function PATCH(
                 hemaFree: true,
                 categoryId: true,
                 attributes: true,
+                faq: true,
                 showcasingSections: true,
                 createdAt: true,
                 updatedAt: true,

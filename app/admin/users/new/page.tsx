@@ -100,11 +100,21 @@ export default function NewUserPage() {
   };
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Add New User</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          New user
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Create an admin or staff account
+        </p>
+      </div>
+        <div className="text-sm text-brand-champagne dark:text-brand-champagne">
           Dashboard <span className="mx-2">&gt;</span> User{" "}
           <span className="mx-2">&gt;</span> Add New User
         </div>
@@ -118,13 +128,13 @@ export default function NewUserPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Account Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="p-6 space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+              <h2 className="text-lg font-semibold text-[#211f1c] dark:text-white mb-1">
                 Account
               </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                 Fill in the information below to add a new account
               </p>
             </div>
@@ -133,7 +143,7 @@ export default function NewUserPage() {
             <div>
               <label
                 htmlFor="name"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Name
               </label>
@@ -154,7 +164,7 @@ export default function NewUserPage() {
             <div>
               <label
                 htmlFor="email"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Email
               </label>
@@ -175,7 +185,7 @@ export default function NewUserPage() {
             <div>
               <label
                 htmlFor="password"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Password
               </label>
@@ -194,7 +204,7 @@ export default function NewUserPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                 >
                   {showPassword ? (
                     <EyeOff className="h-5 w-5" />
@@ -209,7 +219,7 @@ export default function NewUserPage() {
             <div>
               <label
                 htmlFor="confirmPassword"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Confirm password
               </label>
@@ -233,7 +243,7 @@ export default function NewUserPage() {
                   onClick={() =>
                     setShowConfirmPassword(!showConfirmPassword)
                   }
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-5 w-5" />
@@ -247,13 +257,13 @@ export default function NewUserPage() {
         </Card>
 
         {/* Permission Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="p-6 space-y-6">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+              <h2 className="text-lg font-semibold text-[#211f1c] dark:text-white mb-1">
                 Permission
               </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                 Items that the account is allowed to edit
               </p>
             </div>
@@ -262,7 +272,7 @@ export default function NewUserPage() {
             <div className="space-y-4">
               {/* Add Product */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] mb-2">
                   Add product
                 </label>
                 <div className="flex gap-2">
@@ -270,10 +280,10 @@ export default function NewUserPage() {
                     type="button"
                     onClick={() => handlePermissionChange("addProduct", "allow")}
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.addProduct === "allow"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                    }`}
+ permissions.addProduct === "allow"
+ ? "bg-pink-900 text-white"
+ : "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 border border-brand-champagne/25 dark:border-white/10 "
+ }`}
                   >
                     {permissions.addProduct === "allow" && (
                       <Check className="h-4 w-4" />
@@ -284,10 +294,10 @@ export default function NewUserPage() {
                     type="button"
                     onClick={() => handlePermissionChange("addProduct", "deny")}
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.addProduct === "deny"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.addProduct === "deny"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.addProduct === "deny" && (
                       <Check className="h-4 w-4" />
@@ -299,7 +309,7 @@ export default function NewUserPage() {
 
               {/* Update Product */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] mb-2">
                   Update product
                 </label>
                 <div className="flex gap-2">
@@ -309,10 +319,10 @@ export default function NewUserPage() {
                       handlePermissionChange("updateProduct", "allow")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.updateProduct === "allow"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.updateProduct === "allow"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.updateProduct === "allow" && (
                       <Check className="h-4 w-4" />
@@ -325,10 +335,10 @@ export default function NewUserPage() {
                       handlePermissionChange("updateProduct", "deny")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.updateProduct === "deny"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.updateProduct === "deny"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.updateProduct === "deny" && (
                       <Check className="h-4 w-4" />
@@ -340,7 +350,7 @@ export default function NewUserPage() {
 
               {/* Delete Product */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] mb-2">
                   Delete product
                 </label>
                 <div className="flex gap-2">
@@ -350,10 +360,10 @@ export default function NewUserPage() {
                       handlePermissionChange("deleteProduct", "allow")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.deleteProduct === "allow"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.deleteProduct === "allow"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.deleteProduct === "allow" && (
                       <Check className="h-4 w-4" />
@@ -366,10 +376,10 @@ export default function NewUserPage() {
                       handlePermissionChange("deleteProduct", "deny")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.deleteProduct === "deny"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.deleteProduct === "deny"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.deleteProduct === "deny" && (
                       <Check className="h-4 w-4" />
@@ -381,7 +391,7 @@ export default function NewUserPage() {
 
               {/* Apply Discount */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] mb-2">
                   Apply discount
                 </label>
                 <div className="flex gap-2">
@@ -391,10 +401,10 @@ export default function NewUserPage() {
                       handlePermissionChange("applyDiscount", "allow")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.applyDiscount === "allow"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.applyDiscount === "allow"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.applyDiscount === "allow" && (
                       <Check className="h-4 w-4" />
@@ -407,10 +417,10 @@ export default function NewUserPage() {
                       handlePermissionChange("applyDiscount", "deny")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.applyDiscount === "deny"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.applyDiscount === "deny"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.applyDiscount === "deny" && (
                       <Check className="h-4 w-4" />
@@ -422,7 +432,7 @@ export default function NewUserPage() {
 
               {/* Create Coupon */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] mb-2">
                   Create coupon
                 </label>
                 <div className="flex gap-2">
@@ -432,10 +442,10 @@ export default function NewUserPage() {
                       handlePermissionChange("createCoupon", "allow")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.createCoupon === "allow"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.createCoupon === "allow"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.createCoupon === "allow" && (
                       <Check className="h-4 w-4" />
@@ -448,10 +458,10 @@ export default function NewUserPage() {
                       handlePermissionChange("createCoupon", "deny")
                     }
                     className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                      permissions.createCoupon === "deny"
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                    }`}
+ permissions.createCoupon === "deny"
+ ? "bg-pink-900 text-white"
+ : "bg-white text-[#211f1c] border border-brand-champagne/25 hover:bg-[#f7f5f2]"
+ }`}
                   >
                     {permissions.createCoupon === "deny" && (
                       <Check className="h-4 w-4" />
@@ -469,7 +479,7 @@ export default function NewUserPage() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-8 py-2"
+            className="bg-brand-black text-white hover:bg-pink-900 text-white font-medium px-8 py-2"
           >
             {isLoading ? "Saving..." : "Save"}
           </Button>

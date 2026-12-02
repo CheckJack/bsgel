@@ -12,6 +12,8 @@ type OrderLike = {
   total: unknown;
   shippingAmount?: unknown;
   paymentFeeAmount?: unknown;
+  discountAmount?: unknown;
+  appliedCouponCode?: string | null;
   taxAmount?: unknown;
   taxRate?: unknown;
   shippingAddress?: string | null;
@@ -78,6 +80,8 @@ export function buildInvoiceData(
     items,
     shippingAmount: toNumber(order.shippingAmount),
     paymentFeeAmount: toNumber(order.paymentFeeAmount),
+    discountAmount: toNumber(order.discountAmount),
+    appliedCouponCode: order.appliedCouponCode ?? null,
     taxAmount: toNumber(order.taxAmount),
     taxRate: order.taxRate != null ? toNumber(order.taxRate) : null,
     total: toNumber(order.total),

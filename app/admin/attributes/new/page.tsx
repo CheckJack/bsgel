@@ -22,12 +22,12 @@ export default function NewAttributePage() {
     setError("");
 
     if (!formData.category.trim()) {
-      setError("Attribute name is required");
+      setError(t("admin.attributes.nameRequired"));
       return;
     }
 
     if (!formData.value.trim()) {
-      setError("Attribute value is required");
+      setError(t("admin.attributes.valueRequired"));
       return;
     }
 
@@ -96,18 +96,27 @@ export default function NewAttributePage() {
   };
 
   return (
-    <div>
-      {/* Header with Title and Breadcrumb */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Add Attribute</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Attributes{" "}
-          <span className="mx-2">&gt;</span> Add Attribute
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.attributes.addAttribute")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.attributes.breadcrumbAttributes")} · {t("admin.attributes.addAttribute")}
+          </p>
         </div>
+                <Button type="button" variant="outline" onClick={() => router.push("/admin/attributes")}>
+          {t("common.back")}
+        </Button>
+
       </div>
 
       {/* Form Card */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -120,9 +129,9 @@ export default function NewAttributePage() {
             <div className="flex items-center gap-4">
               <label
                 htmlFor="category"
-                className="text-sm font-semibold text-gray-900 dark:text-gray-100 min-w-[140px]"
+                className="text-sm font-semibold text-[#211f1c] dark:text-white min-w-[140px]"
               >
-                Attribute name
+                {t("admin.attributes.attributeName")}
               </label>
               <input
                 id="category"
@@ -132,8 +141,8 @@ export default function NewAttributePage() {
                   setFormData({ ...formData, category: e.target.value })
                 }
                 required
-                placeholder="Attribute name"
-                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                placeholder={t("admin.attributes.attributeName")}
+                className="flex-1 px-4 py-2 border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-white/5 text-[#211f1c] dark:text-white rounded-md focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-brand-champagne placeholder:text-brand-champagne dark:placeholder:text-brand-champagne dark:text-white/40"
               />
             </div>
 
@@ -141,9 +150,9 @@ export default function NewAttributePage() {
             <div className="flex items-center gap-4">
               <label
                 htmlFor="value"
-                className="text-sm font-semibold text-gray-900 dark:text-gray-100 min-w-[140px]"
+                className="text-sm font-semibold text-[#211f1c] dark:text-white min-w-[140px]"
               >
-                Attribute value
+                {t("admin.attributes.attributeValue")}
               </label>
               <input
                 id="value"
@@ -153,8 +162,8 @@ export default function NewAttributePage() {
                   setFormData({ ...formData, value: e.target.value })
                 }
                 required
-                placeholder="Attribute value"
-                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                placeholder={t("admin.attributes.attributeValue")}
+                className="flex-1 px-4 py-2 border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-white/5 text-[#211f1c] dark:text-white rounded-md focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-brand-champagne placeholder:text-brand-champagne dark:placeholder:text-brand-champagne dark:text-white/40"
               />
             </div>
 
@@ -163,9 +172,9 @@ export default function NewAttributePage() {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-blue-600 hover:bg-blue-700 px-8"
+                className="bg-brand-black text-white hover:bg-pink-900 px-8"
               >
-                {isLoading ? "Saving..." : "Save"}
+                {isLoading ? t("common.saving") : t("common.save")}
               </Button>
             </div>
           </form>

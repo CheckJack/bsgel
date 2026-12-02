@@ -85,6 +85,7 @@ export async function GET(req: Request) {
       image: program.image,
       isActive: program.isActive,
       openBooking: program.openBooking,
+      curriculumLabel: program.curriculumLabel || "DAYS",
       upcomingSessions: program.sessions.length,
       totalBookings: program._count.bookings,
       includedProducts: program.products.map((tp) => ({
@@ -127,7 +128,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json()
-    const { title, description, content, days, price, image, isActive, openBooking, productIds } = body
+    const { title, description, content, days, price, image, isActive, openBooking, curriculumLabel, productIds } = body
 
     // Validate required fields
     if (!title || !title.trim()) {
@@ -202,6 +203,8 @@ export async function POST(req: Request) {
         image: image || null,
         isActive: isActive !== undefined ? Boolean(isActive) : true,
         openBooking: openBooking !== undefined ? Boolean(openBooking) : false,
+        curriculumLabel:
+          curriculumLabel === "CONTENTS" ? "CONTENTS" : "DAYS",
         products: productIds && Array.isArray(productIds) && productIds.length > 0
           ? {
               create: productIds.map((p: any) => ({

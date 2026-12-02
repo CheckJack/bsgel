@@ -7,6 +7,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Search, Lightbulb, ChevronLeft, ChevronRight, Bell, Trash2, Edit, ExternalLink } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { resolveNotificationCopy } from "@/lib/notifications/i18n";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface Notification {
   id: string;
@@ -283,28 +289,28 @@ export default function AdminNotificationsPage() {
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                     Title
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Message
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Link
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Target
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Scheduled For
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Stats
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
                     Created
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -333,7 +339,6 @@ export default function AdminNotificationsPage() {
                     return (
                     <tr
                       key={notification.id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                     >
                       {/* Title */}
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -346,14 +351,14 @@ export default function AdminNotificationsPage() {
                       </td>
 
                       {/* Message */}
-                      <td className="px-6 py-4">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
                         <span className="text-sm text-gray-900 dark:text-gray-100 line-clamp-2">
                           {copy.message}
                         </span>
                       </td>
 
                       {/* Link */}
-                      <td className="px-6 py-4">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
                         {notification.linkUrl ? (
                           <a
                             href={notification.linkUrl}
@@ -372,7 +377,7 @@ export default function AdminNotificationsPage() {
                       </td>
 
                       {/* Target */}
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
                         <span className="text-sm text-gray-900 dark:text-gray-100">
                           {notification.isBroadcast
                             ? `All Users (${notification.totalUsers})`
@@ -384,17 +389,17 @@ export default function AdminNotificationsPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
                           className={`text-xs px-2 py-1 rounded ${
-                            notification.status === "scheduled"
-                              ? "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300"
-                              : "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
-                          }`}
+ notification.status === "scheduled"
+ ? "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300"
+ : "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
+ }`}
                         >
                           {notification.status === "scheduled" ? "Scheduled" : "Active"}
                         </span>
                       </td>
 
                       {/* Scheduled For */}
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
                         <span className="text-sm text-gray-900 dark:text-gray-100">
                           {notification.isScheduled
                             ? formatDateTime(notification.scheduledFor)
@@ -403,7 +408,7 @@ export default function AdminNotificationsPage() {
                       </td>
 
                       {/* Stats */}
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
                         {notification.isBroadcast ? (
                           <div className="text-xs text-gray-600 dark:text-gray-400">
                             <div>Read: {notification.readCount}</div>
@@ -415,35 +420,32 @@ export default function AdminNotificationsPage() {
                       </td>
 
                       {/* Created */}
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
                         <span className="text-sm text-gray-900 dark:text-gray-100">
                           {formatDate(notification.createdAt)}
                         </span>
                       </td>
 
                       {/* Actions */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <Link href={`/admin/notifications/${notification.id}`}>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-xs"
-                            >
-                              <Edit className="h-3 w-3 mr-1" />
-                              Edit
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="text-xs"
-                            onClick={() => handleDelete(notification)}
-                          >
-                            <Trash2 className="h-3 w-3 mr-1" />
-                            Delete
-                          </Button>
-                        </div>
+                      <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}>
+                        <AdminRowActions
+                          menuLabel="Actions"
+                          actions={[
+                            {
+                              id: "edit",
+                              label: "Edit",
+                              icon: <Edit className="h-3.5 w-3.5" />,
+                              href: `/admin/notifications/${notification.id}`,
+                            },
+                            {
+                              id: "delete",
+                              label: "Delete",
+                              icon: <Trash2 className="h-3.5 w-3.5" />,
+                              variant: "destructive",
+                              onClick: () => handleDelete(notification),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                     );
@@ -490,10 +492,10 @@ export default function AdminNotificationsPage() {
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-blue-600 text-white"
+ : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+ }`}
                         >
                           {page}
                         </button>

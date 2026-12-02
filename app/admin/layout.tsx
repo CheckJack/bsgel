@@ -8,6 +8,8 @@ import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminErrorBoundary } from "@/components/admin/admin-error-boundary";
 import { cn } from "@/lib/utils";
 import { AdminAiWidget } from "@/components/admin/admin-ai-widget";
+import { AdminNoteFloatProvider } from "@/contexts/admin-note-float-context";
+import { AdminNoteFloat } from "@/components/admin/admin-note-float";
 
 export default function AdminLayout({
   children,
@@ -29,8 +31,13 @@ export default function AdminLayout({
 
   if (status === "loading") {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+      <div className="flex h-screen items-center justify-center bg-[#f7f5f2] dark:bg-[#171614]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-brand-black dark:border-brand-sweet-bianca/25 dark:border-t-brand-sweet-bianca" />
+          <span className="font-header text-xs uppercase tracking-[0.18em] text-brand-champagne dark:text-brand-sweet-bianca/70">
+            Bio Sculpture
+          </span>
+        </div>
       </div>
     );
   }
@@ -40,52 +47,59 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="fixed inset-0 flex h-screen overflow-hidden bg-gray-50 dark:bg-gray-900">
-      {/* Desktop Sidebar */}
-      <aside className={cn(
-        "hidden md:block md:flex-shrink-0 shadow-sm transition-all duration-300 ease-in-out overflow-hidden",
-        isSidebarCollapsed ? "md:w-0" : "md:w-64"
-      )}>
-        <AdminSidebar 
-          collapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-        />
-      </aside>
+    <AdminNoteFloatProvider>
+      <div
+        data-admin-shell
+        className="fixed inset-0 flex h-screen overflow-hidden bg-[#f7f5f2] font-header text-[#211f1c] dark:bg-[#171614] dark:text-[#f7f5f2]"
+      >
+        {/* Desktop Sidebar */}
+        <aside className={cn(
+          "hidden overflow-hidden md:block md:flex-shrink-0 transition-[width] duration-200 ease-out",
+          isSidebarCollapsed ? "md:w-0" : "md:w-[17rem]"
+        )}>
+          <AdminSidebar 
+            collapsed={isSidebarCollapsed}
+            onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          />
+        </aside>
 
-      {/* Mobile Sidebar Overlay */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black bg-opacity-50 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-      <aside className="md:hidden">
-        <AdminSidebar
-          isMobileOpen={isMobileMenuOpen}
-          onMobileClose={() => setIsMobileMenuOpen(false)}
-        />
-      </aside>
+        {/* Mobile Sidebar Overlay */}
+        {isMobileMenuOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] md:hidden"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside className="md:hidden">
+          <AdminSidebar
+            isMobileOpen={isMobileMenuOpen}
+            onMobileClose={() => setIsMobileMenuOpen(false)}
+          />
+        </aside>
 
-      {/* Main Content */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Header */}
-        <AdminHeader 
-          onMenuClick={() => setIsMobileMenuOpen(true)}
-          onSidebarToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          isSidebarCollapsed={isSidebarCollapsed}
-        />
+        {/* Main Content */}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          {/* Top Header */}
+          <AdminHeader 
+            onMenuClick={() => setIsMobileMenuOpen(true)}
+            onSidebarToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            isSidebarCollapsed={isSidebarCollapsed}
+          />
 
-        {/* Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900">
-          <div className="p-6 md:p-8">
-            <AdminErrorBoundary>
-              {children}
-            </AdminErrorBoundary>
-          </div>
-        </main>
+          {/* Content */}
+          <main className="flex-1 overflow-y-auto bg-[#f7f5f2] dark:bg-[#171614]">
+            <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
+              <AdminErrorBoundary>
+                {children}
+              </AdminErrorBoundary>
+            </div>
+          </main>
+        </div>
+        <AdminAiWidget />
+        <AdminNoteFloat />
       </div>
-      <AdminAiWidget />
-    </div>
+    </AdminNoteFloatProvider>
   );
 }
 

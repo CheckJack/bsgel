@@ -22,6 +22,12 @@ import {
 } from "lucide-react";
 import { formatPrice, handleApiError, showLoadingToast, closeLoadingToast, toast } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface Coupon {
   id: string;
@@ -323,20 +329,28 @@ export default function AdminCouponsPage() {
 
     const actionText =
       action === "delete"
-        ? "delete"
+        ? t("admin.coupons.actionDelete")
         : action === "activate"
-        ? "activate"
-        : "deactivate";
+        ? t("admin.coupons.actionActivate")
+        : t("admin.coupons.actionDeactivate");
 
     if (
       !confirm(
-        `Are you sure you want to ${actionText} ${selectedCoupons.size} coupon(s)?`
+        t("admin.coupons.bulkConfirm", {
+          action: actionText,
+          count: String(selectedCoupons.size),
+        })
       )
     ) {
       return;
     }
 
-    const loadingToastId = showLoadingToast(`Processing ${actionText} for ${selectedCoupons.size} coupon(s)...`);
+    const loadingToastId = showLoadingToast(
+      t("admin.coupons.bulkProcessing", {
+        action: actionText,
+        count: String(selectedCoupons.size),
+      })
+    );
     
     try {
       const res = await fetch("/api/coupons/bulk", {
@@ -435,11 +449,11 @@ export default function AdminCouponsPage() {
     };
 
     const labels = {
-      active: "Active",
-      inactive: "Inactive",
-      expired: "Expired",
-      scheduled: "Scheduled",
-      limitReached: "Limit Reached",
+      active: t("admin.coupons.active"),
+      inactive: t("admin.coupons.inactive"),
+      expired: t("admin.coupons.expired"),
+      scheduled: t("admin.coupons.scheduled"),
+      limitReached: t("admin.coupons.limitReached"),
     };
 
     return (
@@ -468,8 +482,8 @@ export default function AdminCouponsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("admin.coupons.title")}</h1>
         <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Sales{" "}
-          <span className="mx-2">&gt;</span> Coupons
+          {t("admin.coupons.breadcrumbDashboard")} <span className="mx-2">&gt;</span> {t("admin.coupons.breadcrumbSales")}{" "}
+          <span className="mx-2">&gt;</span> {t("admin.coupons.breadcrumbCoupons")}
         </div>
       </div>
 
@@ -479,7 +493,7 @@ export default function AdminCouponsPage() {
           <CardContent className="p-6">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-                Analytics Overview
+                {t("admin.coupons.analyticsOverview")}
               </h2>
               <button
                 onClick={() => setShowAnalytics(false)}
@@ -491,7 +505,7 @@ export default function AdminCouponsPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
               <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Total Coupons
+                  {t("admin.coupons.totalCoupons")}
                 </div>
                 <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                   {analytics.totalCoupons}
@@ -499,7 +513,7 @@ export default function AdminCouponsPage() {
               </div>
               <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Active
+                  {t("admin.coupons.active")}
                 </div>
                 <div className="text-2xl font-bold text-green-600 dark:text-green-400">
                   {analytics.activeCoupons}
@@ -507,7 +521,7 @@ export default function AdminCouponsPage() {
               </div>
               <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Expired
+                  {t("admin.coupons.expired")}
                 </div>
                 <div className="text-2xl font-bold text-red-600 dark:text-red-400">
                   {analytics.expiredCoupons}
@@ -515,7 +529,7 @@ export default function AdminCouponsPage() {
               </div>
               <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Total Usage
+                  {t("admin.coupons.totalUsage")}
                 </div>
                 <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
                   {analytics.totalUsage}
@@ -523,7 +537,7 @@ export default function AdminCouponsPage() {
               </div>
               <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Discount Given
+                  {t("admin.coupons.discountGiven")}
                 </div>
                 <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
                   {formatPrice(analytics.totalDiscountGiven)}
@@ -531,7 +545,7 @@ export default function AdminCouponsPage() {
               </div>
               <div className="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-lg">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Limit Reached
+                  {t("admin.coupons.limitReached")}
                 </div>
                 <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                   {analytics.statusBreakdown.limitReached}
@@ -541,7 +555,7 @@ export default function AdminCouponsPage() {
             {analytics.mostUsedCoupons.length > 0 && (
               <div className="mt-6">
                 <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-gray-100">
-                  Most Used Coupons
+                  {t("admin.coupons.mostUsedCoupons")}
                 </h3>
                 <div className="space-y-2">
                   {analytics.mostUsedCoupons.map((coupon) => (
@@ -586,7 +600,7 @@ export default function AdminCouponsPage() {
               <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                 <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                   <Lightbulb className="h-4 w-4 text-yellow-500" />
-                  <span>Tip: search by code or description</span>
+                  <span>{t("admin.coupons.tipSearch")}</span>
                 </div>
                 <Button
                   variant="outline"
@@ -600,11 +614,11 @@ export default function AdminCouponsPage() {
                   className="flex items-center gap-2"
                 >
                   <BarChart3 className="h-4 w-4" />
-                  {showAnalytics ? t("admin.coupons.hide") : t("admin.coupons.show")} Analytics
+                  {showAnalytics ? t("admin.coupons.hide") : t("admin.coupons.show")} {t("admin.coupons.analytics")}
                 </Button>
                 <div className="flex items-center gap-2">
                   <label className="text-sm text-gray-600 dark:text-gray-400">
-                    Showing
+                    {t("table.showing")}
                   </label>
                   <select
                     value={entriesPerPage}
@@ -614,10 +628,10 @@ export default function AdminCouponsPage() {
                     }}
                     className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value={10}>10 entries</option>
-                    <option value={25}>25 entries</option>
-                    <option value={50}>50 entries</option>
-                    <option value={100}>100 entries</option>
+                    <option value={10}>{t("admin.coupons.entriesOption", { count: "10" })}</option>
+                    <option value={25}>{t("admin.coupons.entriesOption", { count: "25" })}</option>
+                    <option value={50}>{t("admin.coupons.entriesOption", { count: "50" })}</option>
+                    <option value={100}>{t("admin.coupons.entriesOption", { count: "100" })}</option>
                   </select>
                 </div>
               </div>
@@ -643,11 +657,11 @@ export default function AdminCouponsPage() {
                   className="flex items-center gap-2"
                 >
                   <Filter className="h-4 w-4" />
-                  Filters
+                  {t("admin.coupons.filters")}
                 </Button>
                 <Link href="/admin/coupons/new" className="flex-shrink-0">
                   <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
-                    + Add new
+                    + {t("admin.coupons.addNew")}
                   </Button>
                 </Link>
               </div>
@@ -658,16 +672,16 @@ export default function AdminCouponsPage() {
               <div className="border-t pt-4 mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Status
+                    {t("admin.coupons.statusLabel")}
                   </label>
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
                     className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   >
-                    <option value="all">All Status</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                    <option value="all">{t("admin.coupons.allStatus")}</option>
+                    <option value="active">{t("admin.coupons.active")}</option>
+                    <option value="inactive">{t("admin.coupons.inactive")}</option>
                     <option value="expired">{t("admin.coupons.expired")}</option>
                     <option value="scheduled">{t("admin.coupons.scheduled")}</option>
                     <option value="limitReached">{t("admin.coupons.limitReached")}</option>
@@ -675,53 +689,53 @@ export default function AdminCouponsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Discount Type
+                    {t("admin.coupons.discountType")}
                   </label>
                   <select
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value)}
                     className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   >
-                    <option value="all">All Types</option>
-                    <option value="PERCENTAGE">Percentage</option>
-                    <option value="FIXED">Fixed Amount</option>
+                    <option value="all">{t("admin.coupons.allTypes")}</option>
+                    <option value="PERCENTAGE">{t("admin.coupons.percentage")}</option>
+                    <option value="FIXED">{t("admin.coupons.fixedAmount")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Date Range
+                    {t("admin.coupons.dateRange")}
                   </label>
                   <select
                     value={dateFilter}
                     onChange={(e) => setDateFilter(e.target.value)}
                     className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   >
-                    <option value="all">All Dates</option>
-                    <option value="today">Today</option>
-                    <option value="week">Last 7 Days</option>
-                    <option value="month">Last 30 Days</option>
-                    <option value="expiringSoon">Expiring Soon (7 days)</option>
+                    <option value="all">{t("admin.coupons.allDates")}</option>
+                    <option value="today">{t("admin.coupons.today")}</option>
+                    <option value="week">{t("admin.coupons.last7Days")}</option>
+                    <option value="month">{t("admin.coupons.last30Days")}</option>
+                    <option value="expiringSoon">{t("admin.coupons.expiringSoon")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Sort By
+                    {t("admin.coupons.sortBy")}
                   </label>
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   >
-                    <option value="createdAt">Created Date</option>
-                    <option value="code">Code</option>
-                    <option value="usedCount">Usage Count</option>
-                    <option value="discountValue">Discount Value</option>
-                    <option value="validUntil">Expiry Date</option>
+                    <option value="createdAt">{t("admin.coupons.sortCreatedDate")}</option>
+                    <option value="code">{t("admin.coupons.sortCode")}</option>
+                    <option value="usedCount">{t("admin.coupons.sortUsageCount")}</option>
+                    <option value="discountValue">{t("admin.coupons.sortDiscountValue")}</option>
+                    <option value="validUntil">{t("admin.coupons.sortExpiryDate")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Order
+                    {t("admin.coupons.order")}
                   </label>
                   <select
                     value={sortOrder}
@@ -730,8 +744,8 @@ export default function AdminCouponsPage() {
                     }
                     className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
                   >
-                    <option value="desc">Descending</option>
-                    <option value="asc">Ascending</option>
+                    <option value="desc">{t("admin.coupons.descending")}</option>
+                    <option value="asc">{t("admin.coupons.ascending")}</option>
                   </select>
                 </div>
               </div>
@@ -741,7 +755,7 @@ export default function AdminCouponsPage() {
             {selectedCoupons.size > 0 && (
               <div className="border-t pt-4 mt-4 flex items-center gap-2 flex-wrap">
                 <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {selectedCoupons.size} selected
+                  {t("admin.coupons.selectedCount", { count: String(selectedCoupons.size) })}
                 </span>
                 <Button
                   variant="outline"
@@ -750,7 +764,7 @@ export default function AdminCouponsPage() {
                   className="flex items-center gap-2"
                 >
                   <Power className="h-4 w-4" />
-                  Activate
+                  {t("admin.coupons.activate")}
                 </Button>
                 <Button
                   variant="outline"
@@ -759,7 +773,7 @@ export default function AdminCouponsPage() {
                   className="flex items-center gap-2"
                 >
                   <PowerOff className="h-4 w-4" />
-                  Deactivate
+                  {t("admin.coupons.deactivate")}
                 </Button>
                 <Button
                   variant="destructive"
@@ -768,14 +782,14 @@ export default function AdminCouponsPage() {
                   className="flex items-center gap-2"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Delete
+                  {t("common.delete")}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedCoupons(new Set())}
                 >
-                  Clear Selection
+                  {t("admin.coupons.clearSelection")}
                 </Button>
               </div>
             )}
@@ -804,25 +818,25 @@ export default function AdminCouponsPage() {
                     </button>
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Code
+                    {t("admin.coupons.colCode")}
+                  </th>
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
+                    {t("admin.coupons.description")}
+                  </th>
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
+                    {t("admin.coupons.colDiscount")}
+                  </th>
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
+                    {t("admin.coupons.colUsage")}
+                  </th>
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider`}>
+                    {t("admin.coupons.validUntil")}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Description
+                    {t("admin.coupons.colStatus")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Discount
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Usage
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Valid Until
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Actions
+                  <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    {t("common.actions")}
                   </th>
                 </tr>
               </thead>
@@ -833,7 +847,7 @@ export default function AdminCouponsPage() {
                       colSpan={8}
                       className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
                     >
-                      No coupons found
+                      {t("admin.coupons.noCoupons")}
                     </td>
                   </tr>
                 ) : (
@@ -842,7 +856,6 @@ export default function AdminCouponsPage() {
                     return (
                       <tr
                         key={coupon.id}
-                        className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                       >
                         {/* Checkbox */}
                         <td className="px-6 py-4">
@@ -869,21 +882,21 @@ export default function AdminCouponsPage() {
                         </td>
 
                         {/* Description */}
-                        <td className="px-6 py-4">
+                        <td className={`${ADMIN_COL_TERTIARY} px-6 py-4`}>
                           <span className="text-sm text-gray-900 dark:text-gray-100">
                             {coupon.description || "-"}
                           </span>
                         </td>
 
                         {/* Discount */}
-                        <td className="px-6 py-4 whitespace-nowrap">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
                           <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
                             {formatDiscount(coupon)}
                           </span>
                         </td>
 
                         {/* Usage with Progress Bar */}
-                        <td className="px-6 py-4 whitespace-nowrap">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
                           <div className="flex flex-col gap-1">
                             <div className="flex items-center gap-2">
                               <span className="text-sm text-gray-900 dark:text-gray-100">
@@ -895,12 +908,12 @@ export default function AdminCouponsPage() {
                               <div className="w-24 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                                 <div
                                   className={`h-2 rounded-full ${
-                                    usagePercentage >= 100
-                                      ? "bg-red-500"
-                                      : usagePercentage >= 75
-                                      ? "bg-orange-500"
-                                      : "bg-blue-500"
-                                  }`}
+ usagePercentage >= 100
+ ? "bg-red-500"
+ : usagePercentage >= 75
+ ? "bg-orange-500"
+ : "bg-blue-500"
+ }`}
                                   style={{ width: `${Math.min(usagePercentage, 100)}%` }}
                                 />
                               </div>
@@ -909,11 +922,11 @@ export default function AdminCouponsPage() {
                         </td>
 
                         {/* Valid Until */}
-                        <td className="px-6 py-4 whitespace-nowrap">
+                        <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
                           <span className="text-sm text-gray-900 dark:text-gray-100">
                             {coupon.validUntil
                               ? formatDate(coupon.validUntil)
-                              : "No expiry"}
+                              : t("admin.coupons.noExpiry")}
                           </span>
                         </td>
 
@@ -923,35 +936,31 @@ export default function AdminCouponsPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <Link href={`/admin/coupons/${coupon.id}`}>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                              >
-                                Edit
-                              </Button>
-                            </Link>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-xs"
-                              onClick={() => handleDuplicate(coupon.id)}
-                              title={t("admin.coupons.duplicate")}
-                            >
-                              <Copy className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              className="text-xs"
-                              onClick={() => handleDelete(coupon.id)}
-                            >
-                              Delete
-                            </Button>
-                          </div>
+                        <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}>
+                          <AdminRowActions
+                            menuLabel={t("common.actions")}
+                            actions={[
+                              {
+                                id: "edit",
+                                label: t("common.edit"),
+                                href: `/admin/coupons/${coupon.id}`,
+                              },
+                              {
+                                id: "duplicate",
+                                label: t("admin.coupons.duplicate"),
+                                icon: <Copy className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                title: t("admin.coupons.duplicate"),
+                                onClick: () => handleDuplicate(coupon.id),
+                              },
+                              {
+                                id: "delete",
+                                label: t("common.delete"),
+                                variant: "destructive",
+                                onClick: () => handleDelete(coupon.id),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -966,7 +975,11 @@ export default function AdminCouponsPage() {
             <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Showing {startIndex + 1} to {Math.min(endIndex, filteredCoupons.length)} of {filteredCoupons.length} entries
+                  {t("admin.coupons.showingRange", {
+                    from: String(startIndex + 1),
+                    to: String(Math.min(endIndex, filteredCoupons.length)),
+                    total: String(filteredCoupons.length),
+                  })}
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
@@ -996,10 +1009,10 @@ export default function AdminCouponsPage() {
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-blue-600 text-white"
+ : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+ }`}
                         >
                           {page}
                         </button>

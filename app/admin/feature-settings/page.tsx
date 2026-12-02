@@ -111,10 +111,15 @@ export default function FeatureSettingsPage() {
   }
 
   return (
-    <div className="p-6 min-h-screen">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Feature Settings</h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Feature Settings
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
           Control site access, rewards, and affiliate visibility
         </p>
       </div>
@@ -141,10 +146,10 @@ export default function FeatureSettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-medium text-gray-900 dark:text-gray-100">
+                <p className="font-medium text-[#211f1c] dark:text-white">
                   {settings.maintenanceMode ? "On — site locked for public" : "Off — site open"}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
                   {settings.maintenanceMode
                     ? "Customers are redirected to Coming Soon. You keep full access."
                     : "Everyone can browse and shop normally."}
@@ -154,16 +159,16 @@ export default function FeatureSettingsPage() {
                 type="button"
                 onClick={() => toggleFeature("maintenanceMode")}
                 className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 ${
-                  settings.maintenanceMode
-                    ? "bg-amber-500"
-                    : "bg-gray-300 dark:bg-gray-600"
-                }`}
+ settings.maintenanceMode
+ ? "bg-amber-500"
+ : "bg-brand-champagne/30 dark:bg-white/15"
+ }`}
                 aria-label="Toggle maintenance mode"
               >
                 <span
                   className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
-                    settings.maintenanceMode ? "translate-x-7" : "translate-x-1"
-                  }`}
+ settings.maintenanceMode ? "translate-x-7" : "translate-x-1"
+ }`}
                 />
               </button>
             </div>
@@ -171,12 +176,12 @@ export default function FeatureSettingsPage() {
         </Card>
 
         {/* Clear storefront cache */}
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                  <RefreshCw className="h-6 w-6 text-slate-700 dark:text-slate-300" />
+                <div className="p-3 bg-[#f7f5f2] dark:bg-[#211f1c] rounded-lg">
+                  <RefreshCw className="h-6 w-6 text-[#211f1c] dark:text-white/70" />
                 </div>
                 <div>
                   <CardTitle>Clear storefront cache</CardTitle>
@@ -213,7 +218,7 @@ export default function FeatureSettingsPage() {
         </Card>
 
         {/* Rewards Program Toggle */}
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
@@ -232,10 +237,10 @@ export default function FeatureSettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-medium text-gray-900 dark:text-gray-100">
+                <p className="font-medium text-[#211f1c] dark:text-white">
                   {settings.rewardsEnabled ? "Enabled" : "Disabled"}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
                   {settings.rewardsEnabled
                     ? "Rewards program is visible to customers"
                     : "Rewards program is hidden from customers"}
@@ -244,17 +249,17 @@ export default function FeatureSettingsPage() {
               <button
                 type="button"
                 onClick={() => toggleFeature("rewardsEnabled")}
-                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                  settings.rewardsEnabled
-                    ? "bg-green-500"
-                    : "bg-gray-300 dark:bg-gray-600"
-                }`}
+                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:ring-offset-2 ${
+ settings.rewardsEnabled
+ ? "bg-green-500"
+ : "bg-brand-champagne/30 dark:bg-white/15"
+ }`}
                 aria-label="Toggle rewards program"
               >
                 <span
                   className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
-                    settings.rewardsEnabled ? "translate-x-7" : "translate-x-1"
-                  }`}
+ settings.rewardsEnabled ? "translate-x-7" : "translate-x-1"
+ }`}
                 />
               </button>
             </div>
@@ -262,12 +267,12 @@ export default function FeatureSettingsPage() {
         </Card>
 
         {/* Affiliate Program Toggle */}
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <Users className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                <div className="p-3 bg-brand-sweet-bianca dark:bg-brand-sweet-bianca/10/30 rounded-lg">
+                  <Users className="h-6 w-6 text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca" />
                 </div>
                 <div>
                   <CardTitle>Affiliate Program</CardTitle>
@@ -281,10 +286,10 @@ export default function FeatureSettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-medium text-gray-900 dark:text-gray-100">
+                <p className="font-medium text-[#211f1c] dark:text-white">
                   {settings.affiliateEnabled ? "Enabled" : "Disabled"}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
                   {settings.affiliateEnabled
                     ? "Affiliate program is visible to customers"
                     : "Affiliate program is hidden from customers"}
@@ -293,17 +298,17 @@ export default function FeatureSettingsPage() {
               <button
                 type="button"
                 onClick={() => toggleFeature("affiliateEnabled")}
-                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                  settings.affiliateEnabled
-                    ? "bg-green-500"
-                    : "bg-gray-300 dark:bg-gray-600"
-                }`}
+                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:ring-offset-2 ${
+ settings.affiliateEnabled
+ ? "bg-green-500"
+ : "bg-brand-champagne/30 dark:bg-white/15"
+ }`}
                 aria-label="Toggle affiliate program"
               >
                 <span
                   className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
-                    settings.affiliateEnabled ? "translate-x-7" : "translate-x-1"
-                  }`}
+ settings.affiliateEnabled ? "translate-x-7" : "translate-x-1"
+ }`}
                 />
               </button>
             </div>

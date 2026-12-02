@@ -3,7 +3,7 @@ import { validatePortugalShippingForCheckout } from "@/lib/checkout/portugal-shi
 
 export async function POST(req: Request) {
   try {
-    const { subtotal, postalCode, country } = await req.json()
+    const { subtotal, postalCode, country, forcePaidShipping } = await req.json()
 
     if (typeof subtotal !== "number" || subtotal < 0) {
       return NextResponse.json(
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
       postalCode,
       country: typeof country === "string" ? country : "Portugal",
       subtotalAfterDiscount: subtotal,
+      ignoreFreeShippingThreshold: Boolean(forcePaidShipping),
     })
 
     if (!validated.ok) {

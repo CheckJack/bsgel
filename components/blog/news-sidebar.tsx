@@ -8,9 +8,12 @@ import { productPath } from "@/lib/products/paths";
 import type { NewsPost } from "@/components/blog/news-utils";
 
 const SIDEBAR_AD = {
-  image: "/images/ads/almond-cuticle-oil.png",
-  href: productPath("TRE34"),
-  altKey: "naturalNailTreatments.products.almondOil.name" as const,
+  image: "/images/ads/mini-kit-experiencia-ad.webp",
+  href: productPath({
+    id: "kitpromo",
+    slug: "mini-kit-experiencia-bio-sculpture-formacao",
+  }),
+  alt: "Mini Kit Experiência + Formação",
 };
 
 type NewsSidebarProps = {
@@ -33,11 +36,11 @@ export function NewsSidebar({ posts, excludeSlug }: NewsSidebarProps) {
         <Link
           href={SIDEBAR_AD.href}
           className="group relative block aspect-[7/8] w-full overflow-hidden bg-[#ebe9e6]"
-          aria-label={`${t("bioNews.advertisement")}: ${t(SIDEBAR_AD.altKey)}`}
+          aria-label={`${t("bioNews.advertisement")}: ${SIDEBAR_AD.alt}`}
         >
           <Image
             src={SIDEBAR_AD.image}
-            alt={t(SIDEBAR_AD.altKey)}
+            alt={SIDEBAR_AD.alt}
             fill
             className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
             sizes="(max-width: 1024px) 100vw, 360px"
@@ -68,7 +71,7 @@ export function NewsSidebar({ posts, excludeSlug }: NewsSidebarProps) {
                   <div className="relative mb-3 aspect-[16/10] overflow-hidden bg-brand-sweet-bianca">
                     <BlogNewsImage
                       src={post.image}
-                      alt={post.title}
+                      alt={post.imageAlt?.trim() || post.title}
                       fill
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                       sizes="320px"

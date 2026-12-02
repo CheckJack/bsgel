@@ -36,8 +36,9 @@ const PROMO_SHIPPING_DIALOG_CLASS =
 const PROMO_COLOUR_DIALOG_CLASS =
   "relative flex w-full max-h-[min(92dvh,calc(100dvh-2rem))] flex-col overflow-hidden rounded-2xl bg-brand-white shadow-[0_24px_80px_rgba(0,0,0,0.22)] md:grid md:max-h-[min(92dvh,680px)]";
 
-const BANNER_SLIDES: BannerSlideId[] = ["shipping", "colour-builder", "experience-kit"];
-const KIT_EXPERIENCIA_PRODUCT_URL = "/products/9d720113-d82b-4f8d-ab47-0960d78a1026";
+const BANNER_SLIDES: BannerSlideId[] = ["shipping", "experience-kit"];
+const KIT_EXPERIENCIA_PRODUCT_URL =
+  "/products/mini-kit-experiencia-bio-sculpture-formacao";
 const AUTO_ADVANCE_MS = 7000;
 
 /** Static popup art — preload so dialogs open with image already painted. */
@@ -614,40 +615,70 @@ export function PromoBanner() {
                 transition={{ duration: 0.22, ease: "easeOut" }}
                 className="text-center text-xs font-normal text-white sm:text-sm"
               >
-                {renderSlideCopy()}{" "}
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openPopupForSlide(currentSlide)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openPopupForSlide(currentSlide);
-                    }
-                  }}
-                  className="cursor-pointer text-xs font-normal leading-[inherit] text-white underline underline-offset-2 transition-opacity hover:opacity-80 sm:text-sm"
-                >
-                  {t("header.promoBannerLearnMore")}
-                </span>
+                {renderSlideCopy()}
+                {currentSlide === "experience-kit" ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={KIT_EXPERIENCIA_PRODUCT_URL}
+                      className="text-xs font-normal leading-[inherit] text-white underline underline-offset-2 transition-opacity hover:opacity-80 sm:text-sm"
+                    >
+                      {t("header.promoBannerLearnMore")}
+                    </Link>
+                  </>
+                ) : currentSlide !== "shipping" ? (
+                  <>
+                    {" "}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openPopupForSlide(currentSlide)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openPopupForSlide(currentSlide);
+                        }
+                      }}
+                      className="cursor-pointer text-xs font-normal leading-[inherit] text-white underline underline-offset-2 transition-opacity hover:opacity-80 sm:text-sm"
+                    >
+                      {t("header.promoBannerLearnMore")}
+                    </span>
+                  </>
+                ) : null}
               </motion.p>
             </AnimatePresence>
           ) : (
             <p className="text-center text-xs font-normal text-white sm:text-sm">
-              {renderSlideCopy()}{" "}
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => openPopupForSlide(currentSlide)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openPopupForSlide(currentSlide);
-                  }
-                }}
-                className="cursor-pointer text-xs font-normal leading-[inherit] text-white underline underline-offset-2 sm:text-sm"
-              >
-                {t("header.promoBannerLearnMore")}
-              </span>
+              {renderSlideCopy()}
+              {currentSlide === "experience-kit" ? (
+                <>
+                  {" "}
+                  <Link
+                    href={KIT_EXPERIENCIA_PRODUCT_URL}
+                    className="text-xs font-normal leading-[inherit] text-white underline underline-offset-2 sm:text-sm"
+                  >
+                    {t("header.promoBannerLearnMore")}
+                  </Link>
+                </>
+              ) : currentSlide !== "shipping" ? (
+                <>
+                  {" "}
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openPopupForSlide(currentSlide)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openPopupForSlide(currentSlide);
+                      }
+                    }}
+                    className="cursor-pointer text-xs font-normal leading-[inherit] text-white underline underline-offset-2 sm:text-sm"
+                  >
+                    {t("header.promoBannerLearnMore")}
+                  </span>
+                </>
+              ) : null}
             </p>
           )}
         </div>

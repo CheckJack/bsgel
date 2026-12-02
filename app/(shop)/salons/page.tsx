@@ -201,7 +201,7 @@ function FindSalonPageContent() {
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
         <div className="min-w-0">
-          <p className="font-display text-base font-medium text-brand-black">{t("findSalon.title")}</p>
+          <h1 className="font-display text-base font-medium text-brand-black">{t("findSalon.title")}</h1>
           <p className="text-xs text-brand-champagne">{salonCountLabel}</p>
         </div>
         {filtersExpanded ? (

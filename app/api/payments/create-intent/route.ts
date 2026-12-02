@@ -141,6 +141,7 @@ export async function POST(req: Request) {
     let discountAmount = 0
     let appliedCouponCode: string | null = null
     let couponGrantsFreeShipping = false
+    let couponForcesPaidShipping = false
 
     if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
       const coupon = await db.coupon.findUnique({
@@ -166,6 +167,7 @@ export async function POST(req: Request) {
                 item.product.salePrice
               ),
               categoryId: item.product.categoryId,
+              showcasingSections: item.product.showcasingSections || [],
             })),
             cartSubtotal: subtotal,
             deliveryEstimate: 10,
@@ -174,6 +176,8 @@ export async function POST(req: Request) {
             discountAmount = discountResult.discountAmount
             appliedCouponCode = coupon.code
             couponGrantsFreeShipping = Boolean(coupon.freeShipping)
+            couponForcesPaidShipping =
+              !couponGrantsFreeShipping && Boolean(coupon.forcePaidShipping)
           }
         }
       }
@@ -193,6 +197,7 @@ export async function POST(req: Request) {
       postalCode: typeof postalCode === "string" ? postalCode : null,
       country: structuredCountry,
       subtotalAfterDiscount,
+      ignoreFreeShippingThreshold: couponForcesPaidShipping,
     })
     if (!portugalShipping.ok) {
       return NextResponse.json(
@@ -245,6 +250,7 @@ export async function POST(req: Request) {
         shippingZone: shippingResult.shippingZone,
         isFreeShipping: isFreeShipping ? "true" : "false",
         couponFreeShipping: couponGrantsFreeShipping ? "true" : "false",
+        couponForcePaidShipping: couponForcesPaidShipping ? "true" : "false",
         taxAmount: taxAmount.toFixed(2),
         taxRate: taxRate.toFixed(2),
         taxRegion: taxRegion,

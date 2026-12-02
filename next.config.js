@@ -1,4 +1,5 @@
 const { withSentryConfig } = require("@sentry/nextjs");
+const wpLegacyRedirects = require("./lib/seo/wp-legacy-redirects.json");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -74,6 +75,54 @@ const nextConfig = {
     ]
   },
   
+  // Legacy / retired URLs → current canonical paths
+  // WordPress shop URLs (GSC 404s): lib/seo/wp-legacy-redirects.json
+  async redirects() {
+    return [
+      {
+        source: "/politica-de-privacidade",
+        destination: "/privacy",
+        permanent: true,
+      },
+      {
+        source: "/about/biosculpture",
+        destination: "/about",
+        permanent: true,
+      },
+      {
+        source: "/about/biosculpture/:path*",
+        destination: "/about",
+        permanent: true,
+      },
+      {
+        source: "/bio-gel/treatment-gels",
+        destination: "/bio-gel",
+        permanent: true,
+      },
+      {
+        source: "/find-your-salon",
+        destination: "/salons",
+        permanent: true,
+      },
+      {
+        source: "/nail-diagnostics",
+        destination: "/",
+        permanent: true,
+      },
+      {
+        source: "/diagnosis",
+        destination: "/",
+        permanent: true,
+      },
+      {
+        source: "/diagnosis/results",
+        destination: "/",
+        permanent: true,
+      },
+      ...wpLegacyRedirects,
+    ];
+  },
+
   // Serve newly written upload files via API (next start can miss post-boot public files)
   async rewrites() {
     return [

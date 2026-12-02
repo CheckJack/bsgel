@@ -26,8 +26,10 @@ export async function GET(req: Request) {
     }
 
     // For public view, only show active future sessions
+    // Exclude open-booking programs (self-paced start dates, not fixed schedules)
     if (!adminView) {
       where.isActive = true
+      where.program = { ...(where.program || {}), openBooking: false }
       if (!includePast) {
         where.startDate = {
           gte: new Date(),
@@ -43,6 +45,7 @@ export async function GET(req: Request) {
             id: true,
             title: true,
             price: true,
+            openBooking: true,
           },
         },
         _count: {

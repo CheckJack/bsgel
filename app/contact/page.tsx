@@ -1,24 +1,41 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useLanguage } from "@/contexts/language-context";
 import { toast } from "@/components/ui/toast";
+import {
+  CHAT_TICKET_SUBJECTS,
+  type ChatTicketSubjectValue,
+} from "@/lib/chat";
 
 export default function ContactPage() {
   const { t } = useLanguage();
+  const { data: session } = useSession();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [subject, setSubject] =
+    useState<ChatTicketSubjectValue>("ORDERS_SHIPPING");
+  const [message, setMessage] = useState("");
+  const [prefilled, setPrefilled] = useState(false);
+
+  useEffect(() => {
+    if (prefilled || !session?.user) return;
+    if (session.user.name) setName(session.user.name);
+    if (session.user.email) setEmail(session.user.email);
+    setPrefilled(true);
+  }, [session, prefilled]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    const form = e.currentTarget;
-    const formData = new FormData(form);
     const payload = {
-      name: String(formData.get("name") || "").trim(),
-      email: String(formData.get("email") || "").trim(),
-      subject: String(formData.get("subject") || "").trim(),
-      message: String(formData.get("message") || "").trim(),
+      name: name.trim(),
+      email: email.trim(),
+      subject,
+      message: message.trim(),
     };
 
     setIsSubmitting(true);
@@ -43,7 +60,12 @@ export default function ContactPage() {
       }
 
       toast(t("contact.sendSuccess"), "success");
-      form.reset();
+      setMessage("");
+      setSubject("ORDERS_SHIPPING");
+      if (!session?.user) {
+        setName("");
+        setEmail("");
+      }
     } catch {
       toast(t("contact.sendFailed"), "error");
     } finally {
@@ -58,9 +80,9 @@ export default function ContactPage() {
           <div className="container mx-auto max-w-6xl w-full">
             <div className="grid md:grid-cols-2 gap-8 sm:gap-12">
               <div>
-                <h2 className="font-display mb-4 text-2xl font-normal tracking-tight text-brand-black sm:mb-6 sm:text-3xl md:text-4xl">
+                <h1 className="font-display mb-4 text-2xl font-normal tracking-tight text-brand-black sm:mb-6 sm:text-3xl md:text-4xl">
                   {t("contact.sendUsMessage")}
-                </h2>
+                </h1>
                 <div className="w-24 h-1 bg-brand-champagne mb-6 sm:mb-8"></div>
                 <form className="space-y-6" onSubmit={handleSubmit}>
                   <div>
@@ -73,6 +95,8 @@ export default function ContactPage() {
                       name="name"
                       required
                       maxLength={120}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
                       disabled={isSubmitting}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-champagne focus:border-brand-champagne outline-none font-light disabled:opacity-60"
                       placeholder={t("contact.namePlaceholder")}
@@ -88,6 +112,8 @@ export default function ContactPage() {
                       name="email"
                       required
                       maxLength={200}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       disabled={isSubmitting}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-champagne focus:border-brand-champagne outline-none font-light disabled:opacity-60"
                       placeholder={t("contact.emailPlaceholder")}
@@ -97,16 +123,23 @@ export default function ContactPage() {
                     <label htmlFor="subject" className="block text-sm font-medium text-brand-black mb-2">
                       {t("contact.subject")} *
                     </label>
-                    <input
-                      type="text"
+                    <select
                       id="subject"
                       name="subject"
                       required
-                      maxLength={200}
+                      value={subject}
+                      onChange={(e) =>
+                        setSubject(e.target.value as ChatTicketSubjectValue)
+                      }
                       disabled={isSubmitting}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-champagne focus:border-brand-champagne outline-none font-light disabled:opacity-60"
-                      placeholder={t("contact.subjectPlaceholder")}
-                    />
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-champagne focus:border-brand-champagne outline-none font-light disabled:opacity-60 bg-white"
+                    >
+                      {CHAT_TICKET_SUBJECTS.map((s) => (
+                        <option key={s} value={s}>
+                          {t(`chat.subjects.${s}` as any)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="message" className="block text-sm font-medium text-brand-black mb-2">
@@ -118,6 +151,8 @@ export default function ContactPage() {
                       required
                       rows={6}
                       maxLength={5000}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
                       disabled={isSubmitting}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-champagne focus:border-brand-champagne outline-none font-light resize-none disabled:opacity-60"
                       placeholder={t("contact.messagePlaceholder")}

@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useLanguage } from "@/contexts/language-context";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 import type { ColourTone } from "@/lib/colour-tones";
 import { normalizeToneSlug } from "@/lib/colour-tones";
 
@@ -154,23 +160,27 @@ export default function AdminColourTonesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
             {t("admin.colourTones.title")}
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
             {t("admin.colourTones.description")}
           </p>
         </div>
-        <Button type="button" onClick={openCreate} className="gap-2">
+                <Button type="button" onClick={openCreate} className="gap-2">
           <Plus className="h-4 w-4" />
           {t("admin.colourTones.add")}
         </Button>
+
       </div>
 
       {showForm && (
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
             <CardTitle>
               {editingId ? t("admin.colourTones.edit") : t("admin.colourTones.add")}
@@ -192,10 +202,10 @@ export default function AdminColourTonesPage() {
                   }
                   disabled={Boolean(editingId)}
                   placeholder="e.g. metallics"
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                  className="w-full rounded-md border border-brand-champagne/25 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
                   required={!editingId}
                 />
-                <p className="mt-1 text-xs text-gray-500">{t("admin.colourTones.idHint")}</p>
+                <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">{t("admin.colourTones.idHint")}</p>
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium">
@@ -204,7 +214,7 @@ export default function AdminColourTonesPage() {
                 <input
                   value={form.labelPt}
                   onChange={(e) => setForm((f) => ({ ...f, labelPt: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                  className="w-full rounded-md border border-brand-champagne/25 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
                   required
                 />
               </div>
@@ -215,7 +225,7 @@ export default function AdminColourTonesPage() {
                 <input
                   value={form.labelEn}
                   onChange={(e) => setForm((f) => ({ ...f, labelEn: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                  className="w-full rounded-md border border-brand-champagne/25 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
                 />
               </div>
               <div>
@@ -227,12 +237,12 @@ export default function AdminColourTonesPage() {
                     type="color"
                     value={/^#[0-9a-fA-F]{6}$/.test(form.swatch) ? form.swatch : "#CCCCCC"}
                     onChange={(e) => setForm((f) => ({ ...f, swatch: e.target.value.toUpperCase() }))}
-                    className="h-10 w-14 cursor-pointer rounded border border-gray-300 bg-white p-1"
+                    className="h-10 w-14 cursor-pointer rounded border border-brand-champagne/25 bg-white p-1 dark:border-white/10 dark:bg-white/5"
                   />
                   <input
                     value={form.swatch}
                     onChange={(e) => setForm((f) => ({ ...f, swatch: e.target.value }))}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                    className="w-full rounded-md border border-brand-champagne/25 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
                     placeholder="#8B1E1E"
                     required
                   />
@@ -246,7 +256,7 @@ export default function AdminColourTonesPage() {
                   type="number"
                   value={form.sortOrder}
                   onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+                  className="w-full rounded-md border border-brand-champagne/25 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
                 />
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -286,44 +296,44 @@ export default function AdminColourTonesPage() {
         </Card>
       )}
 
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+              <Loader2 className="h-8 w-8 animate-spin text-brand-champagne dark:text-white/40" />
             </div>
           ) : tones.length === 0 ? (
-            <p className="p-8 text-center text-sm text-gray-500">{t("admin.colourTones.empty")}</p>
+            <p className="p-8 text-center text-sm text-brand-champagne">{t("admin.colourTones.empty")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead className="border-b bg-gray-50 text-left dark:bg-gray-900/50">
+                <thead className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 text-left text-[11px] uppercase tracking-[0.12em] text-brand-champagne dark:border-white/10 dark:bg-white/[0.03] dark:text-white/40">
                   <tr>
-                    <th className="px-4 py-3 font-medium">{t("admin.colourTones.swatch")}</th>
-                    <th className="px-4 py-3 font-medium">{t("admin.colourTones.idLabel")}</th>
+                    <th className={`${ADMIN_COL_SECONDARY} px-4 py-3 font-medium`}>{t("admin.colourTones.swatch")}</th>
+                    <th className={`${ADMIN_COL_SECONDARY} px-4 py-3 font-medium`}>{t("admin.colourTones.idLabel")}</th>
                     <th className="px-4 py-3 font-medium">{t("admin.colourTones.labelPt")}</th>
-                    <th className="px-4 py-3 font-medium">{t("admin.colourTones.labelEn")}</th>
-                    <th className="px-4 py-3 font-medium">{t("admin.colourTones.sortOrder")}</th>
+                    <th className={`${ADMIN_COL_TERTIARY} px-4 py-3 font-medium`}>{t("admin.colourTones.labelEn")}</th>
+                    <th className={`${ADMIN_COL_TERTIARY} px-4 py-3 font-medium`}>{t("admin.colourTones.sortOrder")}</th>
                     <th className="px-4 py-3 font-medium">{t("admin.colourTones.active")}</th>
-                    <th className="px-4 py-3 font-medium" />
+                    <th className="px-4 py-3 font-medium text-right" />
                   </tr>
                 </thead>
                 <tbody>
                   {tones.map((tone) => (
-                    <tr key={tone.id} className="border-b last:border-0">
-                      <td className="px-4 py-3">
+                    <tr key={tone.id} className="border-b border-brand-champagne/10 text-[#211f1c] last:border-0 dark:border-white/10 dark:text-white">
+                      <td className={`${ADMIN_COL_SECONDARY} px-4 py-3`}>
                         <span
                           className="inline-block h-8 w-8 rounded-md border border-black/10 shadow-sm"
                           style={{ backgroundColor: tone.swatch }}
                           title={tone.swatch}
                         />
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs">{tone.id}</td>
+                      <td className={`${ADMIN_COL_SECONDARY} px-4 py-3 font-mono text-xs`}>{tone.id}</td>
                       <td className="px-4 py-3">
                         {language === "en" ? tone.labelEn : tone.labelPt}
                       </td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{tone.labelEn}</td>
-                      <td className="px-4 py-3">{tone.sortOrder ?? "—"}</td>
+                      <td className={`${ADMIN_COL_TERTIARY} px-4 py-3 text-brand-champagne dark:text-white/50`}>{tone.labelEn}</td>
+                      <td className={`${ADMIN_COL_TERTIARY} px-4 py-3`}>{tone.sortOrder ?? "—"}</td>
                       <td className="px-4 py-3">
                         {tone.isActive === false ? (
                           <span className="text-amber-700">{t("admin.colourTones.inactive")}</span>
@@ -332,20 +342,34 @@ export default function AdminColourTonesPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button type="button" size="sm" variant="outline" onClick={() => openEdit(tone)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          {tone.isActive === false ? (
-                            <Button type="button" size="sm" variant="outline" onClick={() => void reactivate(tone)}>
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                          ) : (
-                            <Button type="button" size="sm" variant="outline" onClick={() => void deactivate(tone.id)}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
+                        <AdminRowActions
+                          className="inline-flex justify-end"
+                          menuLabel="Actions"
+                          actions={[
+                            {
+                              id: "edit",
+                              label: "Edit",
+                              icon: <Pencil className="h-3.5 w-3.5" />,
+                              iconOnly: true,
+                              onClick: () => openEdit(tone),
+                            },
+                            tone.isActive === false
+                              ? {
+                                  id: "reactivate",
+                                  label: "Reactivate",
+                                  icon: <RotateCcw className="h-3.5 w-3.5" />,
+                                  iconOnly: true,
+                                  onClick: () => void reactivate(tone),
+                                }
+                              : {
+                                  id: "deactivate",
+                                  label: "Deactivate",
+                                  icon: <Trash2 className="h-3.5 w-3.5" />,
+                                  iconOnly: true,
+                                  onClick: () => void deactivate(tone.id),
+                                },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

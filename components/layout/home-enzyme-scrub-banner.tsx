@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useLanguage } from "@/contexts/language-context";
 
 /** Desktop background (Mobily6). */
@@ -32,7 +32,7 @@ const titleFontSizeClass =
   "text-[clamp(1.85rem,8cqw,2.75rem)] sm:text-[clamp(2.05rem,8.5cqw,3rem)] md:text-[clamp(2.2rem,9cqw,3.25rem)] lg:text-[clamp(1.75rem,7cqw,4.5rem)]";
 
 const sectionShellClass =
-  "relative w-full cursor-pointer overflow-hidden bg-[#f3ece8]";
+  "relative block w-full cursor-pointer overflow-hidden bg-[#f3ece8] no-underline text-inherit";
 
 /**
  * Full-bleed left→right: w-full + h-auto keeps intrinsic aspect (no stretch).
@@ -81,10 +81,9 @@ const previewFrameClass =
 
 export function HomeEnzymeScrubBanner() {
   const { t } = useLanguage();
-  const router = useRouter();
   const title = t("home.enzymeScrubBannerTitle");
 
-  const sectionRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLAnchorElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const letterRevealRef = useRef<HTMLDivElement>(null);
@@ -196,31 +195,14 @@ export function HomeEnzymeScrubBanner() {
     setHovering(false);
   }, []);
 
-  const navigateToTreatments = useCallback(() => {
-    router.push(TREATMENTS_HREF);
-  }, [router]);
-
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        navigateToTreatments();
-      }
-    },
-    [navigateToTreatments]
-  );
-
   const showPreview = finePointer && hovering;
 
   return (
-    <section
+    <Link
       ref={sectionRef}
-      role="link"
-      tabIndex={0}
+      href={TREATMENTS_HREF}
       className={sectionShellClass}
       aria-label={t("home.enzymeScrubBannerLinkAria")}
-      onClick={navigateToTreatments}
-      onKeyDown={onKeyDown}
       onPointerEnter={onPointerEnter}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
@@ -345,6 +327,6 @@ export function HomeEnzymeScrubBanner() {
           </div>
         ) : null}
       </div>
-    </section>
+    </Link>
   );
 }

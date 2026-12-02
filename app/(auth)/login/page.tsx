@@ -372,6 +372,12 @@ function LoginPageContent() {
   const handleCertificateUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // Block .bin only — keep existing pdf/image allowlist otherwise.
+      if (/\.bin$/i.test(file.name.trim()) || /(?:^|\/)(?:x-)?(?:mac)?binary$|\/bin$/i.test((file.type || "").toLowerCase())) {
+        setError(t("auth.invalidFileType"));
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
       if (file.type === "application/pdf" || file.type.startsWith("image/")) {
         setCertificateFile(file);
         const url = URL.createObjectURL(file);

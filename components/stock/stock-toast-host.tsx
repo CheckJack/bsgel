@@ -70,7 +70,7 @@ export function StockToastHost({
       : t("stock.insufficientStock").replace("{n}", String(event.available));
 
   return (
-    <div className="fixed bottom-6 right-4 z-[10000] max-sm:bottom-4 max-sm:left-4 max-sm:right-4">
+    <div className="lift-above-buybar fixed bottom-6 right-4 z-[10000] max-sm:bottom-4 max-sm:left-4 max-sm:right-4">
       <div
         role="alert"
         aria-live="assertive"

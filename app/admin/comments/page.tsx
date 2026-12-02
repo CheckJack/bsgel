@@ -144,10 +144,10 @@ export default function AdminCommentsPage() {
                         {comment.user.name || comment.user.email}
                       </span>
                       <span className={`text-xs px-2 py-1 rounded ${
-                        comment.status === "APPROVED" ? "bg-green-100 text-green-800" :
-                        comment.status === "REJECTED" ? "bg-red-100 text-red-800" :
-                        "bg-yellow-100 text-yellow-800"
-                      }`}>
+ comment.status === "APPROVED" ? "bg-green-100 text-green-800" :
+ comment.status === "REJECTED" ? "bg-red-100 text-red-800" :
+ "bg-yellow-100 text-yellow-800"
+ }`}>
                         {comment.status}
                       </span>
                     </div>

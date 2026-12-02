@@ -25,6 +25,8 @@ export type OrderEmailOrder = {
   paymentFeeAmount?: number | string | null;
   taxAmount?: number | string | null;
   taxRate?: number | string | null;
+  discountAmount?: number | string | null;
+  appliedCouponCode?: string | null;
   shopPaymentMethod?: string | null;
   shippingAddress?: string | null;
   billingNif?: string | null;
@@ -130,11 +132,16 @@ function orderSummaryTables(opts: {
   const subtotal = productSubtotal + trainingSubtotal;
   let shipping = num(opts.order.shippingAmount);
   const paymentFee = num(opts.order.paymentFeeAmount);
+  const discount = num(opts.order.discountAmount);
+  const couponCode = opts.order.appliedCouponCode?.trim() || "";
   const total = num(opts.order.total);
-  if (shipping <= 0 && total > subtotal + paymentFee + 0.009) {
-    shipping = roundMoney(total - subtotal - paymentFee);
+  if (shipping <= 0 && total + discount > subtotal + paymentFee + 0.009) {
+    shipping = roundMoney(total + discount - subtotal - paymentFee);
   }
   const taxRate = num(opts.order.taxRate) || 23;
+  const discountLabel = couponCode
+    ? `Desconto (${escapeHtml(couponCode)})`
+    : "Desconto";
 
   const rows = [
     ...items.map((item) => `
@@ -161,6 +168,19 @@ function orderSummaryTables(opts: {
         <td style="padding:4px 0;color:#666;">Subtotal</td>
         <td style="padding:4px 0;text-align:right;">${formatPrice(subtotal)}</td>
       </tr>
+      ${
+        discount > 0
+          ? `<tr>
+        <td style="padding:4px 0;color:#666;">${discountLabel}</td>
+        <td style="padding:4px 0;text-align:right;">-${formatPrice(discount)}</td>
+      </tr>`
+          : couponCode
+            ? `<tr>
+        <td style="padding:4px 0;color:#666;">Cupão</td>
+        <td style="padding:4px 0;text-align:right;">${escapeHtml(couponCode)}</td>
+      </tr>`
+            : ""
+      }
       <tr>
         <td style="padding:4px 0;color:#666;">Envio</td>
         <td style="padding:4px 0;text-align:right;">${shipping <= 0 ? "Grátis" : formatPrice(shipping)}</td>
@@ -168,7 +188,7 @@ function orderSummaryTables(opts: {
       ${
         paymentFee > 0
           ? `<tr>
-        <td style="padding:4px 0;color:#666;">Taxa de pagamento</td>
+        <td style="padding:4px 0;color:#666;">Taxa de serviço</td>
         <td style="padding:4px 0;text-align:right;">${formatPrice(paymentFee)}</td>
       </tr>`
           : ""

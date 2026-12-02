@@ -1,4 +1,5 @@
 import { stripHtml } from "@/lib/utils";
+import type { BlogFaqItem } from "@/lib/blog-faq";
 
 export type NewsPost = {
   id: string;
@@ -8,7 +9,16 @@ export type NewsPost = {
   author: string | null;
   publishedAt: string | null;
   image: string | null;
+  imageAlt?: string | null;
   heroImage?: string | null;
+  heroImageAlt?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  scheduledFor?: string | null;
+  /** Validated Heyzine flipbook URL; rendered at end of article when set. */
+  heyzineEmbedUrl?: string | null;
+  /** Optional FAQ Q&A shown after article body when present. */
+  faq?: BlogFaqItem[] | null;
   slug: string;
 };
 

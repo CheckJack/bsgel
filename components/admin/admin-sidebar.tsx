@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
@@ -35,11 +36,19 @@ import {
   Landmark,
   MessagesSquare,
   Palette,
+  Mail,
+  Library,
+  ListTodo,
+  Wallet,
+  Handshake,
+  Gauge,
+  Sparkles,
 } from "lucide-react";
 import { signOutToLogin } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/language-context";
+import { ADMIN_NAV_BADGES_EVENT } from "@/lib/admin-nav-badges";
 
 interface AdminSidebarProps {
   isMobileOpen?: boolean;
@@ -52,7 +61,7 @@ interface NavItem {
   title: string;
   href?: string;
   icon: any;
-  badge?: any;
+  badgeKey?: "tickets" | "customers" | "stock" | "orders" | "todos";
   external?: boolean;
   children?: NavItem[];
 }
@@ -62,10 +71,72 @@ interface NavSection {
   items: NavItem[];
 }
 
+type NavBadges = {
+  tickets: number;
+  customers: number;
+  stock: number;
+  orders: number;
+  todos: number;
+};
+
+function NavBadge({ count }: { count?: number }) {
+  if (!count || count <= 0) return null;
+  const label = count > 99 ? "99+" : String(count);
+  return (
+    <span className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-pink-900 px-1.5 text-[10px] font-semibold leading-none text-white">
+      {label}
+    </span>
+  );
+}
+
 export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, onToggleCollapse }: AdminSidebarProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
   const [openDropdowns, setOpenDropdowns] = useState<Set<string>>(new Set());
+  const [badges, setBadges] = useState<NavBadges>({
+    tickets: 0,
+    customers: 0,
+    stock: 0,
+    orders: 0,
+    todos: 0,
+  });
+
+  const loadBadges = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/nav-badges", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data) return;
+      setBadges({
+        tickets: Number(data.tickets) || 0,
+        customers: Number(data.customers) || 0,
+        stock: Number(data.stock) || 0,
+        orders: Number(data.orders) || 0,
+        todos: Number(data.todos) || 0,
+      });
+    } catch {
+      // ignore transient badge failures
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBadges();
+    const onFocus = () => void loadBadges();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadBadges();
+    };
+    const onRefresh = () => void loadBadges();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(ADMIN_NAV_BADGES_EVENT, onRefresh);
+    const timer = window.setInterval(() => void loadBadges(), 30_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(ADMIN_NAV_BADGES_EVENT, onRefresh);
+      window.clearInterval(timer);
+    };
+  }, [loadBadges, pathname]);
 
   const navSections: NavSection[] = [
     {
@@ -75,7 +146,56 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
           title: t("sidebar.dashboard"),
           href: "/admin",
           icon: LayoutDashboard,
-          badge: null,
+        },
+        {
+          title: t("sidebar.orders"),
+          href: "/admin/orders",
+          icon: ShoppingCart,
+          badgeKey: "orders",
+        },
+        {
+          title: t("sidebar.products"),
+          href: "/admin/products",
+          icon: Package,
+        },
+        {
+          title: t("sidebar.stock"),
+          href: "/admin/stock",
+          icon: Package,
+          badgeKey: "stock",
+        },
+        {
+          title: t("sidebar.blogs"),
+          href: "/admin/blogs",
+          icon: BookOpen,
+        },
+        {
+          title: t("sidebar.customers"),
+          href: "/admin/customers",
+          icon: Users,
+          badgeKey: "customers",
+        },
+        {
+          title: t("sidebar.teamCalendar"),
+          href: "/admin/calendar",
+          icon: Calendar,
+        },
+        {
+          title: t("sidebar.content"),
+          href: "/admin/content",
+          icon: FileText,
+        },
+        {
+          title: t("sidebar.tickets"),
+          href: "/admin/messages",
+          icon: MessageCircle,
+          badgeKey: "tickets",
+        },
+        {
+          title: t("sidebar.todos"),
+          href: "/admin/todos",
+          icon: ListTodo,
+          badgeKey: "todos",
         },
       ],
     },
@@ -83,155 +203,130 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
       title: t("sidebar.allPages"),
       items: [
         {
+          title: t("sidebar.financials"),
+          href: "/admin/financials",
+          icon: Wallet,
+        },
+        {
+          title: t("sidebar.performance"),
+          href: "/admin/performance",
+          icon: Gauge,
+        },
+        {
+          title: t("sidebar.nailTryOn"),
+          href: "/admin/nail-tryon",
+          icon: Sparkles,
+        },
+        {
+          title: t("sidebar.crm"),
+          href: "/admin/crm",
+          icon: Handshake,
+        },
+        {
           title: t("sidebar.activityLogs"),
           href: "/admin/logs",
           icon: ClipboardList,
-          badge: null,
         },
         {
           title: t("sidebar.ecommerce"),
           icon: Store,
-          badge: null,
           children: [
-            {
-              title: t("sidebar.products"),
-              href: "/admin/products",
-              icon: Package,
-              badge: null,
-            },
-            {
-              title: t("sidebar.stock"),
-              href: "/admin/stock",
-              icon: Package,
-              badge: null,
-            },
             {
               title: t("sidebar.categories"),
               href: "/admin/categories",
               icon: FolderTree,
-              badge: null,
             },
             {
               title: t("sidebar.attributes"),
               href: "/admin/attributes",
               icon: Tags,
-              badge: null,
             },
             {
               title: t("sidebar.colourTones"),
               href: "/admin/colour-tones",
               icon: Palette,
-              badge: null,
-            },
-            {
-              title: t("sidebar.orders"),
-              href: "/admin/orders",
-              icon: ShoppingCart,
-              badge: null,
             },
             {
               title: t("sidebar.productReviews"),
               href: "/admin/reviews",
               icon: Star,
-              badge: null,
             },
             {
               title: t("sidebar.shippingConfiguration"),
               href: "/admin/shipping",
               icon: Receipt,
-              badge: null,
             },
             {
               title: t("sidebar.paymentInstructions"),
               href: "/admin/payment-instructions",
               icon: Landmark,
-              badge: null,
             },
             {
               title: t("sidebar.analytics"),
               href: "/admin/analytics",
               icon: BarChart3,
-              badge: null,
             },
           ],
         },
         {
-          title: t("sidebar.messages"),
-          href: "/admin/messages",
-          icon: MessageCircle,
-          badge: null,
-        },
-        {
           title: t("marketing.title"),
           icon: TrendingUp,
-          badge: null,
           children: [
-            {
-              title: t("sidebar.blogs"),
-              href: "/admin/blogs",
-              icon: BookOpen,
-              badge: null,
-            },
             {
               title: t("sidebar.blogComments"),
               href: "/admin/comments",
               icon: MessagesSquare,
-              badge: null,
             },
             {
               title: t("sidebar.coupons"),
               href: "/admin/coupons",
               icon: Ticket,
-              badge: null,
             },
             {
               title: t("sidebar.notifications"),
               href: "/admin/notifications",
               icon: Bell,
-              badge: null,
+            },
+            {
+              title: t("sidebar.emails"),
+              href: "/admin/emails",
+              icon: Mail,
             },
           ],
         },
         {
           title: t("sidebar.affiliatesRewards"),
           icon: Gift,
-          badge: null,
           children: [
             {
               title: t("sidebar.featureSettings"),
               href: "/admin/feature-settings",
               icon: SettingsIcon,
-              badge: null,
             },
             {
               title: t("sidebar.affiliates"),
               href: "/admin/affiliates",
               icon: Users,
-              badge: null,
             },
             {
               title: t("sidebar.pointsConfiguration"),
               href: "/admin/points-config",
               icon: SettingsIcon,
-              badge: null,
             },
             {
               title: t("sidebar.rewardsCatalog"),
               href: "/admin/rewards",
               icon: Gift,
-              badge: null,
             },
             {
               title: t("sidebar.pointsTransactions"),
               href: "/admin/points-transactions",
               icon: Coins,
-              badge: null,
             },
             {
               title: t("sidebar.affiliateTiers"),
               href: "/admin/affiliate-tiers",
               icon: Award,
-              badge: null,
             },
           ],
         },
@@ -239,73 +334,61 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
           title: t("sidebar.pages"),
           href: "/admin/pages",
           icon: FileText,
-          badge: null,
+        },
+        {
+          title: t("sidebar.resources"),
+          href: "/admin/resources",
+          icon: Library,
         },
         {
           title: t("sidebar.users"),
           icon: Users,
-          badge: null,
           children: [
             {
               title: t("sidebar.users"),
               href: "/admin/users",
               icon: Users,
-              badge: null,
-            },
-            {
-              title: t("sidebar.customers"),
-              href: "/admin/customers",
-              icon: ShoppingCart,
-              badge: null,
             },
             {
               title: t("sidebar.roles"),
               href: "/admin/roles",
               icon: Shield,
-              badge: null,
             },
             {
               title: t("sidebar.certifications"),
               href: "/admin/certifications",
               icon: Award,
-              badge: null,
             },
             {
               title: t("sidebar.salons"),
               href: "/admin/salons",
               icon: MapPin,
-              badge: null,
             },
             {
               title: t("sidebar.gallery"),
               href: "/admin/gallery",
               icon: Images,
-              badge: null,
             },
           ],
         },
         {
           title: t("sidebar.training"),
           icon: BookOpen,
-          badge: null,
           children: [
             {
               title: t("sidebar.trainingPrograms"),
               href: "/admin/trainings",
               icon: BookOpen,
-              badge: null,
             },
             {
               title: t("sidebar.trainingSessions"),
               href: "/admin/trainings/sessions",
               icon: Calendar,
-              badge: null,
             },
             {
               title: t("sidebar.trainingBookings"),
               href: "/admin/trainings/bookings",
               icon: ClipboardList,
-              badge: null,
             },
           ],
         },
@@ -318,7 +401,6 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
           title: t("settings.viewShop"),
           href: "/",
           icon: Home,
-          badge: null,
           external: true,
         },
       ],
@@ -426,61 +508,74 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
 
   return (
     <div className={cn(
-      "flex h-full flex-col bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700",
+      "flex h-full flex-col border-r border-black/10 bg-white text-[#211f1c] shadow-[8px_0_32px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] dark:text-[#f7f5f2]",
       "md:static md:translate-x-0",
-      "fixed inset-y-0 left-0 z-50 transform transition-all duration-300 ease-in-out",
-      "w-64",
+      "fixed inset-y-0 left-0 z-50 w-[17rem] transform transition-transform duration-200 ease-out",
       isMobileOpen === false ? "-translate-x-full" : "translate-x-0",
       collapsed && "md:w-0 md:overflow-hidden md:border-r-0"
     )}>
-      {/* Header */}
-      <div className="flex h-16 items-center justify-between border-b border-gray-200 dark:border-gray-700 px-4">
+      {/* Header — company logo, same height as admin top bar */}
+      <div className="flex h-[4.5rem] flex-shrink-0 items-center border-b border-black/10 px-4 dark:border-white/10">
         {onMobileClose ? (
-          <div className="flex w-full items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600">
-                <span className="text-lg font-bold text-white">BS</span>
-              </div>
-              <div>
-                <div className="text-sm font-bold text-gray-900 dark:text-gray-100">Bio Sculpture</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">{t("sidebar.adminPanel")}</div>
-              </div>
-            </div>
-            <button
+          <div className="flex w-full items-center gap-2">
+            <Link
+              href="/admin"
+              className="flex min-w-0 flex-1 items-center justify-center"
               onClick={onMobileClose}
-              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+            >
+              <Image
+                src="/bio-sculpture-black.png"
+                alt="Bio Sculpture"
+                width={7442}
+                height={756}
+                sizes="140px"
+                className="h-4 w-auto max-w-full object-contain dark:invert"
+                priority
+              />
+            </Link>
+            <button
+              type="button"
+              onClick={onMobileClose}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-brand-champagne transition-colors hover:bg-brand-sweet-bianca/60 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:text-brand-sweet-bianca/70 dark:hover:bg-white/10 dark:hover:text-white"
+              aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
         ) : (
-          <>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600">
-                <span className="text-lg font-bold text-white">BS</span>
-              </div>
-              <div className={cn(collapsed && "md:hidden")}>
-                <div className="text-sm font-bold text-gray-900 dark:text-gray-100">Bio Sculpture</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">{t("sidebar.adminPanel")}</div>
-              </div>
-            </div>
-          </>
+          <Link
+            href="/admin"
+            className={cn(
+              "flex w-full items-center justify-center",
+              collapsed && "md:hidden"
+            )}
+          >
+            <Image
+              src="/bio-sculpture-black.png"
+              alt="Bio Sculpture"
+              width={7442}
+              height={756}
+              sizes="140px"
+              className="h-4 w-auto max-w-full object-contain dark:invert"
+              priority
+            />
+          </Link>
         )}
       </div>
 
       {/* Navigation */}
-      <nav className={cn("flex-1 overflow-y-auto py-4", collapsed && "md:hidden")}>
+      <nav className={cn("flex-1 overflow-y-auto px-3 py-5 [scrollbar-color:rgba(133,125,113,0.35)_transparent] [scrollbar-width:thin]", collapsed && "md:hidden")}>
         {navSections.map((section, sectionIdx) => (
-          <div key={section.title} className={cn("mb-6", sectionIdx === 0 && "mt-2")}>
+          <div key={section.title} className={cn("mb-7", sectionIdx === 0 && "mt-1")}>
             {/* Section Header */}
-            <div className="px-4 mb-2">
-              <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <div className="mb-2.5 px-3">
+              <h3 className="text-[10px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-brand-sweet-bianca/55">
                 {section.title}
               </h3>
             </div>
 
             {/* Section Items */}
-            <div className="space-y-1 px-2">
+            <div className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const hasChildren = item.children && item.children.length > 0;
@@ -491,28 +586,30 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
                   return (
                     <div key={item.title}>
                       <button
+                        type="button"
                         onClick={() => toggleDropdown(item.title)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors group",
+                          "group flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#211f1c]",
                           isActive
-                            ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                            : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100"
+                            ? "bg-brand-sweet-bianca/70 text-brand-black dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca"
+                            : "text-[#514c45] hover:bg-[#f4f0eb] hover:text-brand-black dark:text-white/70 dark:hover:bg-white/[0.07] dark:hover:text-white"
                         )}
+                        aria-expanded={isDropdownOpen}
                       >
                         <div className="flex items-center gap-3 flex-1">
                           <Icon className={cn(
-                            "h-5 w-5 flex-shrink-0",
-                            isActive ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-300"
+                            "h-[18px] w-[18px] flex-shrink-0",
+                            isActive ? "text-pink-900 dark:text-brand-sweet-bianca" : "text-brand-champagne group-hover:text-brand-black dark:text-white/45 dark:group-hover:text-white"
                           )} />
                           <span>{item.title}</span>
                         </div>
                         <ChevronDown className={cn(
-                          "h-4 w-4 text-gray-400 dark:text-gray-500 transition-transform",
+                          "h-4 w-4 text-brand-champagne/80 transition-transform dark:text-white/35",
                           isDropdownOpen && "rotate-180"
                         )} />
                       </button>
                       {isDropdownOpen && (
-                        <div className="ml-4 mt-1 space-y-1 border-l-2 border-gray-200 dark:border-gray-700 pl-2">
+                        <div className="ml-[1.3rem] mt-1.5 space-y-0.5 border-l border-brand-champagne/25 pl-2.5 dark:border-brand-sweet-bianca/15">
                           {item.children!.map((child) => {
                             const ChildIcon = child.icon;
                             // More precise matching for child items
@@ -546,15 +643,15 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
                                   if (onMobileClose) onMobileClose();
                                 }}
                                 className={cn(
-                                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors group",
+                                  "group flex min-h-9 items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#211f1c]",
                                   isChildActive
-                                    ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100"
+                                    ? "bg-brand-sweet-bianca/70 font-medium text-brand-black dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca"
+                                    : "text-[#625c54] hover:bg-[#f4f0eb] hover:text-brand-black dark:text-white/60 dark:hover:bg-white/[0.07] dark:hover:text-white"
                                 )}
                               >
                                 <ChildIcon className={cn(
                                   "h-4 w-4 flex-shrink-0",
-                                  isChildActive ? "text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-gray-500 group-hover:text-gray-600 dark:group-hover:text-gray-300"
+                                  isChildActive ? "text-pink-900 dark:text-brand-sweet-bianca" : "text-brand-champagne/70 group-hover:text-brand-black dark:text-white/35 dark:group-hover:text-white"
                                 )} />
                                 <span>{child.title}</span>
                               </Link>
@@ -578,19 +675,23 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
                     target={item.external ? "_blank" : undefined}
                     rel={item.external ? "noopener noreferrer" : undefined}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors group",
+                      "group flex min-h-10 items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#211f1c]",
                       isItemActiveState
-                        ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                        : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100"
+                        ? "bg-brand-sweet-bianca/70 text-brand-black dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca"
+                        : "text-[#514c45] hover:bg-[#f4f0eb] hover:text-brand-black dark:text-white/70 dark:hover:bg-white/[0.07] dark:hover:text-white"
                     )}
+                    aria-current={isItemActiveState ? "page" : undefined}
                   >
-                    <div className="flex items-center gap-3 flex-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <Icon className={cn(
-                        "h-5 w-5 flex-shrink-0",
-                        isItemActiveState ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-300"
+                        "h-[18px] w-[18px] flex-shrink-0",
+                        isItemActiveState ? "text-pink-900 dark:text-brand-sweet-bianca" : "text-brand-champagne group-hover:text-brand-black dark:text-white/45 dark:group-hover:text-white"
                       )} />
-                      <span>{item.title}</span>
+                      <span className="truncate">{item.title}</span>
                     </div>
+                    {item.badgeKey ? (
+                      <NavBadge count={badges[item.badgeKey]} />
+                    ) : null}
                   </Link>
                 );
               })}
@@ -600,16 +701,17 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
       </nav>
 
       {/* Footer Actions */}
-      <div className={cn("border-t border-gray-200 dark:border-gray-700 p-4", collapsed && "md:hidden")}>
+      <div className={cn("border-t border-black/10 p-3 dark:border-white/10", collapsed && "md:hidden")}>
         <button
+          type="button"
           onClick={() => {
             if (window.confirm(t("sidebar.signOutConfirm"))) {
               void signOutToLogin();
             }
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium bg-red-600 text-white transition-colors hover:bg-red-700"
+          className="flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-[#8f2f2f] transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 dark:text-red-300 dark:hover:bg-red-950/25 dark:focus-visible:ring-offset-[#211f1c]"
         >
-          <LogOut className="h-5 w-5 text-white" />
+          <LogOut className="h-[18px] w-[18px]" />
           <span>{t("sidebar.logout")}</span>
         </button>
       </div>

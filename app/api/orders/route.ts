@@ -290,6 +290,7 @@ export async function POST(req: Request) {
       typeof couponCode === "string" && couponCode.trim() ? couponCode.trim() : null
     let appliedCouponCode: string | null = couponFromBody
     let couponGrantsFreeShipping = false
+    let couponForcesPaidShipping = false
     let taxAmount = 0
     let shippingAmount = 0
     let paymentFeeAmount = 0
@@ -310,6 +311,9 @@ export async function POST(req: Request) {
         }
         if (paymentIntent.metadata.couponFreeShipping === "true") {
           couponGrantsFreeShipping = true
+        }
+        if (paymentIntent.metadata.couponForcePaidShipping === "true") {
+          couponForcesPaidShipping = true
         }
         if (paymentIntent.metadata.taxAmount) {
           taxAmount = parseFloat(paymentIntent.metadata.taxAmount)
@@ -354,6 +358,7 @@ export async function POST(req: Request) {
                 item.product.salePrice
               ),
               categoryId: item.product.categoryId,
+              showcasingSections: item.product.showcasingSections || [],
             })),
             cartSubtotal: subtotal,
             deliveryEstimate: 10,
@@ -362,6 +367,8 @@ export async function POST(req: Request) {
             discountAmount = discountResult.discountAmount
             appliedCouponCode = coupon.code
             couponGrantsFreeShipping = Boolean(coupon.freeShipping)
+            couponForcesPaidShipping =
+              !couponGrantsFreeShipping && Boolean(coupon.forcePaidShipping)
           } else {
             appliedCouponCode = null
             discountAmount = 0
@@ -374,13 +381,18 @@ export async function POST(req: Request) {
       }
     }
 
-    // Safety: if coupon code known but free-shipping flag not yet set, re-check DB.
-    if (appliedCouponCode && !couponGrantsFreeShipping) {
+    // Safety: if coupon code known but shipping flags not yet set, re-check DB.
+    if (appliedCouponCode && (!couponGrantsFreeShipping || !couponForcesPaidShipping)) {
       const couponRow = await db.coupon.findUnique({
         where: { code: String(appliedCouponCode).toUpperCase().trim() },
-        select: { freeShipping: true },
+        select: { freeShipping: true, forcePaidShipping: true },
       })
-      if (couponRow?.freeShipping) couponGrantsFreeShipping = true
+      if (couponRow?.freeShipping) {
+        couponGrantsFreeShipping = true
+        couponForcesPaidShipping = false
+      } else if (couponRow?.forcePaidShipping) {
+        couponForcesPaidShipping = true
+      }
     }
 
     // Calculate subtotal after discount
@@ -417,6 +429,7 @@ export async function POST(req: Request) {
       postalCode,
       country: structuredCountry,
       subtotalAfterDiscount,
+      ignoreFreeShippingThreshold: couponForcesPaidShipping,
     })
     if (!portugalShipping.ok) {
       return NextResponse.json(
@@ -433,7 +446,7 @@ export async function POST(req: Request) {
 
     // Prefer server-validated Portugal zone shipping (never trust €0 unknown zone),
     // then apply coupon free-shipping if granted.
-    if (shippingAmount === 0 || !paymentIntentId) {
+    if (shippingAmount === 0 || !paymentIntentId || couponForcesPaidShipping) {
       shippingAmount = portugalShipping.shipping.shippingAmount
     }
     if (couponGrantsFreeShipping) {
@@ -531,6 +544,7 @@ export async function POST(req: Request) {
         shopPaymentMethod,
         manualPaymentStatus,
         appliedCouponCode: appliedCouponCode,
+        discountAmount: discountAmount > 0 ? discountAmount : null,
         affiliateReferralId,
         taxRate: taxRate,
         taxAmount: taxAmount,
@@ -599,6 +613,15 @@ export async function POST(req: Request) {
       billingAddress: billingAddressNorm,
       billingPostalCode: billingPostalCodeNorm,
     })
+
+    // Admin to-do automation (non-fatal; never affects checkout)
+    void import("@/lib/admin-todos").then(({ maybeCreateAutoTodo }) =>
+      maybeCreateAutoTodo({
+        event: "NEW_ORDER",
+        sourceId: order.id,
+        vars: { id: order.id.slice(-8).toUpperCase() },
+      })
+    )
 
     // Stock: reserve for all paid/offline orders (restore on cancel/expiry for unpaid).
     // Trainings: confirm only when payment is immediate (Stripe). Offline stays PENDING until admin confirms.

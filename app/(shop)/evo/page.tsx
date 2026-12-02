@@ -7,6 +7,7 @@ import { GeminiHeroBadge } from "@/components/layout/category-hero-badge";
 import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
+import { BlogFaq } from "@/components/blog/blog-faq";
 import { ShopProductsHeader } from "@/components/shop/shop-products-header";
 import { ShopProductsTitle } from "@/components/shop/shop-products-title";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
@@ -14,6 +15,7 @@ import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
 import { fetchShopCategories } from "@/lib/shop-categories";
 import { BRAND_LINE_SLUGS, findCategoryByBrandSlug } from "@/lib/brand-lines";
+import type { FaqItem } from "@/lib/faq";
 
 interface Product {
   id: string;
@@ -137,6 +139,33 @@ export default function EvoPage() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="w-full bg-brand-white pb-12 pt-4 md:pb-16">
+        <div className="container mx-auto max-w-7xl px-4">
+          <BlogFaq
+            title={t("productPages.evoFaqTitle")}
+            intro={t("productPages.evoFaqIntro")}
+            keepOneOpen
+            layout="split"
+            items={
+              [
+                {
+                  question: t("productPages.evoFaqQ1"),
+                  answer: t("productPages.evoFaqA1"),
+                },
+                {
+                  question: t("productPages.evoFaqQ2"),
+                  answer: t("productPages.evoFaqA2"),
+                },
+                {
+                  question: t("productPages.evoFaqQ3"),
+                  answer: t("productPages.evoFaqA3"),
+                },
+              ] satisfies FaqItem[]
+            }
+          />
         </div>
       </section>
 

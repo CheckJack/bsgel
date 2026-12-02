@@ -1,15 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+} from "@/components/admin/admin-row-actions";
+import { formatPrice, cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Search, ChevronLeft, ChevronRight, Plus, Eye, EyeOff, X, FileText, CheckCircle, XCircle, Download, Pencil, Trash2, Ban, CheckCircle2, Check } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { RejectionModal } from "@/components/admin/rejection-modal";
+import { refreshAdminNavBadges } from "@/lib/admin-nav-badges";
+import {
+  CustomerFicheSections,
+  type CustomerFicheChatThread,
+  type CustomerFicheOrder,
+} from "@/components/admin/customer-fiche-sections";
 
 interface Certification {
   id: string;
@@ -30,6 +41,13 @@ interface Customer {
   createdAt: string;
   totalSpent: number;
   orderCount: number;
+  shippingAddress?: string | null;
+  billingNif?: string | null;
+  billingAddress?: string | null;
+  billingPostalCode?: string | null;
+  adminNotes?: string | null;
+  orders?: CustomerFicheOrder[];
+  chatThreads?: CustomerFicheChatThread[];
 }
 
 interface BannedEmail {
@@ -50,12 +68,14 @@ export default function AdminCustomersPage() {
   const [entriesPerPage] = useState(10);
   const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([]);
   const [certificationFilter, setCertificationFilter] = useState<string>("all"); // "all", "pending", "approved"
+  const [marketingConsentFilter, setMarketingConsentFilter] = useState<string>("all"); // "all", "yes", "no"
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -87,6 +107,7 @@ export default function AdminCustomersPage() {
   const [banReason, setBanReason] = useState("");
   const [isUpdatingCertification, setIsUpdatingCertification] = useState(false);
   const [rejectModalCustomer, setRejectModalCustomer] = useState<Customer | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     fetchCustomers();
@@ -145,7 +166,7 @@ export default function AdminCustomersPage() {
   };
 
   useEffect(() => {
-    // Filter customers based on search query and certification filter
+    // Filter customers based on search, certification, and marketing consent (view-only; never deletes data)
     let filtered = customers;
 
     // Apply certification filter
@@ -165,6 +186,13 @@ export default function AdminCustomersPage() {
       });
     }
 
+    // Apply marketing consent filter
+    if (marketingConsentFilter === "yes") {
+      filtered = filtered.filter((customer) => !!customer.marketingConsent);
+    } else if (marketingConsentFilter === "no") {
+      filtered = filtered.filter((customer) => !customer.marketingConsent);
+    }
+
     // Apply search query filter
     if (searchQuery.trim()) {
       filtered = filtered.filter(
@@ -176,7 +204,7 @@ export default function AdminCustomersPage() {
 
     setFilteredCustomers(filtered);
     setCurrentPage(1); // Reset to first page on search/filter change
-  }, [searchQuery, customers, certificationFilter]);
+  }, [searchQuery, customers, certificationFilter, marketingConsentFilter]);
 
   const fetchCustomers = async () => {
     try {
@@ -185,9 +213,9 @@ export default function AdminCustomersPage() {
       const res = await fetch("/api/users?role=USER");
       
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ error: "Unknown error" }));
+        const errorData = await res.json().catch(() => ({ error: t("common.error") }));
         console.error("❌ Failed to fetch customers:", res.status, res.statusText, errorData);
-        setError(`Failed to fetch customers: ${errorData.error || res.statusText} (${res.status})`);
+        setError(t("admin.customers.fetchFailedDetail", { detail: `${errorData.error || res.statusText} (${res.status})` }));
         setCustomers([]);
         setFilteredCustomers([]);
         return;
@@ -200,7 +228,7 @@ export default function AdminCustomersPage() {
       setError("");
     } catch (error: any) {
       console.error("❌ Error fetching customers:", error);
-      setError(`Failed to fetch customers: ${error?.message || "Network error"}`);
+      setError(t("admin.customers.fetchFailedDetail", { detail: error?.message || t("admin.customers.networkError") }));
       setCustomers([]);
       setFilteredCustomers([]);
     } finally {
@@ -269,9 +297,32 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const handleViewDetails = (customer: Customer) => {
+  const handleViewDetails = async (customer: Customer) => {
     setSelectedCustomer(customer);
     setShowDetailsModal(true);
+    setIsLoadingDetails(true);
+    try {
+      const res = await fetch(`/api/users/${customer.id}`);
+      if (!res.ok) {
+        toast(t("admin.customers.ficheLoadFailed"), "error");
+        return;
+      }
+      const detail = await res.json();
+      setSelectedCustomer((prev) =>
+        prev && prev.id === customer.id
+          ? {
+              ...prev,
+              ...detail,
+              totalSpent: Number(detail.totalSpent ?? prev.totalSpent),
+              orderCount: Number(detail.orderCount ?? prev.orderCount),
+            }
+          : prev
+      );
+    } catch {
+      toast(t("admin.customers.ficheLoadFailed"), "error");
+    } finally {
+      setIsLoadingDetails(false);
+    }
   };
 
   const handleValidateCertificate = async (customerId: string, approve: boolean) => {
@@ -328,6 +379,7 @@ export default function AdminCustomersPage() {
           const updatedCustomer = await res.json();
           setSelectedCustomer(updatedCustomer);
         }
+        refreshAdminNavBadges();
         return true;
       } else {
         const data = await res.json();
@@ -535,6 +587,73 @@ export default function AdminCustomersPage() {
     return bannedEmails.has(email.toLowerCase());
   };
 
+  const escapeCsv = (value: string) => {
+    if (/[",\n\r]/.test(value)) {
+      return `"${value.replace(/"/g, '""')}"`;
+    }
+    return value;
+  };
+
+  /** Export currently filtered customers as CSV (view-only; does not delete or change data). */
+  const handleExport = () => {
+    if (filteredCustomers.length === 0) {
+      toast(t("admin.customers.exportEmpty"), "warning");
+      return;
+    }
+
+    if (marketingConsentFilter !== "yes") {
+      const proceed = window.confirm(t("admin.customers.exportMarketingWarning"));
+      if (!proceed) return;
+    }
+
+    setIsExporting(true);
+    try {
+      // Brevo-friendly headers: EMAIL + FIRSTNAME (+ optional SMS)
+      const headers = ["EMAIL", "FIRSTNAME", "SMS", "MARKETING_CONSENT"];
+      const rows = filteredCustomers.map((customer) => [
+        escapeCsv(customer.email || ""),
+        escapeCsv(customer.name || ""),
+        escapeCsv(customer.phone || ""),
+        customer.marketingConsent ? "true" : "false",
+      ]);
+
+      const csvContent = ["\uFEFF" + headers.join(","), ...rows.map((row) => row.join(","))].join(
+        "\n"
+      );
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      const suffix =
+        marketingConsentFilter === "yes"
+          ? "marketing"
+          : marketingConsentFilter === "no"
+            ? "sem-marketing"
+            : "todos";
+      link.setAttribute("href", url);
+      link.setAttribute(
+        "download",
+        `clientes_${suffix}_${new Date().toISOString().split("T")[0]}.csv`
+      );
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      toast(
+        t("admin.customers.exportSuccessCount", {
+          count: String(filteredCustomers.length),
+        }),
+        "success"
+      );
+    } catch (error) {
+      console.error("Failed to export customers:", error);
+      toast(t("admin.customers.exportFailed"), "error");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Calculate pagination
   const totalPages = Math.ceil(filteredCustomers.length / entriesPerPage);
   const startIndex = (currentPage - 1) * entriesPerPage;
@@ -554,47 +673,48 @@ export default function AdminCustomersPage() {
     return email.charAt(0).toUpperCase();
   };
 
-  // Generate random avatar color based on customer id
-  const getAvatarColor = (id: string) => {
-    const colors = [
-      "bg-blue-500",
-      "bg-green-500",
-      "bg-purple-500",
-      "bg-pink-500",
-      "bg-orange-500",
-      "bg-indigo-500",
-      "bg-red-500",
-      "bg-teal-500",
-    ];
-    const index = id.charCodeAt(0) % colors.length;
-    return colors[index];
-  };
-
-  // Format certification name for display
-  const formatCertification = (certification: Certification | null): string => {
-    return certification ? certification.name : t("admin.customers.none");
-  };
+  // Brand avatar — always Bio Sculpture pink
+  const getAvatarColor = (_id: string) => "bg-pink-900";
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("admin.customers.title")}</h1>
-        <div className="flex items-center gap-4">
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Customers
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Shop customers and certifications
+        </p>
+      </div>
+        <div className="flex items-center gap-4 flex-wrap justify-end">
+          <div className="text-sm text-brand-champagne dark:text-brand-champagne">
             Dashboard <span className="mx-2">&gt;</span> Customers
           </div>
           <Button
+            onClick={handleExport}
+            variant="outline"
+            disabled={isExporting || filteredCustomers.length === 0}
+            className="font-medium px-4 py-2 flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" />
+            {isExporting ? t("common.exporting") : t("common.export")}
+          </Button>
+          <Button
             onClick={() => setShowAddModal(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 flex items-center gap-2"
+            className="bg-brand-black text-white hover:bg-pink-900 text-white font-medium px-4 py-2 flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
             {t("admin.customers.addCustomer")}
@@ -603,86 +723,87 @@ export default function AdminCustomersPage() {
       </div>
 
       {/* Search Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
             {/* Search Bar */}
             <div className="flex-1 max-w-md">
               <div className="relative">
-                <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                 <input
                   type="text"
                   placeholder={t("admin.customers.searchPlaceholder")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-4 pr-10 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                  className="w-full pl-4 pr-10 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne dark:placeholder:text-brand-champagne"
                 />
               </div>
             </div>
-            {/* Certification Filter */}
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                Certification:
-              </label>
-              <select
-                value={certificationFilter}
-                onChange={(e) => setCertificationFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="all">{t("admin.customers.all")}</option>
-                <option value="pending">{t("admin.customers.pendingApproval")}</option>
-                <option value="approved">{t("admin.customers.approved")}</option>
-              </select>
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+              {/* Marketing consent filter — view only, does not change stored data */}
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-[#211f1c] dark:text-white/80 whitespace-nowrap">
+                  {t("admin.customers.marketingConsent")}:
+                </label>
+                <select
+                  value={marketingConsentFilter}
+                  onChange={(e) => setMarketingConsentFilter(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent"
+                >
+                  <option value="all">{t("admin.customers.all")}</option>
+                  <option value="yes">{t("admin.customers.marketingConsentYes")}</option>
+                  <option value="no">{t("admin.customers.marketingConsentNo")}</option>
+                </select>
+              </div>
+              {/* Certification Filter */}
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-[#211f1c] dark:text-white/80 whitespace-nowrap">
+                  {t("admin.customers.certification")}:
+                </label>
+                <select
+                  value={certificationFilter}
+                  onChange={(e) => setCertificationFilter(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent"
+                >
+                  <option value="all">{t("admin.customers.all")}</option>
+                  <option value="pending">{t("admin.customers.pendingApproval")}</option>
+                  <option value="approved">{t("admin.customers.approved")}</option>
+                </select>
+              </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Customers Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      {/* Customers Table — slim list; detail lives in the customer fiche */}
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[640px] table-fixed">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Customer
+                <tr className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.03]">
+                  <th className="w-[40%] px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
+                    {t("admin.customers.colName")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Account Status
+                  <th className="w-[22%] px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
+                    {t("admin.customers.accountStatus")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Total Spent
+                  <th
+                    className={`${ADMIN_COL_SECONDARY} w-[16%] px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
+                    {t("admin.customers.colOrders")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Orders
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Telefone
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Certification
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Marketing
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Created
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Actions
+                  <th className="w-[22%] px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80 sticky right-0 bg-[#f7f5f2] dark:bg-white/[0.03] shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.12)]">
+                    {t("common.actions")}
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {paginatedCustomers.length === 0 ? (
                   <tr>
                       <td
-                        colSpan={10}
-                        className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
+                        colSpan={4}
+                        className="px-4 py-12 text-center text-brand-champagne dark:text-brand-champagne"
                       >
                         {t("admin.customers.noCustomers")}
                       </td>
@@ -690,240 +811,158 @@ export default function AdminCustomersPage() {
                 ) : (
                   paginatedCustomers.map((customer) => {
                     const isBanned = isCustomerBanned(customer.email);
+                    const hasCertificationId = !!customer.certificationId;
+                    const hasCertificateUrl = !!customer.certificateUrl;
+                    const hasCertification = hasCertificationId && hasCertificateUrl;
+                    const isApproved =
+                      !!customer.certification &&
+                      !(customer.certification as { pending?: boolean }).pending;
+                    const isPending = hasCertification && !isApproved;
                     return (
                     <tr
                       key={customer.id}
-                      className={`hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
-                        isBanned
-                          ? "bg-red-50 dark:bg-red-900/10 border-l-4 border-l-red-500"
-                          : customer.certificateUrl
-                          ? "bg-yellow-50 dark:bg-yellow-900/10 border-l-4 border-l-yellow-500"
-                          : ""
-                      }`}
+                      className={cn(
+                        isBanned && "bg-red-50/60 dark:bg-red-950/20"
+                      )}
                     >
-                      {/* Customer Column */}
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <td className="px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <div
-                            className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 ${getAvatarColor(
+                            className={`relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-semibold text-white ${getAvatarColor(
                               customer.id
-                            )} flex items-center justify-center text-white font-semibold text-sm`}
+                            )}`}
                           >
                             {getInitials(customer.name, customer.email)}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                            <p className="truncate text-sm font-semibold text-[#211f1c] dark:text-white">
                               {customer.name || customer.email.split("@")[0]}
                             </p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                              Customer
+                            <p className="mt-0.5 truncate text-xs text-brand-champagne">
+                              {customer.email}
                             </p>
+                            {isBanned ? (
+                              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                                <Ban className="h-3 w-3" />
+                                {t("admin.customers.banned")}
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                       </td>
 
-                      {/* Account Status Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {(() => {
-                          const hasCertificationId = !!customer.certificationId;
-                          const hasCertificateUrl = !!customer.certificateUrl;
-                          const hasCertification = hasCertificationId && hasCertificateUrl;
-                          const isApproved = customer.certification && !(customer.certification as any).pending;
-                          const isPending = hasCertification && !isApproved;
-                          
-                          if (isPending) {
-                            const certName = customer.certification?.name || t("admin.customers.certification");
-                            return (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
-                                {certName}
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1.5">
+                          {isPending ? (
+                            <>
+                              <span className="inline-flex items-center rounded-full border border-pink-900/30 bg-brand-sweet-bianca/40 px-2.5 py-0.5 text-xs font-medium text-pink-900 dark:border-brand-sweet-bianca/30 dark:bg-brand-sweet-bianca/10 dark:text-brand-sweet-bianca">
+                                {t("admin.customers.pendingReview")}
                               </span>
-                            );
-                          } else if (isApproved && customer.certification) {
-                            return (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                                {customer.certification.name}
-                              </span>
-                            );
-                          } else {
-                            return (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                                Active
-                              </span>
-                            );
-                          }
-                        })()}
-                      </td>
-
-                      {/* Total Spent Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
-                          {formatPrice(customer.totalSpent)}
-                        </span>
-                      </td>
-
-                      {/* Orders Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
-                          {customer.orderCount.toLocaleString()}
-                        </span>
-                      </td>
-
-                      {/* Email Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-gray-900 dark:text-gray-100">
-                            {customer.email}
-                          </span>
-                          {isBanned && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                              <Ban className="h-3 w-3" />
-                              Banned
+                              {customer.certification?.name ? (
+                                <span className="text-[11px] text-brand-champagne">
+                                  {customer.certification.name}
+                                </span>
+                              ) : null}
+                              <div className="mt-0.5 flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleUpdateCertification(
+                                      customer.id,
+                                      customer.certificationId!
+                                    );
+                                  }}
+                                  className="text-[11px] font-medium text-pink-900 hover:underline dark:text-brand-sweet-bianca"
+                                >
+                                  {t("admin.customers.approve")}
+                                </button>
+                                <span className="text-brand-champagne/40">·</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRejectModalCustomer(customer);
+                                  }}
+                                  className="text-[11px] font-medium text-brand-champagne hover:text-[#211f1c] hover:underline dark:hover:text-white"
+                                >
+                                  {t("admin.customers.reject")}
+                                </button>
+                              </div>
+                            </>
+                          ) : isApproved && customer.certification ? (
+                            <span className="inline-flex items-center rounded-full bg-pink-900 px-2.5 py-0.5 text-xs font-medium text-white">
+                              {customer.certification.name}
                             </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Phone Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
-                          {customer.phone || "—"}
-                        </span>
-                      </td>
-
-                      {/* Certification Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex flex-col gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-gray-900 dark:text-gray-100">
-                              {formatCertification(customer.certification)}
-                            </span>
-                            {hasDownloadableCertificate(customer.certificateUrl) && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
-                                <FileText className="h-3 w-3" />
-                                {t("admin.customers.certificate")}
-                              </span>
-                            )}
-                          </div>
-                          {(() => {
-                            const hasCertificationId = !!customer.certificationId;
-                            const hasCertificateUrl = !!customer.certificateUrl;
-                            const hasCertification = hasCertificationId && hasCertificateUrl;
-                            const isApproved = customer.certification && !(customer.certification as any).pending;
-                            const isPending = hasCertification && !isApproved;
-                            
-                            if (isPending) {
-                              return (
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleUpdateCertification(customer.id, customer.certificationId!);
-                                    }}
-                                    className="h-7 px-2 text-[10px] bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
-                                  >
-                                    <Check className="h-3 w-3 mr-1" />
-                                    {t("admin.customers.approve")}
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRejectModalCustomer(customer);
-                                    }}
-                                    className="h-7 px-2 text-[10px] bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
-                                  >
-                                    <X className="h-3 w-3 mr-1" />
-                                    {t("admin.customers.reject")}
-                                  </Button>
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </div>
-                      </td>
-
-                      {/* Marketing Consent Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            customer.marketingConsent
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                              : "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200"
-                          }`}
-                        >
-                          {customer.marketingConsent ? "Sim" : "Não"}
-                        </span>
-                      </td>
-
-                      {/* Created Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
-                          {new Date(customer.createdAt).toLocaleDateString()}
-                        </span>
-                      </td>
-
-                      {/* Actions Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleViewDetails(customer);
-                            }}
-                            className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                            title={t("admin.customers.viewDetails")}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEdit(customer);
-                            }}
-                            className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
-                            title={t("common.edit")}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          {isBanned ? (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleUnbanClick(customer);
-                              }}
-                              className="p-2 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/30 rounded-lg transition-colors"
-                              title={t("admin.customers.unbanUser")}
-                              disabled={isBanning}
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                            </button>
                           ) : (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleBanClick(customer);
-                              }}
-                              className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                              title={t("admin.customers.banUser")}
-                            >
-                              <Ban className="h-4 w-4" />
-                            </button>
+                            <span className="inline-flex items-center rounded-full border border-brand-champagne/30 px-2.5 py-0.5 text-xs font-medium text-brand-champagne">
+                              {t("admin.customers.statusActive")}
+                            </span>
                           )}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteClick(customer);
-                            }}
-                            className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                            title={t("common.delete")}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {hasDownloadableCertificate(customer.certificateUrl) ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-brand-champagne">
+                              <FileText className="h-3 w-3" />
+                              {t("admin.customers.certificate")}
+                            </span>
+                          ) : null}
                         </div>
+                      </td>
+
+                      <td className={`${ADMIN_COL_SECONDARY} whitespace-nowrap px-4 py-3`}>
+                        <p className="text-sm font-medium text-[#211f1c] dark:text-white">
+                          {customer.orderCount.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-brand-champagne">
+                          {formatPrice(customer.totalSpent)}
+                        </p>
+                      </td>
+
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.08)] dark:bg-[#211f1c]">
+                        <AdminRowActions
+                          className="inline-flex justify-end"
+                          menuLabel={t("common.actions")}
+                          actions={[
+                            {
+                              id: "view",
+                              label: t("admin.customers.viewDetails"),
+                              icon: <Eye className="h-3.5 w-3.5" />,
+                              iconOnly: true,
+                              onClick: () => handleViewDetails(customer),
+                            },
+                            {
+                              id: "edit",
+                              label: t("common.edit"),
+                              icon: <Pencil className="h-3.5 w-3.5" />,
+                              iconOnly: true,
+                              onClick: () => handleEdit(customer),
+                            },
+                            isBanned
+                              ? {
+                                  id: "unban",
+                                  label: t("admin.customers.unbanUser"),
+                                  icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+                                  iconOnly: true,
+                                  disabled: isBanning,
+                                  onClick: () => handleUnbanClick(customer),
+                                }
+                              : {
+                                  id: "ban",
+                                  label: t("admin.customers.banUser"),
+                                  icon: <Ban className="h-3.5 w-3.5" />,
+                                  iconOnly: true,
+                                  variant: "destructive",
+                                  onClick: () => handleBanClick(customer),
+                                },
+                            {
+                              id: "delete",
+                              label: t("common.delete"),
+                              icon: <Trash2 className="h-3.5 w-3.5" />,
+                              iconOnly: true,
+                              variant: "destructive",
+                              onClick: () => handleDeleteClick(customer),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -935,16 +974,16 @@ export default function AdminCustomersPage() {
 
           {/* Pagination */}
           {filteredCustomers.length > 0 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
+                <div className="text-sm text-brand-champagne dark:text-brand-champagne">
                   {t("common.showing")} {entriesPerPage} {t("common.results")}
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
                     onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -959,21 +998,21 @@ export default function AdminCustomersPage() {
                     .map((page, idx, arr) => (
                       <div key={page} className="flex items-center gap-1">
                         {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                          <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-pink-900 text-white"
+ : "border border-brand-champagne/25 dark:border-white/10 text-[#211f1c] dark:text-white/80 "
+ }`}
                         >
                           {page}
                         </button>
                         {idx < arr.length - 1 &&
                           arr[idx + 1] !== page + 1 && (
-                            <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                            <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                           )}
                       </div>
                     ))}
@@ -983,7 +1022,7 @@ export default function AdminCustomersPage() {
                       setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                     }
                     disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -997,11 +1036,11 @@ export default function AdminCustomersPage() {
       {/* Add Customer Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  Add New Customer
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+                  {t("admin.customers.addNewCustomer")}
                 </h2>
                 <button
                   onClick={() => {
@@ -1017,7 +1056,7 @@ export default function AdminCustomersPage() {
                       certificationId: null,
                     });
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1033,9 +1072,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="name"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Name *
+                    {t("common.name")} *
                   </label>
                   <Input
                     id="name"
@@ -1053,14 +1092,14 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="email"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Email *
+                    {t("common.email")} *
                   </label>
                   <Input
                     id="email"
                     type="email"
-                    placeholder="customer@example.com"
+                    placeholder={t("admin.customers.emailPlaceholder")}
                     value={formData.email}
                     onChange={(e) =>
                       setFormData({ ...formData, email: e.target.value })
@@ -1073,9 +1112,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="phone"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Telefone *
+                    {t("admin.customers.phone")} *
                   </label>
                   <Input
                     id="phone"
@@ -1102,18 +1141,18 @@ export default function AdminCustomersPage() {
                   />
                   <label
                     htmlFor="marketingConsent"
-                    className="text-sm text-gray-700 dark:text-gray-300"
+                    className="text-sm text-[#211f1c] dark:text-white/80"
                   >
-                    Aceita comunicações de marketing (email/SMS)
+                    {t("admin.customers.marketingConsentCheckbox")}
                   </label>
                 </div>
 
                 <div>
                   <label
                     htmlFor="certification"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Certification
+                    {t("admin.customers.colCertification")}
                   </label>
                   <select
                     id="certification"
@@ -1124,7 +1163,7 @@ export default function AdminCustomersPage() {
                         certificationId: e.target.value || null,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-3 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent"
                   >
                     <option value="">{t("admin.customers.none")}</option>
                     {certifications.map((cert) => (
@@ -1138,9 +1177,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="password"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Password *
+                    {t("admin.customers.password")} *
                   </label>
                   <div className="relative">
                     <Input
@@ -1157,7 +1196,7 @@ export default function AdminCustomersPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                     >
                       {showPassword ? (
                         <EyeOff className="h-5 w-5" />
@@ -1171,9 +1210,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="confirmPassword"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Confirm Password *
+                    {t("admin.customers.confirmPassword")} *
                   </label>
                   <div className="relative">
                     <Input
@@ -1195,7 +1234,7 @@ export default function AdminCustomersPage() {
                       onClick={() =>
                         setShowConfirmPassword(!showConfirmPassword)
                       }
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                     >
                       {showConfirmPassword ? (
                         <EyeOff className="h-5 w-5" />
@@ -1222,14 +1261,14 @@ export default function AdminCustomersPage() {
                         certificationId: null,
                       });
                     }}
-                    className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                    className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                    className="flex-1 bg-brand-black text-white hover:bg-pink-900 text-white"
                   >
                     {isSubmitting ? t("common.creating") : t("admin.customers.createCustomer")}
                   </Button>
@@ -1241,138 +1280,186 @@ export default function AdminCustomersPage() {
       )}
 
       {/* Customer Details Modal */}
-      {showDetailsModal && selectedCustomer && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <CardContent className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  Customer Details
-                </h2>
+      {showDetailsModal &&
+        selectedCustomer &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+              aria-label={t("common.close")}
+              onClick={() => {
+                setShowDetailsModal(false);
+                setSelectedCustomer(null);
+              }}
+            />
+            <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-md border border-brand-champagne/25 bg-white shadow-[0_20px_55px_rgba(43,38,32,0.18)] dark:border-white/10 dark:bg-[#211f1c]">
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-brand-champagne/15 bg-white px-5 py-4 dark:border-white/10 dark:bg-[#211f1c]">
+                <div className="flex min-w-0 items-center gap-4">
+                  <div
+                    className={`flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg text-lg font-semibold text-white ${getAvatarColor(
+                      selectedCustomer.id
+                    )}`}
+                  >
+                    {getInitials(selectedCustomer.name, selectedCustomer.email)}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-xl font-semibold text-[#211f1c] dark:text-white">
+                      {selectedCustomer.name ||
+                        selectedCustomer.email.split("@")[0]}
+                    </h2>
+                    <p className="truncate text-sm text-brand-champagne">
+                      {selectedCustomer.email}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-brand-champagne/80">
+                      {t("admin.customers.customerIdLabel")} {selectedCustomer.id}
+                    </p>
+                  </div>
+                </div>
                 <button
+                  type="button"
                   onClick={() => {
                     setShowDetailsModal(false);
                     setSelectedCustomer(null);
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="rounded-full p-1.5 text-brand-champagne transition-colors hover:bg-[#f7f5f2] hover:text-[#211f1c] dark:hover:bg-white/10 dark:hover:text-white"
+                  aria-label={t("common.close")}
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="space-y-6">
-                {/* Customer Avatar and Basic Info */}
-                <div className="flex items-center gap-4 pb-6 border-b border-gray-200 dark:border-gray-700">
-                  <div
-                    className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 ${getAvatarColor(
-                      selectedCustomer.id
-                    )} flex items-center justify-center text-white font-semibold text-2xl`}
-                  >
-                    {getInitials(selectedCustomer.name, selectedCustomer.email)}
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                      {selectedCustomer.name || selectedCustomer.email.split("@")[0]}
-                    </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Customer ID: {selectedCustomer.id}
-                    </p>
-                  </div>
-                </div>
+              <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f5f2]/40 px-5 py-4 dark:bg-black/20">
+                {isLoadingDetails ? (
+                  <p className="text-sm text-brand-champagne">
+                    {t("admin.customers.loadingFiche")}
+                  </p>
+                ) : null}
 
-                {/* Customer Information Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Name
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {selectedCustomer.name || t("admin.customers.notProvided")}
-                    </p>
+                <section className="rounded-md border border-brand-champagne/20 bg-white p-4 dark:border-white/10 dark:bg-[#211f1c]">
+                  <h3 className="mb-3 text-sm font-semibold text-[#211f1c] dark:text-white">
+                    {t("admin.customers.sectionProfile")}
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("common.name")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {selectedCustomer.name || t("admin.customers.notProvided")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("common.email")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {selectedCustomer.email}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.colPhone")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {selectedCustomer.phone || t("admin.customers.notProvided")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.marketingConsent")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {selectedCustomer.marketingConsent
+                          ? t("common.yes")
+                          : t("common.no")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.role")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {selectedCustomer.role}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.accountCreated")}
+                      </p>
+                      <p className="text-sm text-[#211f1c] dark:text-white">
+                        {new Date(selectedCustomer.createdAt).toLocaleDateString(
+                          "en-US",
+                          {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }
+                        )}
+                      </p>
+                    </div>
                   </div>
+                </section>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Email
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {selectedCustomer.email}
-                    </p>
+                <section className="rounded-md border border-brand-champagne/20 bg-white p-4 dark:border-white/10 dark:bg-[#211f1c]">
+                  <h3 className="mb-3 text-sm font-semibold text-[#211f1c] dark:text-white">
+                    {t("admin.customers.sectionCommerce")}
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.colSpent")}
+                      </p>
+                      <p className="text-base font-semibold text-[#211f1c] dark:text-white">
+                        {formatPrice(selectedCustomer.totalSpent)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.totalOrders")}
+                      </p>
+                      <p className="text-base font-semibold text-[#211f1c] dark:text-white">
+                        {selectedCustomer.orderCount.toLocaleString()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.averageOrderValue")}
+                      </p>
+                      <p className="text-base font-semibold text-[#211f1c] dark:text-white">
+                        {selectedCustomer.orderCount > 0
+                          ? formatPrice(
+                              selectedCustomer.totalSpent /
+                                selectedCustomer.orderCount
+                            )
+                          : t("admin.customers.notProvided")}
+                      </p>
+                    </div>
                   </div>
+                </section>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Telefone
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {selectedCustomer.phone || t("admin.customers.notProvided")}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Consentimento de Marketing
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {selectedCustomer.marketingConsent ? "Sim" : "Não"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Total Spent
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg font-semibold">
-                      {formatPrice(selectedCustomer.totalSpent)}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Total Orders
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg font-semibold">
-                      {selectedCustomer.orderCount.toLocaleString()}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Account Created
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {new Date(selectedCustomer.createdAt).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Role
-                    </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg">
-                      {selectedCustomer.role}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Certification
-                    </label>
-                    <div className="flex flex-col gap-3">
+                <section className="rounded-md border border-brand-champagne/20 bg-white p-4 dark:border-white/10 dark:bg-[#211f1c]">
+                  <h3 className="mb-3 text-sm font-semibold text-[#211f1c] dark:text-white">
+                    {t("admin.customers.sectionCertification")}
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-brand-champagne">
+                        {t("admin.customers.colCertification")}
+                      </p>
                       <select
                         value={selectedCustomer.certification?.id || ""}
                         onChange={(e) => {
                           const newCertificationId = e.target.value || null;
-                          handleUpdateCertification(selectedCustomer.id, newCertificationId);
+                          void handleUpdateCertification(
+                            selectedCustomer.id,
+                            newCertificationId
+                          );
                         }}
                         disabled={isUpdatingCertification}
-                        className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-[#211f1c] dark:text-white"
                       >
                         <option value="">{t("admin.customers.none")}</option>
                         {certifications.map((cert) => (
@@ -1381,81 +1468,76 @@ export default function AdminCustomersPage() {
                           </option>
                         ))}
                       </select>
-
-                      {(() => {
-                        const hasCertificationId = !!selectedCustomer.certificationId;
-                        const hasCertificateUrl = !!selectedCustomer.certificateUrl;
-                        const hasCertification = hasCertificationId && hasCertificateUrl;
-                        const isApproved = selectedCustomer.certification && !(selectedCustomer.certification as any).pending;
-                        const isPending = hasCertification && !isApproved;
-                        
-                        if (isPending) {
-                          return (
-                            <div className="flex gap-2">
-                              <Button
-                                onClick={() => handleUpdateCertification(selectedCustomer.id, selectedCustomer.certificationId!)}
-                                disabled={isUpdatingCertification}
-                                className="flex-1 bg-green-600 hover:bg-green-700 text-white flex items-center justify-center gap-2"
-                              >
-                                <Check className="h-4 w-4" />
-                                {t("admin.customers.approveCertification")}
-                              </Button>
-                              <Button
-                                onClick={() => setRejectModalCustomer(selectedCustomer)}
-                                disabled={isUpdatingCertification}
-                                variant="outline"
-                                className="flex-1 border-red-200 text-red-700 hover:bg-red-50 flex items-center justify-center gap-2"
-                              >
-                                <X className="h-4 w-4" />
-                                {t("admin.customers.rejectApplication")}
-                              </Button>
-                            </div>
-                          );
-                        }
-                        return null;
-                      })()}
                     </div>
-                  </div>
-                </div>
 
-                {/* Certificate Section - Only show if certificate exists */}
-                {hasDownloadableCertificate(selectedCustomer.certificateUrl) && (
-                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                      {t("admin.customers.certificate")}
-                    </label>
-                    <div className="space-y-4">
-                      {/* Certificate Preview */}
-                      <div className="border-2 border-gray-300 dark:border-gray-600 rounded-lg p-4 bg-gray-50 dark:bg-gray-900">
-                        {selectedCustomer.certificateUrl!.startsWith("data:image/") ? (
-                          <img
-                            src={selectedCustomer.certificateUrl!}
-                            alt={t("admin.customers.certificate")}
-                            className="max-w-full h-auto max-h-96 mx-auto rounded"
-                          />
-                        ) : selectedCustomer.certificateUrl!.startsWith("data:application/pdf") ? (
-                          <div className="relative w-full" style={{ minHeight: "400px" }}>
+                    {(() => {
+                      const hasCertificationId = !!selectedCustomer.certificationId;
+                      const hasCertificateUrl = !!selectedCustomer.certificateUrl;
+                      const hasCertification =
+                        hasCertificationId && hasCertificateUrl;
+                      const isApproved =
+                        selectedCustomer.certification &&
+                        !(selectedCustomer.certification as { pending?: boolean })
+                          .pending;
+                      const isPending = hasCertification && !isApproved;
+                      if (!isPending) return null;
+                      return (
+                        <div className="flex flex-wrap items-center gap-3 rounded-md border border-pink-900/20 bg-brand-sweet-bianca/30 px-3 py-2.5 dark:border-brand-sweet-bianca/20 dark:bg-brand-sweet-bianca/10">
+                          <span className="text-xs font-medium text-pink-900 dark:text-brand-sweet-bianca">
+                            {t("admin.customers.pendingReview")}
+                          </span>
+                          <div className="ml-auto flex gap-2">
+                            <Button
+                              onClick={() =>
+                                void handleUpdateCertification(
+                                  selectedCustomer.id,
+                                  selectedCustomer.certificationId!
+                                )
+                              }
+                              disabled={isUpdatingCertification}
+                              size="sm"
+                              className="bg-pink-900 text-white hover:bg-pink-950"
+                            >
+                              <Check className="mr-1.5 h-3.5 w-3.5" />
+                              {t("admin.customers.approveCertification")}
+                            </Button>
+                            <Button
+                              onClick={() =>
+                                setRejectModalCustomer(selectedCustomer)
+                              }
+                              disabled={isUpdatingCertification}
+                              size="sm"
+                              variant="outline"
+                            >
+                              <X className="mr-1.5 h-3.5 w-3.5" />
+                              {t("admin.customers.rejectApplication")}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {hasDownloadableCertificate(
+                      selectedCustomer.certificateUrl
+                    ) ? (
+                      <div className="space-y-3">
+                        <div className="overflow-hidden rounded-md border border-brand-champagne/20 bg-[#f7f5f2]/60 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                          {selectedCustomer.certificateUrl!.startsWith(
+                            "data:image/"
+                          ) ? (
+                            <img
+                              src={selectedCustomer.certificateUrl!}
+                              alt={t("admin.customers.certificate")}
+                              className="mx-auto max-h-80 max-w-full rounded"
+                            />
+                          ) : (
                             <iframe
                               src={selectedCustomer.certificateUrl!}
-                              className="w-full h-full min-h-[400px] rounded border-0"
+                              className="min-h-[320px] w-full rounded border-0"
                               title={t("admin.customers.certificatePdf")}
-                              style={{ aspectRatio: "4/3" }}
                             />
-                          </div>
-                        ) : (
-                          <div className="relative w-full" style={{ minHeight: "400px" }}>
-                            <iframe
-                              src={selectedCustomer.certificateUrl!}
-                              className="w-full h-full min-h-[400px] rounded border-0"
-                              title={t("admin.customers.certificatePdf")}
-                              style={{ aspectRatio: "4/3" }}
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Certificate Actions */}
-                      <div className="flex flex-wrap gap-3">
+                          )}
+                        </div>
                         <Button
                           onClick={() =>
                             handleDownloadCertificate(
@@ -1463,53 +1545,63 @@ export default function AdminCustomersPage() {
                               selectedCustomer.certificateUrl
                             )
                           }
-                          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                          size="sm"
+                          className="bg-pink-900 text-white hover:bg-pink-950"
                         >
-                          <Download className="h-4 w-4" />
+                          <Download className="mr-1.5 h-3.5 w-3.5" />
                           {t("admin.customers.downloadCertificate")}
                         </Button>
                       </div>
-                    </div>
+                    ) : null}
                   </div>
-                )}
+                </section>
 
-                {/* Average Order Value */}
-                {selectedCustomer.orderCount > 0 && (
-                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Average Order Value
-                    </label>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                      {formatPrice(selectedCustomer.totalSpent / selectedCustomer.orderCount)}
-                    </p>
-                  </div>
-                )}
+                {!isLoadingDetails ? (
+                  <CustomerFicheSections
+                    t={t}
+                    customerId={selectedCustomer.id}
+                    shippingAddress={selectedCustomer.shippingAddress ?? null}
+                    billingNif={selectedCustomer.billingNif ?? null}
+                    billingAddress={selectedCustomer.billingAddress ?? null}
+                    billingPostalCode={
+                      selectedCustomer.billingPostalCode ?? null
+                    }
+                    adminNotes={selectedCustomer.adminNotes ?? null}
+                    orders={selectedCustomer.orders || []}
+                    chatThreads={selectedCustomer.chatThreads || []}
+                    onNotesSaved={(notes) =>
+                      setSelectedCustomer((prev) =>
+                        prev ? { ...prev, adminNotes: notes } : prev
+                      )
+                    }
+                  />
+                ) : null}
               </div>
 
-              <div className="mt-6 flex justify-end">
+              <div className="flex shrink-0 justify-end border-t border-brand-champagne/15 bg-white px-5 py-3 dark:border-white/10 dark:bg-[#211f1c]">
                 <Button
                   onClick={() => {
                     setShowDetailsModal(false);
                     setSelectedCustomer(null);
                   }}
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                  variant="outline"
                 >
-                  Close
+                  {t("common.close")}
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Edit Customer Modal */}
       {showEditModal && selectedCustomer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  Edit Customer
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+                  {t("admin.customers.editCustomer")}
                 </h2>
                 <button
                   onClick={() => {
@@ -1524,7 +1616,7 @@ export default function AdminCustomersPage() {
                       certificationId: null,
                     });
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1540,9 +1632,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="edit-name"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Name *
+                    {t("common.name")} *
                   </label>
                   <Input
                     id="edit-name"
@@ -1560,14 +1652,14 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="edit-email"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Email *
+                    {t("common.email")} *
                   </label>
                   <Input
                     id="edit-email"
                     type="email"
-                    placeholder="customer@example.com"
+                    placeholder={t("admin.customers.emailPlaceholder")}
                     value={editFormData.email}
                     onChange={(e) =>
                       setEditFormData({ ...editFormData, email: e.target.value })
@@ -1580,9 +1672,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="edit-certification"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Certification
+                    {t("admin.customers.colCertification")}
                   </label>
                   <select
                     id="edit-certification"
@@ -1593,7 +1685,7 @@ export default function AdminCustomersPage() {
                         certificationId: e.target.value || null,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full px-3 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent"
                   >
                     <option value="">{t("admin.customers.none")}</option>
                     {certifications.map((cert) => (
@@ -1607,9 +1699,9 @@ export default function AdminCustomersPage() {
                 <div>
                   <label
                     htmlFor="edit-password"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    New Password (leave blank to keep current)
+                    {t("admin.customers.newPasswordLeaveBlank")}
                   </label>
                   <div className="relative">
                     <Input
@@ -1625,7 +1717,7 @@ export default function AdminCustomersPage() {
                     <button
                       type="button"
                       onClick={() => setShowEditPassword(!showEditPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                     >
                       {showEditPassword ? (
                         <EyeOff className="h-5 w-5" />
@@ -1640,9 +1732,9 @@ export default function AdminCustomersPage() {
                   <div>
                     <label
                       htmlFor="edit-confirmPassword"
-                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                      className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                     >
-                      Confirm New Password
+                      {t("admin.customers.confirmNewPassword")}
                     </label>
                     <div className="relative">
                       <Input
@@ -1663,7 +1755,7 @@ export default function AdminCustomersPage() {
                         onClick={() =>
                           setShowEditConfirmPassword(!showEditConfirmPassword)
                         }
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                       >
                         {showEditConfirmPassword ? (
                           <EyeOff className="h-5 w-5" />
@@ -1690,14 +1782,14 @@ export default function AdminCustomersPage() {
                         certificationId: null,
                       });
                     }}
-                    className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                    className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                    className="flex-1 bg-brand-black text-white hover:bg-pink-900 text-white"
                   >
                     {isSubmitting ? t("common.updating") : t("admin.customers.editCustomer")}
                   </Button>
@@ -1711,11 +1803,11 @@ export default function AdminCustomersPage() {
       {/* Delete Confirmation Modal */}
       {showDeleteModal && customerToDelete && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  Delete Customer
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+                  {t("admin.customers.deleteCustomer")}
                 </h2>
                 <button
                   onClick={() => {
@@ -1723,7 +1815,7 @@ export default function AdminCustomersPage() {
                     setCustomerToDelete(null);
                     setError("");
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1736,14 +1828,14 @@ export default function AdminCustomersPage() {
               )}
 
               <div className="mb-6">
-                <p className="text-gray-700 dark:text-gray-300 mb-4">
-                  Are you sure you want to delete this customer? This action cannot be undone.
+                <p className="text-[#211f1c] dark:text-white/80 mb-4">
+                  {t("admin.customers.deleteConfirmLong")}
                 </p>
-                <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg">
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                <div className="bg-[#f7f5f2] dark:bg-white/[0.03] p-4 rounded-lg">
+                  <p className="font-semibold text-[#211f1c] dark:text-white">
                     {customerToDelete.name || customerToDelete.email.split("@")[0]}
                   </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                  <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                     {customerToDelete.email}
                   </p>
                 </div>
@@ -1757,10 +1849,10 @@ export default function AdminCustomersPage() {
                     setCustomerToDelete(null);
                     setError("");
                   }}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                  className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   disabled={isDeleting}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="button"
@@ -1779,11 +1871,11 @@ export default function AdminCustomersPage() {
       {/* Ban Customer Modal */}
       {showBanModal && customerToBan && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  Ban Customer
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+                  {t("admin.customers.banCustomer")}
                 </h2>
                 <button
                   onClick={() => {
@@ -1792,7 +1884,7 @@ export default function AdminCustomersPage() {
                     setBanReason("");
                     setError("");
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1805,30 +1897,30 @@ export default function AdminCustomersPage() {
               )}
 
               <div className="mb-6">
-                <p className="text-gray-700 dark:text-gray-300 mb-4">
-                  Are you sure you want to ban this customer? They will not be able to create orders or create a new account with this email.
+                <p className="text-[#211f1c] dark:text-white/80 mb-4">
+                  {t("admin.customers.banConfirmLong")}
                 </p>
-                <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg mb-4">
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                <div className="bg-[#f7f5f2] dark:bg-white/[0.03] p-4 rounded-lg mb-4">
+                  <p className="font-semibold text-[#211f1c] dark:text-white">
                     {customerToBan.name || customerToBan.email.split("@")[0]}
                   </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                  <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                     {customerToBan.email}
                   </p>
                 </div>
                 <div>
                   <label
                     htmlFor="ban-reason"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
-                    Reason (optional)
+                    {t("admin.customers.banReasonOptional")}
                   </label>
                   <textarea
                     id="ban-reason"
                     placeholder={t("admin.customers.banReasonPlaceholder")}
                     value={banReason}
                     onChange={(e) => setBanReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                    className="w-full px-3 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
                     rows={3}
                   />
                 </div>
@@ -1843,10 +1935,10 @@ export default function AdminCustomersPage() {
                     setBanReason("");
                     setError("");
                   }}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                  className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   disabled={isBanning}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="button"

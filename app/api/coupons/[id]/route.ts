@@ -64,6 +64,7 @@ export async function PATCH(
       maxDiscountAmount,
       minPurchaseIncludesDelivery,
       freeShipping,
+      forcePaidShipping,
       usageLimit,
       userUsageLimit,
       validFrom,
@@ -73,6 +74,8 @@ export async function PATCH(
       excludedProducts,
       includedCategories,
       excludedCategories,
+      includedShowcasingSections,
+      excludedShowcasingSections,
       includedProductLimits,
     } = body
 
@@ -123,8 +126,18 @@ export async function PATCH(
     if (minPurchaseIncludesDelivery !== undefined) {
       updateData.minPurchaseIncludesDelivery = Boolean(minPurchaseIncludesDelivery)
     }
-    if (freeShipping !== undefined) {
-      updateData.freeShipping = Boolean(freeShipping)
+    if (freeShipping !== undefined || forcePaidShipping !== undefined) {
+      const nextFree =
+        freeShipping !== undefined
+          ? Boolean(freeShipping)
+          : Boolean(existingCoupon.freeShipping)
+      const nextForce =
+        forcePaidShipping !== undefined
+          ? Boolean(forcePaidShipping)
+          : Boolean((existingCoupon as { forcePaidShipping?: boolean }).forcePaidShipping)
+      // freeShipping wins if both would be true
+      updateData.freeShipping = nextFree
+      updateData.forcePaidShipping = nextFree ? false : nextForce
     }
     if (usageLimit !== undefined) updateData.usageLimit = usageLimit || null
     if (userUsageLimit !== undefined)
@@ -144,6 +157,16 @@ export async function PATCH(
     }
     if (excludedCategories !== undefined) {
       updateData.excludedCategories = Array.isArray(excludedCategories) ? excludedCategories : []
+    }
+    if (includedShowcasingSections !== undefined) {
+      updateData.includedShowcasingSections = Array.isArray(includedShowcasingSections)
+        ? includedShowcasingSections
+        : []
+    }
+    if (excludedShowcasingSections !== undefined) {
+      updateData.excludedShowcasingSections = Array.isArray(excludedShowcasingSections)
+        ? excludedShowcasingSections
+        : []
     }
     if (includedProductLimits !== undefined || includedProducts !== undefined) {
       const included =

@@ -64,6 +64,9 @@ interface Order {
   manualPaymentStatus?: string | null;
   paymentIntentId?: string | null;
   shippingAmount?: string | null;
+  paymentFeeAmount?: string | null;
+  discountAmount?: string | null;
+  appliedCouponCode?: string | null;
   trackingUrl?: string | null;
   taxRate: number | null;
   taxAmount: string | null;
@@ -262,13 +265,13 @@ export default function OrderDetailPage() {
   );
   const subtotal = productSubtotal + trainingSubtotal;
   const shippingAmount = order.shippingAmount ? parseFloat(order.shippingAmount) : 0;
+  const paymentFeeAmount = order.paymentFeeAmount
+    ? parseFloat(order.paymentFeeAmount)
+    : 0;
+  const discountAmount = order.discountAmount ? parseFloat(order.discountAmount) : 0;
+  const couponCode = order.appliedCouponCode?.trim() || "";
   const taxAmount = order.taxAmount ? parseFloat(order.taxAmount) : 0;
-  const persistedTotal = parseFloat(order.total || "0") || 0;
-  const calculatedTotal = subtotal + shippingAmount + taxAmount;
-  const displayTotal =
-    shippingAmount > 0 && Math.abs(persistedTotal - calculatedTotal) > 0.009
-      ? calculatedTotal
-      : persistedTotal;
+  const displayTotal = parseFloat(order.total || "0") || 0;
   const hasLineItems = order.items.length > 0 || trainingItems.length > 0;
   const canCancel = order.status === "PENDING" || order.status === "PROCESSING";
   const canReorder = order.status === "DELIVERED";
@@ -548,10 +551,31 @@ export default function OrderDetailPage() {
                 <span>{t("orderConfirmation.subtotal")}</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
+              {discountAmount > 0 ? (
+                <div className="flex justify-between text-sm text-brand-black/55">
+                  <span>
+                    {couponCode
+                      ? t("orderConfirmation.discountWithCode", { code: couponCode })
+                      : t("orderConfirmation.discount")}
+                  </span>
+                  <span>-{formatPrice(discountAmount)}</span>
+                </div>
+              ) : couponCode ? (
+                <div className="flex justify-between text-sm text-brand-black/55">
+                  <span>{t("orderConfirmation.coupon")}</span>
+                  <span>{couponCode}</span>
+                </div>
+              ) : null}
               {shippingAmount > 0 ? (
                 <div className="flex justify-between text-sm text-brand-black/55">
                   <span>{t("orderConfirmation.shipping")}</span>
                   <span>{formatPrice(shippingAmount)}</span>
+                </div>
+              ) : null}
+              {paymentFeeAmount > 0 ? (
+                <div className="flex justify-between text-sm text-brand-black/55">
+                  <span>{t("orderConfirmation.paymentFee")}</span>
+                  <span>{formatPrice(paymentFeeAmount)}</span>
                 </div>
               ) : null}
               {order.taxAmount && order.taxRate && taxAmount > 0 ? (

@@ -114,6 +114,7 @@ export async function POST(req: Request) {
               price: true,
               salePrice: true,
               categoryId: true,
+              showcasingSections: true,
             },
           })
         : []
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
           quantity,
           unitPrice: resolveEffectiveUnitPrice(product.price, product.salePrice),
           categoryId: product.categoryId,
+          showcasingSections: product.showcasingSections || [],
         }
       })
       .filter(Boolean) as Array<{
@@ -139,6 +141,7 @@ export async function POST(req: Request) {
       quantity: number
       unitPrice: number
       categoryId: string | null
+      showcasingSections: string[]
     }>
 
     const cartSubtotal =
@@ -157,6 +160,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: discountResult.error }, { status: 400 })
     }
 
+    const grantsFreeShipping = Boolean(coupon.freeShipping)
+    const forcesPaidShipping =
+      !grantsFreeShipping && Boolean(coupon.forcePaidShipping)
+
     return NextResponse.json({
       valid: true,
       coupon: {
@@ -165,11 +172,13 @@ export async function POST(req: Request) {
         description: coupon.description,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
-        freeShipping: Boolean(coupon.freeShipping),
+        freeShipping: grantsFreeShipping,
+        forcePaidShipping: forcesPaidShipping,
       },
       discountAmount: discountResult.discountAmount.toFixed(2),
       eligibleSubtotal: discountResult.eligibleSubtotal.toFixed(2),
-      freeShipping: Boolean(coupon.freeShipping),
+      freeShipping: grantsFreeShipping,
+      forcePaidShipping: forcesPaidShipping,
     })
   } catch (error) {
     console.error("Failed to validate coupon:", error)

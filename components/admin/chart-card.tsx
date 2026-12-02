@@ -119,10 +119,10 @@ export function ChartCard({ title, children, onRefresh, exportData, exportFileNa
   };
 
   return (
-    <Card className="bg-white dark:bg-gray-800">
+    <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</CardTitle>
+          <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{title}</CardTitle>
           <div className="relative" ref={dropdownRef}>
             <button 
               onClick={() => setIsOpen(!isOpen)}
@@ -134,7 +134,7 @@ export function ChartCard({ title, children, onRefresh, exportData, exportFileNa
               <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10">
                 <button
                   onClick={handleExport}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                 >
                   <Download className="h-4 w-4" />
                   Export
@@ -142,14 +142,14 @@ export function ChartCard({ title, children, onRefresh, exportData, exportFileNa
                 <button
                   onClick={handleRefresh}
                   disabled={isRefreshing}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
                   {isRefreshing ? "Refreshing..." : "Refresh"}
                 </button>
                 <button
                   onClick={handleSettings}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                 >
                   <Settings className="h-4 w-4" />
                   Settings

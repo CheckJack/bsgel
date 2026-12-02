@@ -16,6 +16,7 @@ const updateUserSchema = z.object({
   permissions: z.record(z.enum(["allow", "deny"])).optional(),
   isActive: z.boolean().optional(),
   certificationId: z.string().nullable().optional(),
+  adminNotes: z.string().max(10000).nullable().optional(),
 })
 
 export async function GET(
@@ -35,53 +36,144 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
-    // Get user data
-    const user = await db.user.findUnique({
-      where: { id },
-      include: {
-        orders: {
-          select: {
-            total: true,
+    const isAdmin = session.user.role === "ADMIN"
+
+    if (!isAdmin) {
+      const user = await db.user.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          phone: true,
+          marketingConsent: true,
+          role: true,
+          permissions: true,
+          isActive: true,
+          lastLoginAt: true,
+          certificationId: true,
+          certificateUrl: true,
+          createdAt: true,
+          updatedAt: true,
+          certification: { select: { id: true, name: true } },
+          orders: { select: { total: true } },
+        },
+      })
+
+      if (!user) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 })
+      }
+
+      const totalSpent = user.orders.reduce(
+        (sum, order) => sum + parseFloat(order.total.toString()),
+        0
+      )
+
+      let certification = null
+      if (user.certification) {
+        certification = {
+          ...user.certification,
+          pending: !!user.certificateUrl,
+        }
+      }
+
+      return NextResponse.json({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        marketingConsent: user.marketingConsent,
+        role: user.role,
+        permissions: user.permissions,
+        isActive: user.isActive,
+        lastLoginAt: user.lastLoginAt,
+        certificationId: user.certificationId,
+        certification,
+        certificateUrl: user.certificateUrl,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        totalSpent,
+        orderCount: user.orders.length,
+      })
+    }
+
+    const [user, orderCount, spentAgg, chatThreads] = await Promise.all([
+      db.user.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          phone: true,
+          marketingConsent: true,
+          role: true,
+          permissions: true,
+          isActive: true,
+          lastLoginAt: true,
+          certificationId: true,
+          certificateUrl: true,
+          createdAt: true,
+          updatedAt: true,
+          shippingAddress: true,
+          billingNif: true,
+          billingAddress: true,
+          billingPostalCode: true,
+          adminNotes: true,
+          certification: { select: { id: true, name: true } },
+          orders: {
+            select: {
+              id: true,
+              total: true,
+              status: true,
+              createdAt: true,
+              shippingAddress: true,
+              billingNif: true,
+              billingAddress: true,
+              billingPostalCode: true,
+              shopPaymentMethod: true,
+              manualPaymentStatus: true,
+            },
+            orderBy: { createdAt: "desc" },
+            take: 30,
           },
         },
-        certification: {
-          select: {
-            id: true,
-            name: true,
+      }),
+      db.order.count({ where: { userId: id } }),
+      db.order.aggregate({
+        where: { userId: id, status: { not: "CANCELLED" } },
+        _sum: { total: true },
+      }),
+      db.chatMessage.findMany({
+        where: { userId: id },
+        select: {
+          id: true,
+          message: true,
+          adminResponse: true,
+          readByAdmin: true,
+          createdAt: true,
+          updatedAt: true,
+          replies: {
+            select: { id: true, body: true, createdAt: true },
+            orderBy: { createdAt: "desc" },
+            take: 3,
           },
         },
-      },
-    })
+        orderBy: { updatedAt: "desc" },
+        take: 15,
+      }),
+    ])
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    // Calculate total spent and order count
-    const totalSpent = user.orders.reduce(
-      (sum, order) => sum + parseFloat(order.total.toString()),
-      0
-    )
-    const orderCount = user.orders.length
+    const totalSpent = Number(spentAgg._sum.total ?? 0)
 
-    // Determine certification status:
-    // IMPORTANT: If certificateUrl exists, the certification is ALWAYS pending
-    // The certificateUrl is only cleared/nullified when admin approves the certification
     let certification = null
-    if (user.certificationId) {
-      const certData = await db.certification.findUnique({
-        where: { id: user.certificationId },
-        select: { id: true, name: true },
-      })
-      
-      if (certData) {
-        // If certificateUrl exists, it's pending review
-        if (user.certificateUrl) {
-          certification = { ...certData, pending: true }
-        } else {
-          // No certificateUrl means it's been reviewed and approved
-          certification = { ...certData, pending: false }
-        }
+    if (user.certification) {
+      certification = {
+        ...user.certification,
+        pending: !!user.certificateUrl,
       }
     }
 
@@ -96,12 +188,38 @@ export async function GET(
       isActive: user.isActive,
       lastLoginAt: user.lastLoginAt,
       certificationId: user.certificationId,
-      certification: certification,
+      certification,
       certificateUrl: user.certificateUrl,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       totalSpent,
       orderCount,
+      shippingAddress: user.shippingAddress,
+      billingNif: user.billingNif,
+      billingAddress: user.billingAddress,
+      billingPostalCode: user.billingPostalCode,
+      adminNotes: user.adminNotes,
+      orders: user.orders.map((order) => ({
+        id: order.id,
+        total: order.total.toString(),
+        status: order.status,
+        createdAt: order.createdAt,
+        shippingAddress: order.shippingAddress,
+        billingNif: order.billingNif,
+        billingAddress: order.billingAddress,
+        billingPostalCode: order.billingPostalCode,
+        shopPaymentMethod: order.shopPaymentMethod,
+        manualPaymentStatus: order.manualPaymentStatus,
+      })),
+      chatThreads: chatThreads.map((thread) => ({
+        id: thread.id,
+        message: thread.message,
+        adminResponse: thread.adminResponse,
+        readByAdmin: thread.readByAdmin,
+        createdAt: thread.createdAt,
+        updatedAt: thread.updatedAt,
+        latestReplies: [...thread.replies].reverse(),
+      })),
     })
   } catch (error) {
     console.error("Failed to fetch user:", error)
@@ -244,6 +362,10 @@ export async function PATCH(
     if (updateData.password !== undefined) {
       // Hash the new password
       dataToUpdate.password = await hash(updateData.password, 10)
+    }
+    if (updateData.adminNotes !== undefined) {
+      const notes = updateData.adminNotes?.trim() ?? ""
+      dataToUpdate.adminNotes = notes === "" ? null : notes
     }
 
     const isFirstApproval =

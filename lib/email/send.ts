@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { EMAIL_LOGO_CID } from "@/lib/email/layout";
+import { SITE_URL } from "@/lib/email/config";
 
 type EmailAttachment = {
   filename: string;
@@ -19,9 +20,14 @@ type SendEmailOptions = {
   attachments?: EmailAttachment[];
   /**
    * Auth / sensitive CTAs: ask Brevo not to rewrite links through sendibt*.
-   * Applied via API `trackingClick: false` and SMTP X-Mailin-Track-* headers.
+   * Prefer Brevo API with `trackingClick: false` (SMTP headers are unreliable).
    */
   disableClickTracking?: boolean;
+  /**
+   * Force SMTP path so CID inline images (logo / hero) embed reliably.
+   * Scoped use: BIO News newsletter. Does not change default order-email routing.
+   */
+  forceSmtp?: boolean;
 };
 
 const BREVO_DISABLE_CLICK_TRACKING_HEADERS: Record<string, string> = {
@@ -77,19 +83,42 @@ function getInlineLogoAttachment(): EmailAttachment | null {
   return null;
 }
 
+function absoluteLogoUrl(): string {
+  return `${SITE_URL}/email-logo.png`;
+}
+
+/** When API cannot embed CID, swap logo cid for a public absolute URL. */
+function rewriteCidLogoToAbsolute(html: string): string {
+  return html.replace(
+    new RegExp(`cid:${EMAIL_LOGO_CID}`, "gi"),
+    absoluteLogoUrl()
+  );
+}
+
 function hasSmtpCredentials(): boolean {
   const user = process.env.BREVO_SMTP_LOGIN || process.env.SMTP_USER;
   const pass = process.env.BREVO_SMTP_KEY || process.env.SMTP_PASS;
   return Boolean(user && pass);
 }
 
-/** Send via Brevo Transactional API (no CID inline logo support). */
+function hasBrevoApiKey(): boolean {
+  return Boolean(process.env.BREVO_API_KEY?.trim());
+}
+
+/** Send via Brevo Transactional API — supports inline contentId + trackingClick:false. */
 async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
   const apiKey = process.env.BREVO_API_KEY?.trim();
   if (!apiKey) return false;
 
   const from = parseFrom(getFromAddress());
   const text = opts.text || stripHtml(opts.html);
+
+  // API path: use public absolute logo URL (contentId/CID is unreliable on Brevo API).
+  // Keep non-inline file attachments (PDFs, etc.).
+  const html = rewriteCidLogoToAbsolute(opts.html);
+  const fileAttachments = (opts.attachments || []).filter(
+    (a) => !a.cid || a.contentDisposition === "attachment"
+  );
 
   const payload: Record<string, unknown> = {
     sender: {
@@ -98,12 +127,12 @@ async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
     },
     to: [{ email: opts.to }],
     subject: opts.subject,
-    htmlContent: opts.html,
+    htmlContent: html,
     textContent: text,
   };
 
   if (opts.disableClickTracking) {
-    // Brevo support: keep original URLs on password-reset / auth CTAs.
+    // Critical: SMTP X-Mailin headers often still rewrite to broken sendibt* links.
     payload.trackingClick = false;
     payload.headers = { ...BREVO_DISABLE_CLICK_TRACKING_HEADERS };
   }
@@ -112,8 +141,8 @@ async function sendViaBrevoApi(opts: SendEmailOptions): Promise<boolean> {
     payload.replyTo = { email: opts.replyTo.trim() };
   }
 
-  if (opts.attachments?.length) {
-    payload.attachment = opts.attachments.map((a) => ({
+  if (fileAttachments.length) {
+    payload.attachment = fileAttachments.map((a) => ({
       name: a.filename,
       content: a.content.toString("base64"),
     }));
@@ -150,7 +179,10 @@ async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
     return false;
   }
 
-  const logo = getInlineLogoAttachment();
+  // Only attach the shared transactional logo when HTML still references it.
+  // BIO News uses its own logo CID in opts.attachments — leave order emails alone.
+  const needsDefaultLogo = opts.html.includes(`cid:${EMAIL_LOGO_CID}`);
+  const logo = needsDefaultLogo ? getInlineLogoAttachment() : null;
   const nodemailer = await import("nodemailer");
   const transporter = nodemailer.createTransport({
     host,
@@ -198,12 +230,38 @@ async function sendViaSmtp(opts: SendEmailOptions): Promise<boolean> {
 
 /**
  * Sends transactional email via Brevo.
- * Prefers SMTP so the brand logo embeds as CID.
+ * When disableClickTracking is set, prefer API (`trackingClick: false`) so CTAs
+ * are not rewritten to broken sendibt* redirects. Otherwise prefer SMTP for CID logo.
  */
 export async function sendEmail(opts: SendEmailOptions): Promise<boolean> {
   const { to, subject } = opts;
 
   try {
+    // Newsletter / CID-heavy: SMTP first so inline images embed (logo + hero).
+    if (opts.forceSmtp && hasSmtpCredentials()) {
+      try {
+        const smtpOk = await sendViaSmtp(opts);
+        if (smtpOk) return true;
+      } catch (err) {
+        console.warn("[email] Forced SMTP failed, trying Brevo API:", err);
+      }
+      if (hasBrevoApiKey()) {
+        const ok = await sendViaBrevoApi(opts);
+        if (ok) return true;
+      }
+      console.log("[email] Brevo/SMTP not configured — skipped:", { to, subject });
+      return false;
+    }
+
+    if (opts.disableClickTracking && hasBrevoApiKey()) {
+      try {
+        const ok = await sendViaBrevoApi(opts);
+        if (ok) return true;
+      } catch (err) {
+        console.warn("[email] Brevo API (no-track) failed, trying SMTP:", err);
+      }
+    }
+
     if (hasSmtpCredentials()) {
       try {
         const smtpOk = await sendViaSmtp(opts);
@@ -213,7 +271,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<boolean> {
       }
     }
 
-    if (process.env.BREVO_API_KEY?.trim()) {
+    if (!opts.disableClickTracking && hasBrevoApiKey()) {
       const ok = await sendViaBrevoApi(opts);
       if (ok) return true;
     }

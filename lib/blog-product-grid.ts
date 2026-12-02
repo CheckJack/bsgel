@@ -1,3 +1,8 @@
+import {
+  parseTrainingGridElementMarkup,
+  type BlogTrainingGridAttrs,
+} from "@/lib/blog-training-grid";
+
 export const BLOG_PRODUCT_GRID_ATTR = "data-blog-product-grid";
 
 export const MIN_BLOG_PRODUCT_GRID_COUNT = 1;
@@ -10,10 +15,14 @@ export type BlogProductGridAttrs = {
 
 export type BlogContentPart =
   | { type: "html"; content: string }
-  | ({ type: "grid" } & BlogProductGridAttrs);
+  | ({ type: "grid" } & BlogProductGridAttrs)
+  | ({ type: "trainingGrid" } & BlogTrainingGridAttrs);
 
-const GRID_TAG_REGEX =
+const PRODUCT_GRID_TAG_REGEX =
   /<div\b[^>]*\bdata-blog-product-grid\b[^>]*>\s*<\/div>/gi;
+
+const TRAINING_GRID_TAG_REGEX =
+  /<div\b[^>]*\bdata-blog-training-grid\b[^>]*>\s*<\/div>/gi;
 
 function decodeHtmlEntities(value: string): string {
   let decoded = value;
@@ -94,19 +103,53 @@ export function parseGridElementMarkup(markup: string): BlogProductGridAttrs {
 export function parseBlogContent(html: string): BlogContentPart[] {
   if (!html?.trim()) return [];
 
+  type Marker = {
+    index: number;
+    length: number;
+    part: BlogContentPart;
+  };
+
+  const markers: Marker[] = [];
+
+  const productRegex = new RegExp(PRODUCT_GRID_TAG_REGEX.source, PRODUCT_GRID_TAG_REGEX.flags);
+  let productMatch = productRegex.exec(html);
+  while (productMatch) {
+    markers.push({
+      index: productMatch.index ?? 0,
+      length: productMatch[0].length,
+      part: { type: "grid", ...parseGridElementMarkup(productMatch[0]) },
+    });
+    productMatch = productRegex.exec(html);
+  }
+
+  const trainingRegex = new RegExp(
+    TRAINING_GRID_TAG_REGEX.source,
+    TRAINING_GRID_TAG_REGEX.flags
+  );
+  let trainingMatch = trainingRegex.exec(html);
+  while (trainingMatch) {
+    markers.push({
+      index: trainingMatch.index ?? 0,
+      length: trainingMatch[0].length,
+      part: {
+        type: "trainingGrid",
+        ...parseTrainingGridElementMarkup(trainingMatch[0]),
+      },
+    });
+    trainingMatch = trainingRegex.exec(html);
+  }
+
+  markers.sort((a, b) => a.index - b.index);
+
   const parts: BlogContentPart[] = [];
   let lastIndex = 0;
-  const regex = new RegExp(GRID_TAG_REGEX.source, GRID_TAG_REGEX.flags);
-  let match = regex.exec(html);
 
-  while (match) {
-    const index = match.index ?? 0;
-    if (index > lastIndex) {
-      parts.push({ type: "html", content: html.slice(lastIndex, index) });
+  for (const marker of markers) {
+    if (marker.index > lastIndex) {
+      parts.push({ type: "html", content: html.slice(lastIndex, marker.index) });
     }
-    parts.push({ type: "grid", ...parseGridElementMarkup(match[0]) });
-    lastIndex = index + match[0].length;
-    match = regex.exec(html);
+    parts.push(marker.part);
+    lastIndex = marker.index + marker.length;
   }
 
   if (lastIndex < html.length) {

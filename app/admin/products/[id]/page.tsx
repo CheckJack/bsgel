@@ -7,12 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { BlogFaqEditor } from "@/components/admin/blog-faq-editor";
+import {
+  EMPTY_PRODUCT_INFO_TABS,
+  ProductInfoTabsEditor,
+  type ProductInfoTabsValue,
+} from "@/components/admin/product-info-tabs-editor";
+import { parseFaq, type FaqItem } from "@/lib/faq";
 import { X, Upload, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   healAdminMediaUrls,
   uploadProductMediaFile,
 } from "@/lib/products/admin-media-client";
 import { useAdminShowcasingSections } from "@/hooks/use-admin-showcasing-sections";
+import { useLanguage } from "@/contexts/language-context";
 
 interface Category {
   id: string;
@@ -48,6 +56,7 @@ function EditProductPageContent() {
   const params = useParams();
   const router = useRouter();
   const { data: session } = useSession();
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [categories, setCategories] = useState<Category[]>([]);
   const [formData, setFormData] = useState({
@@ -62,15 +71,22 @@ function EditProductPageContent() {
     hidden: false,
     stockQuantity: "0",
     hemaFree: false,
+    purchaseAccess: "FOLLOW_CATEGORY" as
+      | "FOLLOW_CATEGORY"
+      | "OPEN"
+      | "REQUIRE_CERTIFICATION",
     showcasingSections: [] as string[],
     hasDiscount: false,
     discountPrice: "",
+    costPrice: "",
   });
 
   const showcasingSections = useAdminShowcasingSections();
   const [images, setImages] = useState<ImagePreview[]>([]);
   const [attributes, setAttributes] = useState<Attribute[]>([]);
   const [productAttributes, setProductAttributes] = useState<Record<string, AttributeValue[]>>({});
+  const [faqItems, setFaqItems] = useState<FaqItem[]>([]);
+  const [infoTabs, setInfoTabs] = useState<ProductInfoTabsValue>(EMPTY_PRODUCT_INFO_TABS);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState("");
@@ -121,7 +137,7 @@ function EditProductPageContent() {
     try {
       const productId = typeof params.id === 'string' ? params.id : params.id?.[0];
       if (!productId) {
-        setError("Product ID is missing");
+        setError(t("admin.products.productIdMissing"));
         setIsFetching(false);
         return;
       }
@@ -131,7 +147,7 @@ function EditProductPageContent() {
       
       if (!res.ok) {
         // Handle error response
-        const errorMessage = data.error || `Failed to load product (${res.status})`;
+        const errorMessage = data.error || t("admin.products.failedLoadProduct") + ` (${res.status})`;
         setError(errorMessage);
         console.error("Failed to fetch product:", errorMessage, data);
         setIsFetching(false);
@@ -183,9 +199,24 @@ function EditProductPageContent() {
         hidden: Boolean((product as any).hidden),
         stockQuantity: String((product as any).stockQuantity ?? ((product as any).outOfStock ? 0 : 999)),
         hemaFree: (product as any).hemaFree || false,
+        purchaseAccess:
+          (product as any).purchaseAccess === "OPEN" ||
+          (product as any).purchaseAccess === "REQUIRE_CERTIFICATION"
+            ? (product as any).purchaseAccess
+            : "FOLLOW_CATEGORY",
         showcasingSections: (product as any).showcasingSections || [],
         hasDiscount: hasDiscount,
         discountPrice: discountPriceString,
+        costPrice:
+          (product as any).costPrice != null && (product as any).costPrice !== ""
+            ? String((product as any).costPrice)
+            : "",
+      });
+      setFaqItems(parseFaq(product.faq));
+      setInfoTabs({
+        howToUse: product.howToUse || "",
+        ingredients: product.ingredients || "",
+        specifications: product.specifications || "",
       });
       
       // Load existing images; prefer local /uploads over dead WordPress URLs
@@ -234,7 +265,7 @@ function EditProductPageContent() {
       }
     } catch (error: any) {
       console.error("Failed to fetch product:", error);
-      setError(error?.message || "Failed to load product. Please try again.");
+      setError(error?.message || t("admin.products.failedLoadProductRetry"));
     } finally {
       setIsFetching(false);
     }
@@ -249,7 +280,7 @@ function EditProductPageContent() {
       formData.id.trim() ||
       (typeof params.id === "string" ? params.id : params.id?.[0] || "");
     if (!productId) {
-      setError("Product ID is required before uploading images.");
+      setError(t("admin.products.productIdRequiredUpload"));
       return;
     }
 
@@ -262,7 +293,7 @@ function EditProductPageContent() {
         }
         if (!file.size) {
           throw new Error(
-            "One of the files is empty. Download it to this device first (not cloud-only), then try again."
+            t("admin.products.emptyFileHint")
           );
         }
         const type = file.type.startsWith("video/") ? "video" : "image";
@@ -275,7 +306,7 @@ function EditProductPageContent() {
       }
     } catch (error: any) {
       console.error("Failed to upload product media:", error);
-      setError(error?.message || "Failed to upload images. Please try again.");
+      setError(error?.message || t("admin.products.failedUploadImages"));
     }
   };
 
@@ -311,7 +342,7 @@ function EditProductPageContent() {
       formData.id.trim() ||
       (typeof params.id === "string" ? params.id : params.id?.[0] || "");
     if (!productId) {
-      setError("Product ID is required before uploading images.");
+      setError(t("admin.products.productIdRequiredUpload"));
       return;
     }
 
@@ -324,7 +355,7 @@ function EditProductPageContent() {
         }
         if (!file.size) {
           throw new Error(
-            "One of the files is empty. Download it to this device first (not cloud-only), then try again."
+            t("admin.products.emptyFileHint")
           );
         }
         const type = file.type.startsWith("video/") ? "video" : "image";
@@ -337,7 +368,7 @@ function EditProductPageContent() {
       }
     } catch (error: any) {
       console.error("Failed to upload product media:", error);
-      setError(error?.message || "Failed to upload images. Please try again.");
+      setError(error?.message || t("admin.products.failedUploadImages"));
     }
   };
 
@@ -391,7 +422,7 @@ function EditProductPageContent() {
       formData.id.trim() ||
       (typeof params.id === "string" ? params.id : params.id?.[0] || "");
     if (!productId) {
-      setError("Product ID is required before uploading images.");
+      setError(t("admin.products.productIdRequiredUpload"));
       return;
     }
 
@@ -420,7 +451,7 @@ function EditProductPageContent() {
       });
     } catch (error: any) {
       console.error("Failed to upload attribute images:", error);
-      setError(error?.message || "Failed to upload images. Please try again.");
+      setError(error?.message || t("admin.products.failedUploadImages"));
     }
   };
 
@@ -450,7 +481,7 @@ function EditProductPageContent() {
 
       // Ensure ID is present
       if (!productId) {
-        setError("Product ID is required. Please enter a valid ID.");
+        setError(t("admin.products.productIdRequiredValid"));
         setIsLoading(false);
         return;
       }
@@ -471,7 +502,7 @@ function EditProductPageContent() {
           resolvedUrls.push(img.url);
         } else if (img.url?.startsWith("blob:")) {
           throw new Error(
-            "A media preview is still uploading or failed. Remove it and add the image again."
+            t("admin.products.mediaStillUploading")
           );
         }
       }
@@ -523,6 +554,10 @@ function EditProductPageContent() {
           description: formData.description || null,
           price: basePrice,
           salePrice: salePrice,
+          costPrice:
+            formData.costPrice.trim() !== ""
+              ? parseFloat(formData.costPrice)
+              : null,
           image: imageUrls[0] || null,
           images: imageUrls.slice(1),
           categoryId: formData.categoryId || null,
@@ -531,8 +566,11 @@ function EditProductPageContent() {
           hidden: formData.hidden,
           stockQuantity: parseInt(formData.stockQuantity, 10) || 0,
           hemaFree: formData.hemaFree,
+          purchaseAccess: formData.purchaseAccess,
           attributes:
             Object.keys(productAttributes).length > 0 ? productAttributes : null,
+          faq: faqItems,
+          ...infoTabs,
           showcasingSections: formData.showcasingSections || [],
         }),
       });
@@ -553,7 +591,7 @@ function EditProductPageContent() {
         await fetchProduct();
         
         // Show success message
-        alert("Product updated successfully!");
+        alert(t("admin.products.updateSuccess"));
         
         // Preserve query parameters (filters, pagination, etc.) when redirecting back
         const queryParams = new URLSearchParams();
@@ -572,10 +610,10 @@ function EditProductPageContent() {
         // router.push(queryString ? `/admin/products?${queryString}` : "/admin/products");
       } else {
         // Try to parse JSON, but handle cases where response might not be JSON
-        let errorMessage = "Failed to update product";
+        let errorMessage = t("admin.products.failedUpdateProduct");
         if (res.status === 413) {
           errorMessage =
-            "Upload is too large for the server. Images are uploaded separately now — try again, or use a smaller file.";
+            t("admin.products.uploadTooLarge");
         } else {
           try {
             const data = await res.json();
@@ -599,9 +637,9 @@ function EditProductPageContent() {
       console.error("Error updating product:", error);
       // Check if it's an image processing error or API error
       if (error?.message?.includes("image") || error?.message?.includes("FileReader")) {
-        setError("An error occurred while processing images. Please try again.");
+        setError(t("admin.products.imagesProcessingError"));
       } else {
-        setError(error?.message || "An error occurred while updating the product. Please try again.");
+        setError(error?.message || t("admin.products.updateProcessingError"));
       }
     } finally {
       setIsLoading(false);
@@ -613,18 +651,44 @@ function EditProductPageContent() {
   }
 
   if (isFetching) {
-    return <div className="container mx-auto px-4 py-8 text-center text-gray-900 dark:text-gray-100">Loading...</div>;
+    return <div className="container mx-auto px-4 py-8 text-center text-[#211f1c] dark:text-white">{t("common.loading")}</div>;
   }
 
+  const productsListHref = (() => {
+    const queryParams = new URLSearchParams();
+    const search = searchParams.get("search");
+    const category = searchParams.get("category");
+    const page = searchParams.get("page");
+    const entries = searchParams.get("entries");
+    if (search) queryParams.set("search", search);
+    if (category) queryParams.set("category", category);
+    if (page) queryParams.set("page", page);
+    if (entries) queryParams.set("entries", entries);
+    const qs = queryParams.toString();
+    return qs ? `/admin/products?${qs}` : "/admin/products";
+  })();
+
+  const goBackToProducts = () => router.push(productsListHref);
+
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Edit Product</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Ecommerce{" "}
-          <span className="mx-2">&gt;</span> Edit product
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.products.editProduct")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.products.breadcrumbEcommerce")} · {t("admin.products.breadcrumbEdit")}
+          </p>
         </div>
+        <Button type="button" variant="outline" onClick={goBackToProducts}>
+          <ChevronLeft className="mr-1.5 h-4 w-4" />
+          {t("common.back")}
+        </Button>
       </div>
 
       {error && (
@@ -635,9 +699,9 @@ function EditProductPageContent() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Basic Information Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Basic Information</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.basicInformation")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -645,28 +709,28 @@ function EditProductPageContent() {
               <div>
                 <label
                   htmlFor="id"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                  className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                 >
-                  Product ID
+                  {t("admin.products.productId")}
                 </label>
                 <Input
                   id="id"
-                  placeholder="Product ID"
+                  placeholder={t("admin.products.productIdPlaceholder")}
                   value={formData.id}
                   onChange={(e) =>
                     setFormData({ ...formData, id: e.target.value })
                   }
                   className="w-full font-mono text-sm"
                 />
-                <p className="mt-1 text-xs text-gray-500">
-                  Edit any part of the product ID as needed. Ensure the ID is unique. If changed, you'll be redirected to the new ID.
+                <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                  {t("admin.products.productIdEditHint")}
                 </p>
               </div>
 
               {/* Product Name */}
               <div>
-                <label htmlFor="name" className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                  Product Name <span className="text-red-500">*</span>
+                <label htmlFor="name" className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                  {t("admin.products.productName")} <span className="text-red-500">*</span>
                 </label>
                 <Input
                   id="name"
@@ -680,39 +744,43 @@ function EditProductPageContent() {
 
             {/* Description */}
             <div>
-              <label htmlFor="description" className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Description
+              <label htmlFor="description" className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("common.description")}
               </label>
               <RichTextEditor
                 content={formData.description}
                 onChange={(html) => setFormData({ ...formData, description: html })}
-                placeholder="Enter product description... Use the toolbar to format your text."
+                placeholder={t("admin.products.descriptionPlaceholder")}
               />
-              <p className="mt-2 text-xs text-gray-500">
-                Use the toolbar above to format your description with headings, lists, links, images, and more.
+              <p className="mt-2 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.products.descriptionHint")}
               </p>
             </div>
+
+            <ProductInfoTabsEditor value={infoTabs} onChange={setInfoTabs} />
+
+            <BlogFaqEditor items={faqItems} onChange={setFaqItems} />
           </CardContent>
         </Card>
 
         {/* Category & Organization Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Category & Organization</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.categoryOrganization")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Category */}
             <div>
-              <label htmlFor="categoryId" className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Category
+              <label htmlFor="categoryId" className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("products.category")}
               </label>
               <select
                 id="categoryId"
-                className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex h-10 w-full rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value, subcategoryIds: [] })}
               >
-                <option value="">No Category</option>
+                <option value="">{t("products.noCategory")}</option>
                 {categories.filter((cat) => !cat.parentId).map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -723,26 +791,26 @@ function EditProductPageContent() {
 
             {/* Subcategories */}
             <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Subcategories (Optional)
+              <label className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("admin.products.subcategoriesOptional")}
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                Select one or more subcategories for this product
+              <p className="text-xs text-brand-champagne dark:text-white/45 mb-3">
+                {t("admin.products.selectSubcategoriesHint")}
               </p>
-              <div className="max-h-48 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800">
+              <div className="max-h-48 overflow-y-auto border border-brand-champagne/25 dark:border-white/10 rounded-lg p-3 bg-white dark:bg-[#211f1c]">
                 {categories.length === 0 ? (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">No categories available</p>
+                  <p className="text-sm text-brand-champagne dark:text-white/45">{t("admin.products.noCategoriesAvailable")}</p>
                 ) : (
                   (() => {
                     // Filter to only show actual subcategories (categories with parentId)
                     const subcategories = categories.filter((cat) => cat.parentId);
                     return subcategories.length === 0 ? (
-                      <p className="text-sm text-gray-500 dark:text-gray-400">No subcategories available. Create subcategories in the Categories section first.</p>
+                      <p className="text-sm text-brand-champagne dark:text-white/45">{t("admin.products.noSubcategoriesAvailable")}</p>
                     ) : (
                       subcategories.map((category) => (
                         <label
                           key={category.id}
-                          className="flex items-center gap-2 py-2 px-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                          className="flex items-center gap-2 py-2 px-2 rounded cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -760,9 +828,9 @@ function EditProductPageContent() {
                                 });
                               }
                             }}
-                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                            className="h-4 w-4 accent-pink-900"
                           />
-                          <span className="text-sm text-gray-900 dark:text-gray-100">{category.name}</span>
+                          <span className="text-sm text-[#211f1c] dark:text-white">{category.name}</span>
                         </label>
                       ))
                     );
@@ -770,25 +838,25 @@ function EditProductPageContent() {
                 )}
               </div>
               {formData.subcategoryIds.length > 0 && (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  {formData.subcategoryIds.length} subcategor{formData.subcategoryIds.length === 1 ? "y" : "ies"} selected
+                <p className="mt-2 text-xs text-brand-champagne dark:text-white/45">
+                  {t("admin.products.subcategoriesSelected", { count: String(formData.subcategoryIds.length) })}
                 </p>
               )}
             </div>
 
-            {/* Showcasing Sections */}
+            {/* {t("admin.products.showcasingSections")} */}
             <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Showcasing Sections
+              <label className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("admin.products.showcasingSections")}
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                Select which showcasing pages this product should appear on. For colours: keep category CORES, tick a colour tone, and optionally Verniz Gel / Verniz Clássico / BIO Gel for the Cores Gama filter (does not add the product to those brand catalogue pages).
+              <p className="text-xs text-brand-champagne dark:text-white/45 mb-3">
+                {t("admin.products.showcasingSectionsHint")}
               </p>
-              <div className="max-h-48 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800">
+              <div className="max-h-48 overflow-y-auto border border-brand-champagne/25 dark:border-white/10 rounded-lg p-3 bg-white dark:bg-[#211f1c]">
                 {showcasingSections.map((section) => (
                   <label
                     key={section.value}
-                    className="flex items-center gap-2 py-2 px-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                    className="flex items-center gap-2 py-2 px-2 rounded cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -806,15 +874,15 @@ function EditProductPageContent() {
                           });
                         }
                       }}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                      className="h-4 w-4 accent-pink-900"
                     />
-                    <span className="text-sm text-gray-900 dark:text-gray-100">{section.label}</span>
+                    <span className="text-sm text-[#211f1c] dark:text-white">{section.label}</span>
                   </label>
                 ))}
               </div>
               {formData.showcasingSections.length > 0 && (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  {formData.showcasingSections.length} section{formData.showcasingSections.length === 1 ? "" : "s"} selected
+                <p className="mt-2 text-xs text-brand-champagne dark:text-white/45">
+                  {t("admin.products.sectionsSelected", { count: String(formData.showcasingSections.length) })}
                 </p>
               )}
             </div>
@@ -822,9 +890,9 @@ function EditProductPageContent() {
         </Card>
 
         {/* Product Settings Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Product Settings</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.productSettings")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Featured */}
@@ -836,8 +904,8 @@ function EditProductPageContent() {
                 onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
                 className="h-4 w-4"
               />
-              <label htmlFor="featured" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Featured Product
+              <label htmlFor="featured" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                {t("admin.products.featuredProduct")}
               </label>
             </div>
 
@@ -850,27 +918,61 @@ function EditProductPageContent() {
                 className="mt-0.5 h-4 w-4"
               />
               <div>
-                <label htmlFor="hidden" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Hidden from store
+                <label htmlFor="hidden" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                  {t("admin.products.hiddenFromStore")}
                 </label>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Stays in admin and order history. Removed from shop lists, search, and product page.
+                <p className="text-xs text-brand-champagne dark:text-white/45">
+                  {t("admin.products.hiddenFromStoreHintEdit")}
                 </p>
               </div>
             </div>
 
-            {/* Product Tags - Independent checkboxes */}
             <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                Product Tags
+              <label
+                htmlFor="purchaseAccess"
+                className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80"
+              >
+                {t("admin.products.purchaseAccess")}
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                Select tags for this product. Tags work independently and can be combined.
+              <select
+                id="purchaseAccess"
+                value={formData.purchaseAccess}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    purchaseAccess: e.target.value as
+                      | "FOLLOW_CATEGORY"
+                      | "OPEN"
+                      | "REQUIRE_CERTIFICATION",
+                  })
+                }
+                className="h-10 w-full max-w-md rounded-md border border-brand-champagne/25 px-3 dark:border-white/10 dark:bg-white/5"
+              >
+                <option value="FOLLOW_CATEGORY">
+                  {t("admin.products.purchaseAccessFollowCategory")}
+                </option>
+                <option value="OPEN">{t("admin.products.purchaseAccessOpen")}</option>
+                <option value="REQUIRE_CERTIFICATION">
+                  {t("admin.products.purchaseAccessRequireCertification")}
+                </option>
+              </select>
+              <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.products.purchaseAccessHint")}
+              </p>
+            </div>
+
+            {/* {t("admin.products.productTags")} - Independent checkboxes */}
+            <div>
+              <label className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("admin.products.productTags")}
+              </label>
+              <p className="text-xs text-brand-champagne dark:text-white/45 mb-3">
+                {t("admin.products.productTagsHint")}
               </p>
               <div className="space-y-2">
                 <div>
-                  <label htmlFor="stockQuantity" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Stock quantity
+                  <label htmlFor="stockQuantity" className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-1">
+                    {t("admin.products.stockQuantity")}
                   </label>
                   <input
                     type="number"
@@ -878,9 +980,9 @@ function EditProductPageContent() {
                     min={0}
                     value={formData.stockQuantity}
                     onChange={(e) => setFormData({ ...formData, stockQuantity: e.target.value })}
-                    className="h-10 w-32 rounded-md border border-gray-300 px-3 dark:border-gray-600 dark:bg-gray-800"
+                    className="h-10 w-32 rounded-md border border-brand-champagne/25 px-3 dark:border-white/10 dark:bg-white/5"
                   />
-                  <p className="mt-1 text-xs text-gray-500">Also editable on the Stock management page.</p>
+                  <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">{t("admin.products.stockEditableHint")}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -890,8 +992,8 @@ function EditProductPageContent() {
                     onChange={(e) => setFormData({ ...formData, hemaFree: e.target.checked })}
                     className="h-4 w-4"
                   />
-                  <label htmlFor="hemaFree" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    HEMA Free
+                  <label htmlFor="hemaFree" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                    {t("admin.products.hemaFree")}
                   </label>
                 </div>
               </div>
@@ -900,11 +1002,30 @@ function EditProductPageContent() {
         </Card>
 
         {/* Pricing & Discount Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Pricing & Discount</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.pricingDiscount")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div>
+              <label htmlFor="costPrice" className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                {t("admin.financials.costPrice")}
+              </label>
+              <Input
+                id="costPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.costPrice}
+                onChange={(e) => setFormData({ ...formData, costPrice: e.target.value })}
+                placeholder="0.00"
+                className="w-full"
+              />
+              <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.financials.costPriceHint")}
+              </p>
+            </div>
+
             {/* Discount Checkbox */}
             <div className="flex items-center gap-2">
               <input
@@ -914,16 +1035,16 @@ function EditProductPageContent() {
                 onChange={(e) => setFormData({ ...formData, hasDiscount: e.target.checked, discountPrice: e.target.checked ? formData.discountPrice : "" })}
                 className="h-4 w-4"
               />
-              <label htmlFor="hasDiscount" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Has Discount
+              <label htmlFor="hasDiscount" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                {t("admin.products.hasDiscount")}
               </label>
             </div>
 
             {/* Discount Price Field - Only show when discount is enabled */}
             {formData.hasDiscount && (
               <div>
-                <label htmlFor="discountPrice" className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                  Discount Price <span className="text-red-500">*</span>
+                <label htmlFor="discountPrice" className="block text-sm font-medium mb-2 text-[#211f1c] dark:text-white/80">
+                  {t("admin.products.discountPrice")} <span className="text-red-500">*</span>
                 </label>
                 <Input
                   id="discountPrice"
@@ -936,8 +1057,8 @@ function EditProductPageContent() {
                   required={formData.hasDiscount}
                   className="w-full"
                 />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  The discounted price that will be displayed to customers. The original price will be shown as crossed out.
+                <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                  {t("admin.products.discountPriceHint")}
                 </p>
               </div>
             )}
@@ -945,9 +1066,9 @@ function EditProductPageContent() {
         </Card>
 
         {/* Attributes Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Product Attributes</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.productAttributes")}</CardTitle>
           </CardHeader>
           <CardContent>
             {attributes.length > 0 ? (
@@ -955,8 +1076,8 @@ function EditProductPageContent() {
                     {attributes.map((attribute) => {
                       const selectedValues = productAttributes[attribute.category] || [];
                       return (
-                        <div key={attribute.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                          <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 capitalize">
+                        <div key={attribute.id} className="border border-brand-champagne/20 dark:border-white/10 rounded-lg p-4">
+                          <h4 className="text-sm font-semibold text-[#211f1c] dark:text-white mb-3 capitalize">
                             {attribute.category}
                           </h4>
                           <div className="flex flex-wrap gap-2 mb-4">
@@ -968,10 +1089,10 @@ function EditProductPageContent() {
                                   type="button"
                                   onClick={() => handleAttributeToggle(attribute.category, value)}
                                   className={`px-4 py-2 rounded-lg text-sm font-medium border-2 transition-colors ${
-                                    isSelected
-                                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
-                                      : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-blue-300 dark:hover:border-blue-600"
-                                  }`}
+ isSelected
+ ? "border-pink-900 bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca hover:bg-brand-sweet-bianca/70"
+ : "border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 hover:border-pink-900/40 dark:hover:border-brand-sweet-bianca/40"
+ }`}
                                 >
                                   {value}
                                 </button>
@@ -981,14 +1102,14 @@ function EditProductPageContent() {
                           
                           {/* Selected Attributes with Price and Images */}
                           {selectedValues.length > 0 && (
-                            <div className="mt-4 space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+                            <div className="mt-4 space-y-4 border-t border-brand-champagne/15 dark:border-white/10 pt-4">
                               {selectedValues.map((attrValue, idx) => (
                                 <div
                                   key={idx}
-                                  className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 space-y-3"
+                                  className="bg-[#f7f5f2]/80 dark:bg-white/[0.03]/50 rounded-lg p-4 space-y-3"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <h5 className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                    <h5 className="text-sm font-medium text-[#211f1c] dark:text-white">
                                       {attrValue.value}
                                     </h5>
                                     <button
@@ -996,14 +1117,14 @@ function EditProductPageContent() {
                                       onClick={() => handleAttributeToggle(attribute.category, attrValue.value)}
                                       className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs"
                                     >
-                                      Remove
+                                      {t("admin.products.remove")}
                                     </button>
                                   </div>
                                   
                                   {/* Price Input */}
                                   <div>
-                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                      Price {attribute.category.toLowerCase() === 'size' ? <span className="text-red-500">*</span> : '(optional)'}
+                                    <label className="block text-xs font-medium text-[#211f1c] dark:text-white/80 mb-1">
+                                      {t("products.price")} {attribute.category.toLowerCase() === 'size' ? <span className="text-red-500">*</span> : t("admin.products.priceOptional")}
                                     </label>
                                     <Input
                                       type="number"
@@ -1021,15 +1142,15 @@ function EditProductPageContent() {
                                   
                                   {/* Images for this attribute value */}
                                   <div>
-                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                      Images (at least one for sizes)
+                                    <label className="block text-xs font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                                      {t("admin.products.imagesAtLeastOneForSizes")}
                                     </label>
                                     <div className="grid grid-cols-3 gap-2 mb-2">
                                       {attrValue.images && attrValue.images.length > 0 ? (
                                         attrValue.images.map((imgUrl, imgIdx) => (
                                           <div
                                             key={imgIdx}
-                                            className="relative aspect-square rounded-lg overflow-hidden border-2 border-gray-200 dark:border-gray-700"
+                                            className="relative aspect-square rounded-lg overflow-hidden border-2 border-brand-champagne/20 dark:border-white/10"
                                           >
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                             <img
@@ -1050,7 +1171,7 @@ function EditProductPageContent() {
                                         ))
                                       ) : null}
                                       {(!attrValue.images || attrValue.images.length < 10) && (
-                                        <label className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-700">
+                                        <label className="relative aspect-square rounded-lg border-2 border-dashed border-brand-champagne/25 dark:border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 transition-colors bg-brand-sweet-bianca/30 dark:bg-white/10">
                                           <input
                                             type="file"
                                             accept="image/*"
@@ -1060,16 +1181,16 @@ function EditProductPageContent() {
                                             }
                                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                                           />
-                                          <Upload className="h-5 w-5 text-gray-400 dark:text-gray-500 mb-1" />
-                                          <span className="text-xs text-gray-500 dark:text-gray-400 text-center px-1">
-                                            Add Image
+                                          <Upload className="h-5 w-5 text-brand-champagne dark:text-white/40 mb-1" />
+                                          <span className="text-xs text-brand-champagne dark:text-white/45 text-center px-1">
+                                            {t("admin.products.addImage")}
                                           </span>
                                         </label>
                                       )}
                                     </div>
                                     {attrValue.images && attrValue.images.length > 0 && (
-                                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                                        {attrValue.images.length} image{attrValue.images.length !== 1 ? 's' : ''} uploaded
+                                      <p className="text-xs text-brand-champagne dark:text-white/45">
+                                        {t("admin.products.imagesUploaded", { count: String(attrValue.images.length) })}
                                       </p>
                                     )}
                                   </div>
@@ -1082,27 +1203,27 @@ function EditProductPageContent() {
                     })}
                   </div>
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                No attributes available. Please add attributes in the Attributes section.
+              <p className="text-sm text-brand-champagne dark:text-white/45">
+                {t("admin.products.noAttributesAvailable")}
               </p>
             )}
           </CardContent>
         </Card>
 
         {/* Media Section */}
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle className="text-xl">Product Media</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.products.productMedia")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              These images will appear for all product attributes. Attribute-specific images (set above) will appear first, followed by these backup images. Use the arrows to change order — position 1 is the main storefront image.
+            <p className="text-sm text-brand-champagne dark:text-white/50 mb-4">
+              {t("admin.products.productMediaHintEdit")}
             </p>
             <div className="grid grid-cols-3 gap-4 mb-4">
                   {images.map((image, index) => (
                       <div
                         key={`${image.url}-${index}`}
-                        className="relative aspect-square rounded-lg overflow-hidden border-2 border-gray-200 dark:border-gray-700"
+                        className="relative aspect-square rounded-lg overflow-hidden border-2 border-brand-champagne/20 dark:border-white/10"
                       >
                         {image.type === 'video' ? (
                           <video
@@ -1116,19 +1237,19 @@ function EditProductPageContent() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={image.url}
-                            alt={`Product image ${index + 1}`}
+                            alt={t("admin.products.productImageAlt", { n: String(index + 1) })}
                             className="absolute inset-0 h-full w-full object-cover"
                           />
                         )}
                         <span className="absolute top-2 left-2 z-10 min-w-6 h-6 px-1.5 bg-black/70 text-white text-xs font-medium rounded-full flex items-center justify-center">
                           {index + 1}
-                          {index === 0 ? " · main" : ""}
+                          {index === 0 ? t("admin.products.mainBadge") : ""}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleImageRemove(index)}
                           className="absolute top-2 right-2 z-10 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors"
-                          aria-label={`Remove image ${index + 1}`}
+                          aria-label={t("admin.products.removeImageAria", { n: String(index + 1) })}
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -1139,7 +1260,7 @@ function EditProductPageContent() {
                               onClick={() => handleImageMove(index, -1)}
                               disabled={index === 0}
                               className="w-7 h-7 bg-black/60 text-white rounded-full flex items-center justify-center hover:bg-black/80 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                              aria-label={`Move image ${index + 1} earlier`}
+                              aria-label={t("admin.products.moveImageEarlierAria", { n: String(index + 1) })}
                             >
                               <ChevronLeft className="h-4 w-4" />
                             </button>
@@ -1148,7 +1269,7 @@ function EditProductPageContent() {
                               onClick={() => handleImageMove(index, 1)}
                               disabled={index === images.length - 1}
                               className="w-7 h-7 bg-black/60 text-white rounded-full flex items-center justify-center hover:bg-black/80 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                              aria-label={`Move image ${index + 1} later`}
+                              aria-label={t("admin.products.moveImageLaterAria", { n: String(index + 1) })}
                             >
                               <ChevronRight className="h-4 w-4" />
                             </button>
@@ -1156,7 +1277,7 @@ function EditProductPageContent() {
                         )}
                         {image.type === 'video' && (
                           <div className="absolute bottom-10 left-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-                            Video
+                            {t("admin.products.video")}
                           </div>
                         )}
                       </div>
@@ -1165,7 +1286,7 @@ function EditProductPageContent() {
                       <div
                         onDrop={handleDrop}
                         onDragOver={handleDragOver}
-                        className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-700"
+                        className="relative aspect-square rounded-lg border-2 border-dashed border-brand-champagne/25 dark:border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 transition-colors bg-brand-sweet-bianca/30 dark:bg-white/10"
                       >
                         <input
                           type="file"
@@ -1174,57 +1295,65 @@ function EditProductPageContent() {
                           onChange={handleImageUpload}
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                         />
-                        <Upload className="h-8 w-8 text-gray-400 dark:text-gray-500 mb-2" />
-                        <p className="text-xs text-gray-500 dark:text-gray-400 text-center px-2">
-                          Drop your images here or select click to browse
+                        <Upload className="h-8 w-8 text-brand-champagne dark:text-white/40 mb-2" />
+                        <p className="text-xs text-brand-champagne dark:text-white/45 text-center px-2">
+                          {t("admin.products.dropImages")}
                         </p>
                       </div>
                   )}
                 </div>
-            <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-              Images and videos are optional. Pay attention to the quality of the media you add, comply with the background color standards. Media must be in certain dimensions. Notice that the product shows all the details. The first image/video will be displayed initially, and on hover it will fade to the next media item. Reorder with the arrows, then click Update Product to save.
+            <p className="mt-4 text-xs text-brand-champagne dark:text-white/45">
+              {t("admin.products.mediaGuidelinesEdit")}
             </p>
             {images.length > 0 && (
-              <p className="mt-2 text-xs font-medium text-gray-700 dark:text-gray-300">
-                {images.length} media file{images.length !== 1 ? 's' : ''} uploaded
+              <p className="mt-2 text-xs font-medium text-[#211f1c] dark:text-white/80">
+                {t("admin.products.mediaFilesUploaded", { count: String(images.length) })}
               </p>
             )}
           </CardContent>
         </Card>
 
-        {/* Action Buttons */}
-        <div className="flex flex-row gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-          <Button
-            type="submit"
-            disabled={isLoading}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium"
-          >
-            {isLoading ? "Updating..." : "Update Product"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => router.back()}
-            className="flex-1 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 font-medium"
-          >
-            Cancel
-          </Button>
+        {/* Sticky action bar — always visible while scrolling */}
+        <div className="sticky bottom-0 z-30 -mx-4 mt-2 border-t border-brand-champagne/20 bg-[#f7f5f2]/95 px-4 py-3 backdrop-blur-md dark:border-white/10 dark:bg-[#171614]/95 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="mx-auto flex max-w-[1600px] flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={goBackToProducts}
+              disabled={isLoading}
+              className="sm:min-w-[8rem]"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="bg-pink-900 text-white hover:bg-brand-black dark:bg-pink-900 dark:text-white dark:hover:bg-brand-sweet-bianca dark:hover:text-brand-black sm:min-w-[10rem]"
+            >
+              {isLoading ? t("common.updating") : t("admin.products.updateProduct")}
+            </Button>
+          </div>
         </div>
       </form>
     </div>
   );
 }
 
+function EditProductLoadingFallback() {
+  const { t } = useLanguage();
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-brand-champagne/25 border-t-pink-900 mx-auto"></div>
+        <p className="mt-4 text-sm text-brand-champagne dark:text-white/50">{t("common.loading")}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function EditProductPage() {
   return (
-    <Suspense fallback={
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-          <p className="mt-4 text-sm text-gray-600">Loading...</p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<EditProductLoadingFallback />}>
       <EditProductPageContent />
     </Suspense>
   );

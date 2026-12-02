@@ -54,6 +54,7 @@ interface TrainingProgram {
   price: number;
   image: string | null;
   openBooking?: boolean;
+  curriculumLabel?: "DAYS" | "CONTENTS";
   sessions: TrainingSession[];
   includedProducts?: IncludedProduct[];
 }
@@ -409,7 +410,11 @@ export default function TrainingProgramDetailClient() {
 
               {sortedDays.length > 0 && (
                 <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                  <h2 className="mb-4 font-display text-xl font-normal tracking-tight text-brand-black">Dias de Formação</h2>
+                  <h2 className="mb-4 font-display text-xl font-normal tracking-tight text-brand-black">
+                    {program.curriculumLabel === "CONTENTS"
+                      ? t("training.curriculumContentsTitle")
+                      : t("training.curriculumDaysTitle")}
+                  </h2>
                   <div className="space-y-4">
                     {sortedDays.map((trainingDay, idx) => (
                       <div
@@ -418,7 +423,13 @@ export default function TrainingProgramDetailClient() {
                       >
                         <div className="mb-2 flex flex-wrap items-center gap-3">
                           <span className="rounded-full bg-brand-champagne/20 px-3 py-1 text-xs font-semibold text-brand-black">
-                            Dia {trainingDay.day}
+                            {program.curriculumLabel === "CONTENTS"
+                              ? t("training.curriculumContentLabel", {
+                                  n: String(trainingDay.day),
+                                })
+                              : t("training.curriculumDayLabel", {
+                                  n: String(trainingDay.day),
+                                })}
                           </span>
                           <span className="text-sm text-gray-700">{trainingDay.hours || 0}h</span>
                         </div>
@@ -527,10 +538,12 @@ export default function TrainingProgramDetailClient() {
                       className="mb-4 inline-flex items-center gap-2"
                     >
                       <ArrowLeft className="h-4 w-4" />
-                      Voltar ao calendário
+                      {t("training.backToCalendar")}
                     </Button>
 
-                    <h3 className="text-base font-semibold text-brand-black">Selecione uma Data e Hora</h3>
+                    <h3 className="text-base font-semibold text-brand-black">
+                      {t("training.selectDateAndTime")}
+                    </h3>
                     <p className="mb-4 text-sm text-gray-600">
                       {sessionsForDate[0] ? formatDate(sessionsForDate[0].startDate) : ""}
                     </p>
@@ -595,14 +608,14 @@ export default function TrainingProgramDetailClient() {
           price={program.price}
           startLabel={
             pendingOpenDate
-              ? formatDateKeyLabel(pendingOpenDate)
+              ? `${t("training.openBookingStartDate")}: ${formatDateKeyLabel(pendingOpenDate)}`
               : pendingSession
                 ? formatTime(pendingSession.startDate)
                 : ""
           }
           endLabel={
             pendingOpenDate
-              ? t("training.online")
+              ? ""
               : pendingSession
                 ? formatTime(pendingSession.endDate)
                 : ""
@@ -612,6 +625,7 @@ export default function TrainingProgramDetailClient() {
               ? t("training.online")
               : pendingSession?.location || null
           }
+          dateOnly={Boolean(pendingOpenDate)}
         />
       )}
     </main>

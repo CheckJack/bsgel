@@ -23,7 +23,7 @@ export function NewsSplitHero({ main, side }: NewsSplitHeroProps) {
         {main.image ? (
           <BlogNewsImage
             src={main.image}
-            alt={main.title}
+            alt={main.imageAlt?.trim() || main.title}
             fill
             className="object-cover opacity-90 transition-transform duration-700 group-hover:scale-[1.03]"
             sizes="(max-width: 1024px) 100vw, 66vw"
@@ -79,7 +79,7 @@ export function NewsSplitHero({ main, side }: NewsSplitHeroProps) {
                 <div className="relative size-20 shrink-0 overflow-hidden bg-brand-sweet-bianca sm:size-24">
                   <BlogNewsImage
                     src={post.image}
-                    alt={post.title}
+                    alt={post.imageAlt?.trim() || post.title}
                     fill
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     sizes="96px"

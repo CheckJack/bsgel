@@ -7,41 +7,101 @@ import { Select } from "@/components/ui/select";
 import { ShopPriceRangeSlider } from "@/components/shop/shop-price-range-slider";
 import { useLanguage } from "@/contexts/language-context";
 import type { ShopFiltersState } from "@/hooks/use-shop-filters";
+import { cn } from "@/lib/utils";
 
 type ShopFiltersToolbarProps = {
   filters: ShopFiltersState;
   className?: string;
   hasActiveFilters?: boolean;
+  /** Filled button so filters stay easy to spot in dense grids. */
+  prominent?: boolean;
+  /**
+   * Responsive sticky filters:
+   * - mobile + tablet (< lg): bottom FAB with safe-area (never fights the header)
+   * - desktop (lg+): sticky under header inside a `relative` parent wrapping the list
+   */
+  sticky?: boolean;
 };
 
-export function ShopFiltersToolbar({ filters, className, hasActiveFilters }: ShopFiltersToolbarProps) {
+export function ShopFiltersToolbar({
+  filters,
+  className,
+  hasActiveFilters,
+  prominent = false,
+  sticky = false,
+}: ShopFiltersToolbarProps) {
   const { t } = useLanguage();
   const active = hasActiveFilters ?? filters.hasActiveFilters;
+  const emphasize = prominent || sticky;
+  const open = filters.showFilters;
 
-  return (
-    <div className={className ?? "flex items-center gap-2 sm:gap-3"}>
-      <Button
-        variant="outline"
-        onClick={() => filters.setShowFilters(!filters.showFilters)}
-        className="flex items-center gap-2"
-      >
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-          />
-        </svg>
-        {t("shop.filters")}
-        {active && (
-          <span className="ml-1 rounded-full bg-brand-champagne px-2 py-0.5 text-xs font-light text-brand-white">
-            {filters.activeFilterCount || 1}
-          </span>
-        )}
-      </Button>
-    </div>
+  const button = (
+    <Button
+      variant={emphasize ? "default" : "outline"}
+      size="default"
+      onClick={() => filters.setShowFilters(!filters.showFilters)}
+      className={cn(
+        "flex shrink-0 items-center gap-2 font-normal",
+        emphasize && "px-4 shadow-sm"
+      )}
+      aria-expanded={open}
+      aria-controls="shop-filters-drawer"
+    >
+      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.75}
+          d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+        />
+      </svg>
+      {t("shop.filters")}
+      {active && (
+        <span
+          className={cn(
+            "ml-1 rounded-full px-2 py-0.5 text-xs font-light",
+            emphasize
+              ? "bg-brand-white/20 text-brand-white"
+              : "bg-brand-champagne text-brand-white"
+          )}
+        >
+          {filters.activeFilterCount || 1}
+        </span>
+      )}
+    </Button>
   );
+
+  if (sticky) {
+    return (
+      <>
+        {/* Desktop: sticky rail inside relative parent (title + product list) */}
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-0 bottom-0 z-30 hidden lg:block",
+            className
+          )}
+        >
+          <div className="pointer-events-auto sticky top-[calc(var(--site-header-height,113px)+0.75rem)] flex justify-start">
+            {button}
+          </div>
+        </div>
+
+        {/* Mobile + tablet: bottom-left FAB — keeps clear of chat widget (bottom-right) */}
+        <div
+          className={cn(
+            "fixed z-[110] lg:hidden",
+            "left-4 bottom-[max(1rem,env(safe-area-inset-bottom))]",
+            "sm:left-6",
+            open && "invisible pointer-events-none"
+          )}
+        >
+          {button}
+        </div>
+      </>
+    );
+  }
+
+  return <div className={className ?? "flex items-center gap-2 sm:gap-3"}>{button}</div>;
 }
 
 type ShopSortRowProps = {
@@ -194,6 +254,10 @@ export function ShopFiltersDrawer({ filters, children, activeFilterTags, onClear
         aria-label={t("common.close")}
       />
       <div
+        id="shop-filters-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("shop.filters")}
         className={[
           "absolute left-0 top-0 flex h-full w-full flex-col bg-brand-white shadow-xl",
           // Desktop: side panel; mobile: full width

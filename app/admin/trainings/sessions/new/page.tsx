@@ -150,25 +150,26 @@ export default function NewSessionPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+      <div className="mb-6 border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
           Create Training Session
         </h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Trainings{" "}
-          <span className="mx-2">&gt;</span> Sessions <span className="mx-2">&gt;</span> New
-        </div>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          New training session
+        </p>
       </div>
 
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Program */}
             <div>
               <label
                 htmlFor="programId"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Training Program <span className="text-red-500">*</span>
               </label>
@@ -177,7 +178,7 @@ export default function NewSessionPage() {
                 required
                 value={formData.programId}
                 onChange={(e) => handleProgramChange(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="">Select a program</option>
                 {programs.map((program) => (
@@ -187,7 +188,7 @@ export default function NewSessionPage() {
                 ))}
               </select>
               {selectedProgram && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-xs text-brand-champagne dark:text-brand-champagne">
                   {selectedProgram.days && Array.isArray(selectedProgram.days) && selectedProgram.days.length > 0
                     ? `${selectedProgram.days.length} day${selectedProgram.days.length !== 1 ? "s" : ""} training program`
                     : "Training program selected"}
@@ -199,7 +200,7 @@ export default function NewSessionPage() {
             <div>
               <label
                 htmlFor="startDate"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Start Date & Time <span className="text-red-500">*</span>
               </label>
@@ -209,10 +210,10 @@ export default function NewSessionPage() {
                 required
                 value={toLocalDateTimeInput(formData.startDate)}
                 onChange={(e) => handleStartDateChange(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               />
               {selectedProgram && formData.startDate && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-xs text-brand-champagne dark:text-brand-champagne">
                   End date will be automatically calculated based on the training program duration
                 </p>
               )}
@@ -222,7 +223,7 @@ export default function NewSessionPage() {
             <div>
               <label
                 htmlFor="endDate"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 End Date & Time <span className="text-red-500">*</span>
               </label>
@@ -232,7 +233,7 @@ export default function NewSessionPage() {
                 required
                 value={toLocalDateTimeInput(formData.endDate)}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               />
             </div>
 
@@ -240,7 +241,7 @@ export default function NewSessionPage() {
             <div>
               <label
                 htmlFor="format"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Format <span className="text-red-500">*</span>
               </label>
@@ -249,7 +250,7 @@ export default function NewSessionPage() {
                 required
                 value={formData.format}
                 onChange={(e) => setFormData({ ...formData, format: e.target.value as "ONLINE" | "PRESENTIAL" | "HYBRID" })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="PRESENTIAL">Presential (In-Person)</option>
                 <option value="ONLINE">Online</option>
@@ -261,7 +262,7 @@ export default function NewSessionPage() {
             <div>
               <label
                 htmlFor="location"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Location
               </label>
@@ -270,7 +271,7 @@ export default function NewSessionPage() {
                 id="location"
                 value={formData.location}
                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 placeholder="e.g., London Training Center"
               />
             </div>
@@ -279,7 +280,7 @@ export default function NewSessionPage() {
             <div>
               <label
                 htmlFor="maxParticipants"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Maximum Participants <span className="text-red-500">*</span>
               </label>
@@ -290,7 +291,7 @@ export default function NewSessionPage() {
                 min="1"
                 value={formData.maxParticipants}
                 onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               />
             </div>
 
@@ -301,11 +302,11 @@ export default function NewSessionPage() {
                 id="isActive"
                 checked={formData.isActive}
                 onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                className="w-4 h-4 text-pink-900 border-brand-champagne/40 rounded focus:ring-brand-sweet-bianca/80"
               />
               <label
                 htmlFor="isActive"
-                className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                className="text-sm font-medium text-[#211f1c] dark:text-white/80"
               >
                 Active (visible to users)
               </label>
@@ -321,7 +322,7 @@ export default function NewSessionPage() {
               </Link>
               <Button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-700"
+                className="bg-brand-black text-white hover:bg-pink-900"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (

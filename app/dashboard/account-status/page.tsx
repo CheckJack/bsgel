@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +20,8 @@ import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
 import { ChangeCertificationModal } from "@/components/dashboard/change-certification-modal";
 import { WarningModal } from "@/components/dashboard/warning-modal";
+
+const CERT_UPLOAD_OPEN_KEY = "bsgel:cert-upload-open";
 
 type AccountStatusPayload = {
   type: "professional" | "final_client" | "customer";
@@ -47,33 +49,75 @@ export default function AccountStatusPage() {
   const [certificationId, setCertificationId] = useState<string | null>(null);
   const [isChangeOpen, setIsChangeOpen] = useState(false);
   const [isWarningOpen, setIsWarningOpen] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const userId = session?.user?.id;
 
-  const loadStatus = async () => {
+  // Restore upload modal after Android remount (camera / file picker).
+  useEffect(() => {
     try {
-      setIsLoading(true);
+      if (sessionStorage.getItem(CERT_UPLOAD_OPEN_KEY) === "1") {
+        setIsChangeOpen(true);
+      }
+    } catch {
+      /* private mode */
+    }
+  }, []);
+
+  const persistUploadOpen = (open: boolean) => {
+    try {
+      if (open) sessionStorage.setItem(CERT_UPLOAD_OPEN_KEY, "1");
+      else sessionStorage.removeItem(CERT_UPLOAD_OPEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const openChangeModal = () => {
+    persistUploadOpen(true);
+    setIsChangeOpen(true);
+  };
+
+  const closeChangeModal = () => {
+    persistUploadOpen(false);
+    setIsChangeOpen(false);
+  };
+
+  const loadStatus = async (opts?: { silent?: boolean }) => {
+    const silent = Boolean(opts?.silent);
+    try {
+      // Never blank the page on silent refresh — that unmounts the upload modal on Android.
+      if (!silent) setIsLoading(true);
       const res = await fetch("/api/users/profile");
       if (!res.ok) {
-        toast(t("clientPanel.dashboard.accountStatusPage.loadFailed"), "error");
+        if (!silent) {
+          toast(t("clientPanel.dashboard.accountStatusPage.loadFailed"), "error");
+        }
         return;
       }
       const data = await res.json();
       setAccountStatus(data.user?.accountStatus || null);
       setCertificationId(data.user?.certificationId || null);
+      hasLoadedRef.current = true;
     } catch {
-      toast(t("clientPanel.dashboard.accountStatusPage.loadFailed"), "error");
+      if (!silent) {
+        toast(t("clientPanel.dashboard.accountStatusPage.loadFailed"), "error");
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     if (authStatus === "unauthenticated") {
       router.push("/login?callbackUrl=/dashboard/account-status");
-    } else if (session) {
-      void loadStatus();
+      return;
     }
+    if (authStatus === "authenticated" && userId) {
+      void loadStatus({ silent: hasLoadedRef.current });
+    }
+    // Depend on stable user id — not the whole session object (refetch on focus would remount UI).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, authStatus, router]);
+  }, [userId, authStatus, router]);
 
   const formatDate = (value?: string | null) => {
     if (!value) return "—";
@@ -124,15 +168,42 @@ export default function AccountStatusPage() {
       setIsWarningOpen(true);
       return;
     }
-    setIsChangeOpen(true);
+    openChangeModal();
   };
 
   const onUploadSuccess = () => {
+    persistUploadOpen(false);
     toast(t("clientPanel.dashboard.accountStatusPage.submittedSuccess"), "success");
-    void loadStatus();
+    void loadStatus({ silent: true });
   };
 
-  if (authStatus === "loading" || isLoading) {
+  const uploadButtons = accountStatus ? (
+    <div className="flex flex-wrap gap-3">
+      {(accountStatus.isRejected ||
+        accountStatus.type === "customer" ||
+        accountStatus.type === "final_client") &&
+        !accountStatus.isPending &&
+        !accountStatus.isApproved && (
+          <Button type="button" onClick={openUploadFlow} className="gap-2">
+            <Upload className="h-4 w-4" />
+            {accountStatus.isRejected
+              ? t("clientPanel.dashboard.accountStatusPage.reupload")
+              : t("clientPanel.dashboard.accountStatusPage.submitProfessional")}
+          </Button>
+        )}
+      {(accountStatus.isPending || accountStatus.isApproved) && (
+        <Button type="button" variant="outline" onClick={openUploadFlow} className="gap-2">
+          <Upload className="h-4 w-4" />
+          {accountStatus.isApproved
+            ? t("clientPanel.dashboard.accountStatusPage.changeCertification")
+            : t("clientPanel.dashboard.accountStatusPage.reupload")}
+        </Button>
+      )}
+    </div>
+  ) : null;
+
+  // Only block the whole page on the first load — keep modal mounted on later refreshes.
+  if (authStatus === "loading" || (isLoading && !accountStatus)) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-brand-black/30" />
@@ -266,6 +337,9 @@ export default function AccountStatusPage() {
         </div>
       </section>
 
+      {/* Above timeline so iPhone Safari toolbar does not cover the CTA */}
+      {uploadButtons}
+
       <section className="border border-black/10 bg-white p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-2">
           <Shield className="h-4 w-4 text-brand-black/50" />
@@ -312,40 +386,20 @@ export default function AccountStatusPage() {
         </ol>
       </section>
 
-      <div className="flex flex-wrap gap-3">
-        {(accountStatus.isRejected ||
-          accountStatus.type === "customer" ||
-          accountStatus.type === "final_client") &&
-          !accountStatus.isPending &&
-          !accountStatus.isApproved && (
-            <Button type="button" onClick={openUploadFlow} className="gap-2">
-              <Upload className="h-4 w-4" />
-              {accountStatus.isRejected
-                ? t("clientPanel.dashboard.accountStatusPage.reupload")
-                : t("clientPanel.dashboard.accountStatusPage.submitProfessional")}
-            </Button>
-          )}
-        {(accountStatus.isPending || accountStatus.isApproved) && (
-          <Button type="button" variant="outline" onClick={openUploadFlow} className="gap-2">
-            <Upload className="h-4 w-4" />
-            {accountStatus.isApproved
-              ? t("clientPanel.dashboard.accountStatusPage.changeCertification")
-              : t("clientPanel.dashboard.accountStatusPage.reupload")}
-          </Button>
-        )}
-      </div>
-
       <WarningModal
         isOpen={isWarningOpen}
         onClose={() => setIsWarningOpen(false)}
-        onConfirm={() => setIsChangeOpen(true)}
+        onConfirm={() => {
+          setIsWarningOpen(false);
+          openChangeModal();
+        }}
         title={t("clientPanel.dashboard.warningModal.changeCertificationTitle")}
         message={t("clientPanel.dashboard.warningModal.changeCertificationMessage")}
       />
 
       <ChangeCertificationModal
         isOpen={isChangeOpen}
-        onClose={() => setIsChangeOpen(false)}
+        onClose={closeChangeModal}
         onSuccess={onUploadSuccess}
         currentCertificationId={certificationId}
       />

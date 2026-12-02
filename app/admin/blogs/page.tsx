@@ -18,9 +18,17 @@ import {
   Eye,
   Download,
   ArrowUpDown,
+  Mail,
 } from "lucide-react";
 import { toast, handleApiError, showLoadingToast, closeLoadingToast } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
+import { BlogNewsletterDialog } from "@/components/admin/blog-newsletter-dialog";
 
 interface Blog {
   id: string;
@@ -31,21 +39,33 @@ interface Blog {
   image: string | null;
   author: string | null;
   publishedAt: string | null;
+  scheduledFor?: string | null;
   createdAt: string;
   updatedAt: string;
   assignedReviewerId?: string | null;
 }
 
-function getBlogStatusLabel(status: string, translate: (key: string) => string): string {
-  if (status === "PUBLISHED") return translate("admin.blogs.published");
+function isScheduledBlog(blog: Blog): boolean {
+  if (blog.status === "PUBLISHED" || !blog.scheduledFor) return false;
+  const when = new Date(blog.scheduledFor).getTime();
+  return !Number.isNaN(when) && when > Date.now();
+}
+
+function getBlogStatusLabel(
+  blog: Blog,
+  translate: (key: string) => string
+): string {
+  if (blog.status === "PUBLISHED") return translate("admin.blogs.published");
+  if (isScheduledBlog(blog)) return translate("admin.blogs.scheduled");
   if (
-    status === "PENDING_REVIEW" ||
-    status === "APPROVED" ||
-    status === "REJECTED"
+    blog.status === "PENDING_REVIEW" ||
+    blog.status === "APPROVED" ||
+    blog.status === "REJECTED" ||
+    blog.status === "DRAFT"
   ) {
     return translate("admin.blogs.draft");
   }
-  return status === "DRAFT" ? translate("admin.blogs.draft") : status;
+  return blog.status;
 }
 
 function isPublishedStatus(status: string): boolean {
@@ -75,6 +95,10 @@ function AdminBlogsPageContent() {
   const [isDuplicating, setIsDuplicating] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [newsletterBlog, setNewsletterBlog] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
 
   useEffect(() => {
     fetchBlogs();
@@ -420,41 +444,52 @@ function AdminBlogsPageContent() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 min-h-screen">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("admin.blogs.title")}</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Pages{" "}
-          <span className="mx-2">&gt;</span> Blog Posts
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.blogs.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("marketing.title")} · {t("sidebar.blogs")}
+          </p>
         </div>
+        <Link href="/admin/blogs/new" className="flex-shrink-0">
+          <Button className="w-full bg-brand-black text-white hover:bg-pink-900 sm:w-auto">
+            <Plus className="mr-2 h-4 w-4" />
+            {t("admin.blogs.addNew")}
+          </Button>
+        </Link>
       </div>
 
       {/* Bulk Actions Bar */}
       {selectedBlogs.size > 0 && (
-        <Card className="mb-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+        <Card className="mb-4 border-brand-champagne/20 bg-brand-sweet-bianca/40 dark:border-brand-sweet-bianca/20 dark:bg-brand-sweet-bianca/10">
           <CardContent className="p-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="text-sm text-gray-700 dark:text-gray-300">
+              <div className="text-sm text-[#211f1c] dark:text-white/80">
                 <span className="font-medium">{selectedBlogs.size}</span> blog post(s) selected
               </div>
               <div className="flex gap-2 flex-wrap">
                 <Button
                   onClick={() => handleBulkStatusChange("PUBLISHED")}
-                  className="bg-green-600 hover:bg-green-700"
+                  className="bg-brand-black text-white hover:bg-pink-900"
                   disabled={isBulkUpdating || isBulkDeleting}
                 >
                   {isBulkUpdating ? t("common.updating") : t("admin.blogs.publishSelected")}
                 </Button>
                 <Button
                   onClick={() => handleBulkStatusChange("DRAFT")}
-                  className="bg-yellow-600 hover:bg-yellow-700"
+                  variant="outline"
                   disabled={isBulkUpdating || isBulkDeleting}
                 >
                   {isBulkUpdating ? t("common.updating") : t("admin.blogs.draftSelected")}
@@ -480,29 +515,29 @@ function AdminBlogsPageContent() {
       )}
 
       {/* Search and Filter Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 bg-white dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
             {/* Left side: Entries and Bulk Action */}
             <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
               {/* Entries Dropdown */}
               <div className="flex items-center gap-2">
-                <label className="text-sm text-gray-600 dark:text-gray-400">Showing</label>
+                <label className="text-sm text-brand-champagne-dark/80 dark:text-white/50">Showing</label>
                 <select
                   value={entriesPerPage}
                   onChange={(e) => {
                     setEntriesPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer appearance-none pr-8"
+                  className="border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 cursor-pointer appearance-none pr-8"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-                <ChevronDown className="h-4 w-4 text-gray-400 dark:text-gray-500 -ml-6 pointer-events-none" />
-                <label className="text-sm text-gray-600 dark:text-gray-400">entries</label>
+                <ChevronDown className="h-4 w-4 text-brand-champagne dark:text-white/40 -ml-6 pointer-events-none" />
+                <label className="text-sm text-brand-champagne-dark/80 dark:text-white/50">entries</label>
               </div>
             </div>
 
@@ -512,7 +547,7 @@ function AdminBlogsPageContent() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="">All Status</option>
                 <option value="DRAFT">Draft</option>
@@ -522,7 +557,7 @@ function AdminBlogsPageContent() {
               {/* Search Bar */}
               <div className="flex-1">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                   <input
                     type="text"
                     placeholder={t("admin.blogs.searchPlaceholder")}
@@ -540,12 +575,11 @@ function AdminBlogsPageContent() {
                       const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
                       router.replace(newUrl, { scroll: false });
                     }}
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                    className="w-full rounded-lg border border-brand-champagne/25 bg-white py-2 pl-10 pr-4 text-sm text-[#211f1c] placeholder:text-brand-champagne/70 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-white/35"
                   />
                 </div>
               </div>
 
-              {/* Export Button */}
               <Button
                 onClick={handleExport}
                 variant="outline"
@@ -555,27 +589,19 @@ function AdminBlogsPageContent() {
                 <Download className="h-4 w-4" />
                 {isExporting ? t("common.exporting") : t("common.export")}
               </Button>
-
-              {/* Add New Button */}
-              <Link href="/admin/blogs/new" className="flex-shrink-0">
-                <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  Add new
-                </Button>
-              </Link>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Blog Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <tr className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.03]">
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                     <input
                       type="checkbox"
                       checked={
@@ -583,17 +609,19 @@ function AdminBlogsPageContent() {
                         paginatedBlogs.every((b) => selectedBlogs.has(b.id))
                       }
                       onChange={handleSelectAll}
-                      className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 bg-white dark:bg-gray-800"
+                      className="rounded border-brand-champagne/40 text-pink-900 focus:ring-brand-sweet-bianca/80 dark:border-white/20 dark:bg-white/5"
                     />
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                     Blog Post
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
                     Author
                   </th>
                   <th
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80 cursor-pointer"
                     onClick={() => handleSort("status")}
                   >
                     <div className="flex items-center gap-1">
@@ -602,7 +630,7 @@ function AdminBlogsPageContent() {
                     </div>
                   </th>
                   <th
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80 cursor-pointer`}
                     onClick={() => handleSort("publishedAt")}
                   >
                     <div className="flex items-center gap-1">
@@ -611,7 +639,7 @@ function AdminBlogsPageContent() {
                     </div>
                   </th>
                   <th
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80 cursor-pointer`}
                     onClick={() => handleSort("createdAt")}
                   >
                     <div className="flex items-center gap-1">
@@ -619,23 +647,25 @@ function AdminBlogsPageContent() {
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th
+                    className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {paginatedBlogs.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
-                      className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
+                      className="px-6 py-12 text-center text-brand-champagne dark:text-white/45"
                     >
                       <div className="flex flex-col items-center gap-2">
-                        <FileText className="h-12 w-12 text-gray-400 dark:text-gray-500" />
+                        <FileText className="h-12 w-12 text-brand-champagne dark:text-white/40" />
                         <p>No blog posts found</p>
                         <Link href="/admin/blogs/new">
-                          <Button className="mt-2 bg-blue-600 hover:bg-blue-700">
+                          <Button className="mt-2 bg-brand-black text-white hover:bg-pink-900">
                             Create your first blog post
                           </Button>
                         </Link>
@@ -647,7 +677,7 @@ function AdminBlogsPageContent() {
                     <tr
                       key={blog.id}
                       onClick={() => handleRowClick(blog.id)}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                      className="transition-colors cursor-pointer"
                     >
                       {/* Checkbox */}
                       <td
@@ -659,14 +689,14 @@ function AdminBlogsPageContent() {
                           checked={selectedBlogs.has(blog.id)}
                           onChange={() => handleSelectBlog(blog.id)}
                           onClick={(e) => e.stopPropagation()}
-                          className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 bg-white dark:bg-gray-800 cursor-pointer"
+                          className="rounded border-brand-champagne/40 text-pink-900 focus:ring-brand-sweet-bianca/80 dark:border-white/20 dark:bg-white/5 cursor-pointer"
                         />
                       </td>
 
                       {/* Blog Column */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0">
+                          <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-[#f7f5f2] dark:bg-white/10 flex-shrink-0">
                             {blog.image ? (
                               <Image
                                 src={blog.image}
@@ -676,17 +706,17 @@ function AdminBlogsPageContent() {
                                 unoptimized
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-gray-500">
+                              <div className="w-full h-full flex items-center justify-center text-brand-champagne dark:text-white/40">
                                 <FileText className="h-6 w-6" />
                               </div>
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-xs">
+                            <p className="text-sm font-medium text-[#211f1c] dark:text-white truncate max-w-xs">
                               {blog.title}
                             </p>
                             {blog.excerpt && (
-                              <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs mt-1">
+                              <p className="text-xs text-brand-champagne dark:text-white/45 truncate max-w-xs mt-1">
                                 {blog.excerpt}
                               </p>
                             )}
@@ -695,8 +725,8 @@ function AdminBlogsPageContent() {
                       </td>
 
                       {/* Author */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                        <span className="text-sm text-[#211f1c] dark:text-white">
                           {blog.author || "N/A"}
                         </span>
                       </td>
@@ -706,87 +736,84 @@ function AdminBlogsPageContent() {
                         <span
                           className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
                             isPublishedStatus(blog.status)
-                              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-                              : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300"
+                              ? "bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca"
+                              : isScheduledBlog(blog)
+                                ? "bg-sky-100 text-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
+                                : "bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
                           }`}
                         >
-                          {getBlogStatusLabel(blog.status, t)}
+                          {getBlogStatusLabel(blog, t)}
                         </span>
                       </td>
 
                       {/* Published Date */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                        <span className="text-sm text-[#211f1c] dark:text-white">
                           {formatDate(blog.publishedAt)}
                         </span>
                       </td>
 
                       {/* Created Date */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
+                        <span className="text-sm text-[#211f1c] dark:text-white">
                           {formatDate(blog.createdAt)}
                         </span>
                       </td>
 
                       {/* Actions */}
                       <td
-                        className="px-6 py-4 whitespace-nowrap"
+                        className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center gap-2">
-                          {isPublishedStatus(blog.status) && (
-                            <Link
-                              href={`/blog/${blog.slug}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                                title={t("admin.blogs.viewPost")}
-                              >
-                                <Eye className="h-3 w-3" />
-                              </Button>
-                            </Link>
-                          )}
-                          <Link href={`/admin/blogs/${blog.id}`}>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-xs"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              Edit
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDuplicate(blog.id);
-                            }}
-                            disabled={isDuplicating === blog.id}
-                            title={t("admin.blogs.duplicate")}
-                          >
-                            <Copy className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="text-xs"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(blog.id);
-                            }}
-                            disabled={deletingId === blog.id}
-                          >
-                            {deletingId === blog.id ? "Deleting..." : "Delete"}
-                          </Button>
-                        </div>
+                        <AdminRowActions
+                          menuLabel={t("common.actions")}
+                          actions={[
+                            {
+                              id: "preview",
+                              label: t("admin.blogs.previewPost"),
+                              icon: <Eye className="h-3.5 w-3.5" />,
+                              href: `/blog/preview/${blog.id}`,
+                              external: true,
+                              iconOnly: true,
+                            },
+                            isPublishedStatus(blog.status)
+                              ? {
+                                  id: "live",
+                                  label: t("admin.blogs.viewLive"),
+                                  href: `/blog/${blog.slug}`,
+                                  external: true,
+                                }
+                              : null,
+                            {
+                              id: "edit",
+                              label: "Edit",
+                              href: `/admin/blogs/${blog.id}`,
+                            },
+                            {
+                              id: "newsletter",
+                              label: t("admin.blogs.newsletter.sendEmail"),
+                              icon: <Mail className="h-3.5 w-3.5" />,
+                              onClick: () =>
+                                setNewsletterBlog({ id: blog.id, title: blog.title }),
+                            },
+                            {
+                              id: "duplicate",
+                              label: t("admin.blogs.duplicate"),
+                              icon: <Copy className="h-3.5 w-3.5" />,
+                              iconOnly: true,
+                              disabled: isDuplicating === blog.id,
+                              onClick: () => handleDuplicate(blog.id),
+                            },
+                            {
+                              id: "delete",
+                              label:
+                                deletingId === blog.id ? "Deleting..." : "Delete",
+                              variant: "destructive",
+                              disabled: deletingId === blog.id,
+                              onClick: () => handleDelete(blog.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))
@@ -797,16 +824,16 @@ function AdminBlogsPageContent() {
 
           {/* Pagination */}
           {filteredBlogs.length > 0 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
+                <div className="text-sm text-brand-champagne-dark/80 dark:text-white/50">
                   Showing {startRecord} to {endRecord} in {totalRecords} records
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
                     onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -821,21 +848,21 @@ function AdminBlogsPageContent() {
                     .map((page, idx, arr) => (
                       <div key={page} className="flex items-center gap-1">
                         {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                          <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-pink-900 text-white"
+ : "border border-brand-champagne/25 dark:border-white/10 text-[#211f1c] dark:text-white/80 "
+ }`}
                         >
                           {page}
                         </button>
                         {idx < arr.length - 1 &&
                           arr[idx + 1] !== page + 1 && (
-                            <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                            <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                           )}
                       </div>
                     ))}
@@ -845,7 +872,7 @@ function AdminBlogsPageContent() {
                       setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                     }
                     disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -855,6 +882,15 @@ function AdminBlogsPageContent() {
           )}
         </CardContent>
       </Card>
+
+      {newsletterBlog && (
+        <BlogNewsletterDialog
+          open={!!newsletterBlog}
+          blogId={newsletterBlog.id}
+          blogTitle={newsletterBlog.title}
+          onClose={() => setNewsletterBlog(null)}
+        />
+      )}
     </div>
   );
 }
@@ -864,8 +900,8 @@ export default function AdminBlogsPage() {
     <Suspense fallback={
       <div className="container mx-auto px-4 py-8">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-          <p className="mt-4 text-sm text-gray-600">Loading...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-2 border-brand-champagne/25 border-t-pink-900 mx-auto"></div>
+          <p className="mt-4 text-sm text-brand-champagne dark:text-white/50">Loading...</p>
         </div>
       </div>
     }>

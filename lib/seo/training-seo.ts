@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { absoluteUrl, getSiteOrigin } from "@/lib/seo/product-seo";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo/og-image";
 
 const SITE_NAME = "Bio Sculpture";
 const TITLE_MAX = 65;
@@ -54,7 +55,7 @@ export function buildTrainingMetadata(program: {
   );
   const canonicalPath = `/training/${encodeURIComponent(program.id)}`;
   const canonical = absoluteUrl(canonicalPath);
-  const ogImageAbs = program.image ? absoluteUrl(program.image) : undefined;
+  const ogImageAbs = absoluteUrl(program.image || DEFAULT_OG_IMAGE);
 
   return {
     title,
@@ -66,13 +67,13 @@ export function buildTrainingMetadata(program: {
       url: canonical,
       siteName: SITE_NAME,
       type: "website",
-      ...(ogImageAbs ? { images: [{ url: ogImageAbs, alt: program.title }] } : {}),
+      images: [{ url: ogImageAbs, alt: program.title }],
     },
     twitter: {
-      card: ogImageAbs ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title,
       description,
-      ...(ogImageAbs ? { images: [ogImageAbs] } : {}),
+      images: [ogImageAbs],
     },
   };
 }

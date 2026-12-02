@@ -30,12 +30,45 @@ model User {
   billingAddress     String?             @db.Text
   /// Tax / invoice postal code only — not used for shipping calculation.
   billingPostalCode  String?
+  /// Internal admin notes on the customer fiche (not shown to the customer).
+  adminNotes         String?             @db.Text
   pointsBalance      Int                 @default(0)
   emailVerifiedAt    DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   adminLogs          AdminLog[]          @relation("AdminLogs")
   adminAiConversations AdminAiConversation[]
+  adminResources     AdminResource[]     @relation("AdminResourceCreator")
+  adminTodosCreated  AdminTodo[]         @relation("AdminTodoCreator")
+  adminTodosAssigned AdminTodo[]         @relation("AdminTodoAssignee")
+  adminTodoAssigneeLinks AdminTodoAssignee[] @relation("AdminTodoAssigneeLink")
+  adminTodoTimeEntries AdminTodoTimeEntry[] @relation("AdminTodoTimeEntryUser")
+  adminTodoAutoRuleAssignees AdminTodoAutoRuleAssignee[] @relation("AdminTodoAutoRuleAssigneeUser")
+  adminNotesCreated  AdminNote[]         @relation("AdminNoteCreator")
+  adminNotesUpdated  AdminNote[]         @relation("AdminNoteUpdater")
+  adminCalendarEventsCreated AdminCalendarEvent[] @relation("AdminCalendarEventCreator")
+  adminCalendarEventAssignees AdminCalendarEventAssignee[] @relation("AdminCalendarEventAssignee")
+  contentPostsCreated ContentPost[] @relation("ContentPostCreator")
+  contentPostsAssigned ContentPost[] @relation("ContentPostAssignee")
+  contentPostsReviewing ContentPost[] @relation("ContentPostReviewer")
+  contentPostReviews ContentPostReview[] @relation("ContentPostReviewActor")
+  contentDayNotesCreated ContentDayNote[] @relation("ContentDayNoteCreator")
+  nailTryOnUsages NailTryOnUsage[] @relation("NailTryOnUsageUser")
+  expensesCreated    Expense[]           @relation("ExpenseCreator")
+  financialGoalsCreated FinancialGoal[]  @relation("FinancialGoalCreator")
+  performanceGoalsOwned PerformanceGoal[] @relation("PerformanceGoalOwner")
+  performanceGoalsCreated PerformanceGoal[] @relation("PerformanceGoalCreator")
+  performanceMetricsCreated PerformanceManualMetric[] @relation("PerformanceMetricCreator")
+  chatTicketsAssigned ChatMessage[]      @relation("ChatTicketAssignee")
+  chatTicketsClosed   ChatMessage[]      @relation("ChatTicketClosedBy")
+  chatTicketAssigneeLinks ChatTicketAssignee[] @relation("ChatTicketAssigneeLink")
+  crmCompaniesOwned  CrmCompany[]        @relation("CrmCompanyOwner")
+  crmContactsOwned  CrmContact[]        @relation("CrmContactOwner")
+  crmContactsLinked CrmContact[]        @relation("CrmContactUser")
+  crmLeadsOwned     CrmLead[]           @relation("CrmLeadOwner")
+  crmDealsOwned     CrmDeal[]           @relation("CrmDealOwner")
+  crmActivitiesCreated CrmActivity[]    @relation("CrmActivityCreator")
+  crmSegmentsCreated CrmSegment[]       @relation("CrmSegmentCreator")
   affiliate          Affiliate?
   affiliateReferral  AffiliateReferral?  @relation("ReferredUser")
   cart               Cart?
@@ -102,6 +135,12 @@ model Category {
   @@index([parentId])
 }
 
+enum PurchaseAccess {
+  FOLLOW_CATEGORY
+  OPEN
+  REQUIRE_CERTIFICATION
+}
+
 model Product {
   id                 String                   @id @default(cuid())
   name               String
@@ -109,12 +148,20 @@ model Product {
   description        String?
   price              Decimal                  @db.Decimal(10, 2)
   salePrice          Decimal?                 @db.Decimal(10, 2)
+  /// Optional purchase/COGS unit cost for gross profit (admin-only; not shown on storefront).
+  costPrice          Decimal?                 @db.Decimal(10, 2)
   discountPercentage Int?
   image              String?
   images             String[]                 @default([])
   featured           Boolean                  @default(false)
   categoryId         String?
   attributes         Json?
+  /// Optional FAQ items: [{ question, answer }, ...] — null/empty = no FAQ on PDP.
+  faq                Json?
+  /// Optional PDP tabs (rich text HTML). null/empty = tab hidden on PDP.
+  howToUse           String?                  @db.Text
+  ingredients        String?                  @db.Text
+  specifications     String?                  @db.Text
   showcasingSections String[]                 @default([])
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
@@ -122,6 +169,8 @@ model Product {
   outOfStock         Boolean                  @default(false)
   /// When true, product is omitted from storefront lists/search/PDP; admin still sees it.
   hidden             Boolean                  @default(false)
+  /// Storefront purchase gate override. FOLLOW_CATEGORY = existing cert rules.
+  purchaseAccess     PurchaseAccess           @default(FOLLOW_CATEGORY)
   stockQuantity      Int                      @default(0)
   cartItems          CartItem[]
   stockAlerts        StockBackInStockAlert[]
@@ -206,6 +255,8 @@ model Order {
   shopPaymentMethod        ShopPaymentMethod?
   manualPaymentStatus      ManualPaymentReviewStatus?
   appliedCouponCode        String?
+  /// Product discount from coupon (EUR). Shipping-only coupons stay 0.
+  discountAmount           Decimal?                   @db.Decimal(10, 2)
   affiliateReferralId      String?
   confirmationEmailSentAt  DateTime?
   awaitingPaymentEmailSentAt DateTime?
@@ -352,6 +403,7 @@ model Salon {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   user            User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  crmCompany      CrmCompany?
 
   @@index([city])
   @@index([isActive])
@@ -383,34 +435,100 @@ model Notification {
   @@index([isScheduled])
 }
 
+enum ChatTicketSubject {
+  ORDERS_SHIPPING
+  TRAININGS_CERTIFICATIONS
+  ACCOUNTS_BILLING
+  PRODUCTS_TECHNICAL
+  PARTNERSHIPS
+  MARKETING_PRESS
+  COLLABORATIONS
+  OTHER
+}
+
+enum ChatTicketStatus {
+  OPEN
+  CLOSED
+}
+
+/// How the ticket entered the queue. CONTACT is admin-only (never customer inbox).
+enum ChatTicketChannel {
+  CHAT
+  CONTACT
+}
+
+/// Support ticket (legacy name ChatMessage). One row = one conversation/ticket.
 model ChatMessage {
-  id            String      @id @default(cuid())
-  userId        String
+  id            String            @id @default(cuid())
+  /// Null for guest contact-form tickets with no linked account.
+  userId        String?
   message       String
   /// Latest admin reply body (denormalized for filters/search/unread). Prefer `replies`.
   adminResponse String?
-  readByAdmin   Boolean     @default(false)
+  readByAdmin   Boolean           @default(false)
   readAt        DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject       ChatTicketSubject @default(OTHER)
+  status        ChatTicketStatus  @default(OPEN)
+  channel       ChatTicketChannel @default(CHAT)
+  /// Contact-form / guest identity (also filled when a logged-in user uses /contact).
+  guestName     String?
+  guestEmail    String?
+  closedAt      DateTime?
+  closedById    String?
+  /// When set, ticket is hidden from the customer inbox (admin still sees it).
+  hiddenByCustomerAt DateTime?
+  /// Primary assignee for queue routing (also mirrored in assignees).
+  assignedToId  String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  user          User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  closedBy      User?             @relation("ChatTicketClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  assignedTo    User?             @relation("ChatTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   replies       ChatReply[]
+  assignees     ChatTicketAssignee[]
 
   @@index([userId])
   @@index([readByAdmin])
   @@index([createdAt])
+  @@index([subject])
+  @@index([status])
+  @@index([channel])
+  @@index([guestEmail])
+  @@index([assignedToId])
+  @@index([status, subject])
+  @@index([status, assignedToId])
+  @@index([status, channel])
+  @@index([hiddenByCustomerAt])
 }
 
-/// Admin follow-up messages on a customer chat thread (append-only).
+/// Thread messages on a ticket — admin, customer follow-up, or system (e.g. closed).
 model ChatReply {
   id            String      @id @default(cuid())
   chatMessageId String
   body          String
+  /// true = admin/support; false = customer follow-up on the same ticket.
+  fromAdmin     Boolean     @default(true)
+  /// System-generated line (ticket closed, etc.).
+  isSystem      Boolean     @default(false)
   createdAt     DateTime    @default(now())
   chatMessage   ChatMessage @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
 
   @@index([chatMessageId])
   @@index([createdAt])
+}
+
+/// Extra assignees for a ticket (subject team).
+model ChatTicketAssignee {
+  id            String      @id @default(cuid())
+  chatMessageId String
+  userId        String
+  createdAt     DateTime    @default(now())
+  ticket        ChatMessage @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+  user          User        @relation("ChatTicketAssigneeLink", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatMessageId, userId])
+  @@index([userId])
+  @@index([chatMessageId])
 }
 
 model Blog {
@@ -420,10 +538,24 @@ model Blog {
   excerpt            String?
   content            String
   image              String?
+  /// Alt text for listing/thumbnail image (optional; falls back to title).
+  imageAlt           String?
   heroImage          String?
+  /// Alt text for article hero image (optional; falls back to title).
+  heroImageAlt       String?
   author             String?
+  /// Optional Heyzine flipbook URL shown at the end of the public article.
+  heyzineEmbedUrl    String?
+  /// Optional FAQ items: [{ question: string, answer: string }, ...] — null/empty = no FAQ block.
+  faq                Json?
+  /// Optional SEO title override (falls back to title).
+  seoTitle           String?
+  /// Optional meta description (falls back to excerpt/content).
+  seoDescription     String?
   status             BlogStatus @default(DRAFT)
   publishedAt        DateTime?
+  /// When set in the future while DRAFT, cron publishes automatically.
+  scheduledFor       DateTime?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
   assignedReviewerId String?
@@ -436,6 +568,7 @@ model Blog {
   @@index([slug])
   @@index([status])
   @@index([publishedAt])
+  @@index([scheduledFor])
   @@index([assignedReviewerId])
   @@index([createdBy])
 }
@@ -545,6 +678,9 @@ model Coupon {
   minPurchaseIncludesDelivery Boolean           @default(false)
   /// When true, checkout forces shippingAmount = 0 for a valid coupon.
   freeShipping                Boolean           @default(false)
+  /// When true, checkout always charges zone shipping (ignores free-shipping threshold).
+  /// Mutually exclusive with freeShipping (freeShipping wins if both were set).
+  forcePaidShipping           Boolean           @default(false)
   usageLimit                  Int?
   usedCount                   Int               @default(0)
   userUsageLimit              Int?
@@ -555,6 +691,9 @@ model Coupon {
   excludedProducts            String[]          @default([])
   includedCategories          String[]          @default([])
   excludedCategories          String[]          @default([])
+  /// Shop menu / showcasing section slugs (softs, tips, pinceis, …). OR with includedCategories.
+  includedShowcasingSections  String[]          @default([])
+  excludedShowcasingSections  String[]          @default([])
   /// Optional max discountable qty per included product: { [productId]: number }.
   /// Missing product or non-positive value = unlimited for that product.
   includedProductLimits       Json?
@@ -838,6 +977,8 @@ model TrainingProgram {
   isActive    Boolean                  @default(true)
   /// When true, customers can book any future date without admin-created sessions (online open booking).
   openBooking Boolean                  @default(false)
+  /// How curriculum blocks are labelled on the storefront (Dia vs Conteúdo). Default DAYS = no change for existing programs.
+  curriculumLabel TrainingCurriculumLabel @default(DAYS)
   createdAt   DateTime                 @default(now())
   updatedAt   DateTime                 @updatedAt
   bookings    TrainingBooking[]
@@ -1251,4 +1392,822 @@ enum TrainingFormat {
   ONLINE
   PRESENTIAL
   HYBRID
+}
+
+enum TrainingCurriculumLabel {
+  DAYS
+  CONTENTS
+}
+
+enum AdminResourceType {
+  LINK
+  FILE
+  MEDIA
+}
+
+model AdminResourceCategory {
+  id          String                            @id @default(cuid())
+  name        String                            @unique
+  slug        String                            @unique
+  description String?
+  createdAt   DateTime                          @default(now())
+  updatedAt   DateTime                          @updatedAt
+  resources   AdminResourceCategoryAssignment[]
+
+  @@index([name])
+}
+
+model AdminResource {
+  id          String                            @id @default(cuid())
+  name        String
+  description String?                           @db.Text
+  type        AdminResourceType
+  url         String?
+  mimeType    String?
+  size        Int?
+  createdById String?
+  createdAt   DateTime                          @default(now())
+  updatedAt   DateTime                          @updatedAt
+  createdBy   User?                             @relation("AdminResourceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  categories  AdminResourceCategoryAssignment[]
+  todoLinks   AdminTodoResource[]
+
+  @@index([type])
+  @@index([createdAt])
+  @@index([name])
+  @@index([createdById])
+}
+
+model AdminResourceCategoryAssignment {
+  resourceId String
+  categoryId String
+  resource   AdminResource         @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  category   AdminResourceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, categoryId])
+  @@index([categoryId])
+}
+
+enum AdminTodoStatus {
+  OPEN
+  DONE
+  ARCHIVED
+}
+
+enum AdminTodoPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum AdminTodoSourceType {
+  ORDER
+  MESSAGE
+  CERTIFICATION
+}
+
+enum AdminTodoAutoEvent {
+  NEW_ORDER
+  NEW_MESSAGE
+  CERT_REVIEW
+}
+
+model AdminTodo {
+  id          String               @id @default(cuid())
+  title       String
+  notes       String?              @db.Text
+  status      AdminTodoStatus      @default(OPEN)
+  priority    AdminTodoPriority    @default(NORMAL)
+  dueAt       DateTime?
+  completedAt DateTime?
+  /// Legacy single assignee — kept in sync with first multi-assignee for compatibility.
+  assigneeId  String?
+  createdById String?
+  sourceType  AdminTodoSourceType?
+  sourceId    String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  assignee    User?                @relation("AdminTodoAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy   User?                @relation("AdminTodoCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignees   AdminTodoAssignee[]
+  resources   AdminTodoResource[]
+  timeEntries AdminTodoTimeEntry[]
+
+  @@unique([sourceType, sourceId])
+  @@index([status])
+  @@index([dueAt])
+  @@index([assigneeId])
+  @@index([createdAt])
+  @@index([priority])
+  @@index([createdById])
+  @@index([sourceType])
+}
+
+model AdminTodoAssignee {
+  todoId String
+  userId String
+  todo   AdminTodo @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  user   User      @relation("AdminTodoAssigneeLink", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([todoId, userId])
+  @@index([userId])
+}
+
+model AdminTodoResource {
+  id         String            @id @default(cuid())
+  todoId     String
+  resourceId String?
+  name       String
+  type       AdminResourceType
+  url        String
+  mimeType   String?
+  size       Int?
+  createdAt  DateTime          @default(now())
+  todo       AdminTodo         @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  resource   AdminResource?    @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+
+  @@index([todoId])
+  @@index([resourceId])
+  @@index([type])
+}
+
+model AdminTodoTimeEntry {
+  id        String    @id @default(cuid())
+  todoId    String
+  userId    String
+  startedAt DateTime?
+  endedAt   DateTime?
+  minutes   Int       @default(0)
+  note      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  todo      AdminTodo @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  user      User      @relation("AdminTodoTimeEntryUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([todoId])
+  @@index([userId])
+  @@index([startedAt])
+  @@index([endedAt])
+}
+
+model AdminTodoAutoRule {
+  id             String                     @id @default(cuid())
+  event          AdminTodoAutoEvent         @unique
+  enabled        Boolean                    @default(false)
+  titleTemplate  String
+  priority       AdminTodoPriority          @default(NORMAL)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  assignees      AdminTodoAutoRuleAssignee[]
+
+  @@index([enabled])
+}
+
+model AdminTodoAutoRuleAssignee {
+  ruleId String
+  userId String
+  rule   AdminTodoAutoRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  user   User              @relation("AdminTodoAutoRuleAssigneeUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([ruleId, userId])
+  @@index([userId])
+}
+
+enum AdminNoteVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+model AdminNote {
+  id          String                @id @default(cuid())
+  title       String                @default("Untitled note")
+  content     String                @default("") @db.Text
+  visibility  AdminNoteVisibility   @default(PRIVATE)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  createdBy   User?                 @relation("AdminNoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?                 @relation("AdminNoteUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  attachments AdminNoteAttachment[]
+
+  @@index([visibility])
+  @@index([createdById])
+  @@index([updatedAt])
+  @@index([title])
+}
+
+model AdminNoteAttachment {
+  id        String            @id @default(cuid())
+  noteId    String
+  name      String
+  type      AdminResourceType
+  url       String
+  mimeType  String?
+  size      Int?
+  createdAt DateTime          @default(now())
+  note      AdminNote         @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@index([type])
+}
+
+enum ExpenseCategory {
+  PRODUCT_PURCHASE
+  ADVERTISING
+  DELIVERY_PACKAGING
+  SOFTWARE
+  SALARIES
+  RENT
+  OTHER
+}
+
+enum FinancialGoalMetric {
+  NET_SALES
+  PRODUCT_SALES
+  TRAINING_SALES
+  PAYMENTS_RECEIVED
+  GROSS_PROFIT
+}
+
+/// Admin-only operating / purchase expense for financials.
+model Expense {
+  id          String          @id @default(cuid())
+  category    ExpenseCategory
+  amount      Decimal         @db.Decimal(12, 2)
+  description String?
+  vendor      String?
+  incurredAt  DateTime
+  notes       String?         @db.Text
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  createdBy   User?           @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([incurredAt])
+  @@index([category])
+  @@index([createdById])
+}
+
+/// Monthly financial target (sales, profit, cash collected, etc.).
+model FinancialGoal {
+  id          String               @id @default(cuid())
+  metric      FinancialGoalMetric
+  label       String?
+  target      Decimal              @db.Decimal(12, 2)
+  year        Int
+  month       Int
+  createdById String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  createdBy   User?                @relation("FinancialGoalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([metric, year, month])
+  @@index([year, month])
+  @@index([createdById])
+}
+
+// ─── CRM ─────────────────────────────────────────────────────────────────────
+
+enum CrmCompanyType {
+  SALON
+  DISTRIBUTOR
+  SCHOOL
+  PARTNER
+  OTHER
+}
+
+enum CrmLeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum CrmDealStage {
+  NEW
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum CrmActivityType {
+  NOTE
+  CALL
+  EMAIL
+  MEETING
+  TASK
+  SYSTEM
+}
+
+enum CrmSegmentEntity {
+  COMPANY
+  CONTACT
+  LEAD
+  DEAL
+}
+
+model CrmCompany {
+  id          String         @id @default(cuid())
+  name        String
+  legalName   String?
+  email       String?
+  phone       String?
+  website     String?
+  vatNumber   String?
+  address     String?        @db.Text
+  city        String?
+  postalCode  String?
+  country     String?        @default("PT")
+  type        CrmCompanyType @default(SALON)
+  isBioDiamond Boolean       @default(false)
+  ownerId     String?
+  salonId     String?        @unique
+  notes       String?        @db.Text
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  owner       User?          @relation("CrmCompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  salon       Salon?         @relation(fields: [salonId], references: [id], onDelete: SetNull)
+  contacts    CrmContact[]
+  leads       CrmLead[]
+  deals       CrmDeal[]
+  activities  CrmActivity[]
+  tags        CrmTagOnCompany[]
+
+  @@index([name])
+  @@index([email])
+  @@index([city])
+  @@index([type])
+  @@index([ownerId])
+  @@index([isBioDiamond])
+  @@index([updatedAt])
+}
+
+model CrmContact {
+  id          String    @id @default(cuid())
+  firstName   String
+  lastName    String?
+  email       String?
+  phone       String?
+  jobTitle    String?
+  companyId   String?
+  userId      String?   @unique
+  ownerId     String?
+  isPrimary   Boolean   @default(false)
+  notes       String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  company     CrmCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  user        User?     @relation("CrmContactUser", fields: [userId], references: [id], onDelete: SetNull)
+  owner       User?     @relation("CrmContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  leads       CrmLead[]
+  deals       CrmDeal[]
+  activities  CrmActivity[]
+  tags        CrmTagOnContact[]
+
+  @@index([firstName])
+  @@index([lastName])
+  @@index([email])
+  @@index([companyId])
+  @@index([ownerId])
+  @@index([updatedAt])
+}
+
+model CrmLead {
+  id              String        @id @default(cuid())
+  title           String
+  status          CrmLeadStatus @default(NEW)
+  source          String?
+  score           Int           @default(0)
+  estimatedValue  Decimal?      @db.Decimal(12, 2)
+  companyId       String?
+  contactId       String?
+  ownerId         String?
+  notes           String?       @db.Text
+  convertedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  company         CrmCompany?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contact         CrmContact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  owner           User?         @relation("CrmLeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  deals           CrmDeal[]
+  activities      CrmActivity[]
+
+  @@index([status])
+  @@index([source])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([ownerId])
+  @@index([updatedAt])
+}
+
+model CrmDeal {
+  id              String       @id @default(cuid())
+  title           String
+  stage           CrmDealStage @default(NEW)
+  value           Decimal      @default(0) @db.Decimal(12, 2)
+  currency        String       @default("EUR")
+  companyId       String?
+  contactId       String?
+  leadId          String?
+  ownerId         String?
+  expectedCloseAt DateTime?
+  closedAt        DateTime?
+  notes           String?      @db.Text
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  company         CrmCompany?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contact         CrmContact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead            CrmLead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  owner           User?        @relation("CrmDealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  activities      CrmActivity[]
+
+  @@index([stage])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([leadId])
+  @@index([ownerId])
+  @@index([expectedCloseAt])
+  @@index([updatedAt])
+}
+
+model CrmActivity {
+  id          String          @id @default(cuid())
+  type        CrmActivityType @default(NOTE)
+  title       String?
+  body        String          @db.Text
+  companyId   String?
+  contactId   String?
+  leadId      String?
+  dealId      String?
+  createdById String?
+  dueAt       DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  company     CrmCompany?     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact     CrmContact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  lead        CrmLead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  deal        CrmDeal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  createdBy   User?           @relation("CrmActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([type])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([leadId])
+  @@index([dealId])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model CrmTag {
+  id        String           @id @default(cuid())
+  name      String           @unique
+  color     String           @default("#857D71")
+  createdAt DateTime         @default(now())
+  companies CrmTagOnCompany[]
+  contacts  CrmTagOnContact[]
+
+  @@index([name])
+}
+
+model CrmTagOnCompany {
+  companyId String
+  tagId     String
+  createdAt DateTime   @default(now())
+  company   CrmCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  tag       CrmTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, tagId])
+  @@index([tagId])
+}
+
+model CrmTagOnContact {
+  contactId String
+  tagId     String
+  createdAt DateTime   @default(now())
+  contact   CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag       CrmTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tagId])
+  @@index([tagId])
+}
+
+model CrmSegment {
+  id          String           @id @default(cuid())
+  name        String
+  description String?
+  entityType  CrmSegmentEntity
+  /// Saved filter rules as JSON (field/op/value list).
+  rules       Json
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  createdBy   User?            @relation("CrmSegmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entityType])
+  @@index([createdById])
+  @@index([updatedAt])
+}
+
+// ─── Team calendar ───────────────────────────────────────────────────────────
+
+enum AdminCalendarEventType {
+  MARKETING
+  FINANCE
+  MEETING
+  VACATION
+  TRAINING
+  EVENT
+  LAUNCH
+}
+
+model AdminCalendarEvent {
+  id          String                 @id @default(cuid())
+  title       String
+  description String?                @db.Text
+  type        AdminCalendarEventType @default(MEETING)
+  startsAt    DateTime
+  endsAt      DateTime
+  allDay      Boolean                @default(false)
+  location    String?
+  linkUrl     String?
+  createdById String?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  createdBy   User?                  @relation("AdminCalendarEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignees   AdminCalendarEventAssignee[]
+  contentPost ContentPost?
+
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([type])
+  @@index([createdById])
+  @@index([startsAt, endsAt])
+}
+
+model AdminCalendarEventAssignee {
+  eventId String
+  userId  String
+  event   AdminCalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user    User               @relation("AdminCalendarEventAssignee", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId])
+}
+
+// ─── Performance (marketing / sales dashboard) ───────────────────────────────
+
+enum PerformanceGoalCategory {
+  SALES
+  TRAINING
+  PAID_ADS
+  SEO
+  CONTENT
+  SOCIAL
+  OTHER
+}
+
+enum PerformanceGoalStatus {
+  ON_TRACK
+  AT_RISK
+  MISSED
+  COMPLETED
+}
+
+enum PerformanceMetricChannel {
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  LINKEDIN
+  QUORA
+  THREADS
+  TWITTER
+  GOOGLE_ADS
+  META_ADS
+  OTHER
+}
+
+/// Rich marketing/sales goal for the Performance admin page (separate from FinancialGoal).
+model PerformanceGoal {
+  id                String                   @id @default(cuid())
+  name              String
+  category          PerformanceGoalCategory  @default(OTHER)
+  startDate         DateTime
+  endDate           DateTime
+  ownerId           String?
+  /// Target numeric value (EUR, %, count, etc.).
+  targetValue       Decimal                  @db.Decimal(14, 2)
+  /// Manual baseline; live display can override from connectedSources (V3 sync persists).
+  currentValue      Decimal                  @default(0) @db.Decimal(14, 2)
+  unit              String                   @default("EUR")
+  /// JSON string array of source keys, e.g. ["orders","ga4","google_ads","instagram"].
+  connectedSources  Json                     @default("[]")
+  /// Optional manual override; null = compute from values + dates.
+  statusOverride    PerformanceGoalStatus?
+  notes             String?                  @db.Text
+  createdById       String?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  owner             User?                    @relation("PerformanceGoalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy         User?                    @relation("PerformanceGoalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([startDate, endDate])
+  @@index([ownerId])
+  @@index([endDate])
+  @@index([createdById])
+}
+
+/// Manual / CSV snapshots for social & ads (fallback when live APIs are off).
+model PerformanceManualMetric {
+  id          String                    @id @default(cuid())
+  channel     PerformanceMetricChannel
+  /// e.g. spend, impressions, clicks, reach, followers, engagements, reads
+  metricKey   String
+  value       Decimal                   @db.Decimal(14, 2)
+  periodStart DateTime
+  periodEnd   DateTime
+  notes       String?                   @db.Text
+  createdById String?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  createdBy   User?                     @relation("PerformanceMetricCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([channel])
+  @@index([metricKey])
+  @@index([periodStart, periodEnd])
+  @@index([channel, periodStart])
+  @@index([createdById])
+}
+
+// ─── Content planner (social prep + review) ──────────────────────────────────
+
+enum ContentPostStatus {
+  DRAFT
+  AWAITING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+}
+
+enum ContentPlatform {
+  QUORA_DIGEST
+  REDDIT
+  THREADS
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  TWITTER
+  YOUTUBE
+  LINKEDIN
+}
+
+enum ContentMediaKind {
+  IMAGE
+  VIDEO
+}
+
+/// Planning/preview placement for a platform row (not a publishing API).
+/// Allowed values are validated per-platform in app code.
+enum ContentPostFormat {
+  FEED
+  REEL
+  STORY
+  CAROUSEL
+  POST
+  VIDEO
+  PHOTO_CAROUSEL
+  SHORT
+  TEXT
+  IMAGE
+  GALLERY
+  QA
+}
+
+enum ContentReviewAction {
+  SUBMIT
+  APPROVE
+  REQUEST_CHANGES
+  SCHEDULE
+  PUBLISH
+  REOPEN
+}
+
+model ContentPost {
+  id              String            @id @default(cuid())
+  /// Internal working title (not the public caption).
+  title           String
+  /// Shared caption / description; platforms may override.
+  caption         String?           @db.Text
+  internalNotes   String?           @db.Text
+  status          ContentPostStatus @default(DRAFT)
+  plannedAt       DateTime?
+  publishedAt     DateTime?
+  createdById     String?
+  assigneeId      String?
+  reviewerId      String?
+  /// Optional link to a team-calendar event (kept in sync when scheduled).
+  calendarEventId String?           @unique
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  createdBy       User?             @relation("ContentPostCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignee        User?             @relation("ContentPostAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reviewer        User?             @relation("ContentPostReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  calendarEvent   AdminCalendarEvent? @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
+  platforms       ContentPostPlatform[]
+  media           ContentPostMedia[]
+  reviews         ContentPostReview[]
+
+  @@index([status])
+  @@index([plannedAt])
+  @@index([createdById])
+  @@index([assigneeId])
+  @@index([reviewerId])
+  @@index([status, plannedAt])
+}
+
+/// Strategy / planning notes on the content calendar (not team-calendar events).
+model ContentDayNote {
+  id          String   @id @default(cuid())
+  /// Calendar day (stored as UTC midnight of that local planning day).
+  day         DateTime
+  body        String   @db.Text
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdBy   User?    @relation("ContentDayNoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([day])
+  @@index([createdById])
+}
+
+model ContentPostPlatform {
+  id       String            @id @default(cuid())
+  postId   String
+  platform ContentPlatform
+  /// Planning format/placement for this platform; null = not chosen yet.
+  format   ContentPostFormat?
+  /// Per-platform title / question / YouTube title (null = fall back to post.title where relevant).
+  headline String?           @db.Text
+  /// Per-platform caption / body override (null = use post.caption).
+  caption  String?           @db.Text
+  enabled  Boolean           @default(true)
+  post     ContentPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, platform])
+  @@index([platform])
+}
+
+model ContentPostMedia {
+  id         String           @id @default(cuid())
+  postId     String
+  url        String
+  fileName   String?
+  mimeType   String?
+  kind       ContentMediaKind
+  size       Int?
+  width      Int?
+  height     Int?
+  durationMs Int?
+  sortOrder  Int              @default(0)
+  createdAt  DateTime         @default(now())
+  post       ContentPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, sortOrder])
+}
+
+model ContentPostReview {
+  id        String               @id @default(cuid())
+  postId    String
+  actorId   String?
+  action    ContentReviewAction
+  comment   String?              @db.Text
+  createdAt DateTime             @default(now())
+  post      ContentPost          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  actor     User?                @relation("ContentPostReviewActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([postId, createdAt])
+  @@index([actorId])
+}
+
+/// Successful nail try-on generations (global daily quota + admin cost tracking).
+model NailTryOnUsage {
+  id          String   @id @default(cuid())
+  userId      String?
+  productSlug String?
+  productName String?
+  model       String?
+  /// Estimated cost in EUR for this generation.
+  costEur     Decimal  @default(0.03) @db.Decimal(10, 4)
+  createdAt   DateTime @default(now())
+  user        User?    @relation("NailTryOnUsageUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

@@ -9,8 +9,10 @@ import { ConditionalNavbar } from "@/components/layout/conditional-navbar";
 import { ConditionalFooter } from "@/components/layout/conditional-footer";
 import { ChatWidget } from "@/components/chat/chat-widget";
 import { AdminQuickMenu } from "@/components/admin/admin-quick-menu";
+import { ShopAiGate } from "@/components/shop-ai/shop-ai-gate";
 import { ReferralTracker } from "@/components/referral-tracker";
 import { CookieConsentBanner } from "@/components/layout/cookie-consent-banner";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 
 // BIO Sculpture Brand Typography: Jost (Google Fonts alternative to Futura)
 // Futura Md BT (Medium) equivalent: Jost Medium (500)
@@ -27,6 +29,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const base = await getMetadataForPath(pathname);
   return {
     ...base,
+    verification: {
+      other: {
+        "p:domain_verify": "2a6acc175ef0cbc832a78c94963eecb7",
+      },
+    },
     icons: {
       icon: [
         { url: "/favicon.ico", sizes: "any" },
@@ -137,6 +144,7 @@ export default function RootLayout({
           <div className="mobile-app-shell">
             <Suspense fallback={null}>
               <ReferralTracker />
+              <GoogleAnalytics />
             </Suspense>
             <ConditionalNavbar />
             <div className="app-scroll-root">
@@ -145,6 +153,7 @@ export default function RootLayout({
             </div>
             <ChatWidget />
             <AdminQuickMenu />
+            <ShopAiGate />
             <CookieConsentBanner />
           </div>
         </Providers>

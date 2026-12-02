@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { findRouteDefinition, SITE_ROUTE_DEFINITIONS } from "@/lib/seo/site-routes";
-import { parseMediaJson } from "@/lib/seo/sync-routes";
+import { resolveOgImageSrc } from "@/lib/seo/og-image";
 
 const SITE_NAME = "Bio Sculpture";
 const TITLE_MAX = 65;
@@ -11,6 +11,50 @@ const DESC_MAX = 160;
 function truncate(text: string, max: number) {
   if (text.length <= max) return text;
   return `${text.slice(0, max - 1).trim()}…`;
+}
+
+function siteOrigin() {
+  return (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || "").replace(
+    /\/$/,
+    ""
+  );
+}
+
+function toAbsolute(src: string, baseUrl: string) {
+  if (!src) return undefined;
+  if (src.startsWith("http://") || src.startsWith("https://")) return src;
+  if (!baseUrl) return src;
+  return `${baseUrl}${src.startsWith("/") ? src : `/${src}`}`;
+}
+
+function buildOpenGraph(opts: {
+  title: string;
+  description?: string;
+  path: string;
+  canonical?: string;
+  explicitImage?: string | null;
+}): Pick<Metadata, "openGraph" | "twitter"> {
+  const baseUrl = siteOrigin();
+  const ogImage = toAbsolute(
+    resolveOgImageSrc(opts.path, opts.explicitImage),
+    baseUrl
+  );
+  return {
+    openGraph: {
+      title: opts.title,
+      description: opts.description,
+      url: opts.canonical,
+      siteName: SITE_NAME,
+      type: "website",
+      ...(ogImage ? { images: [{ url: ogImage, width: 1200, height: 630 }] } : {}),
+    },
+    twitter: {
+      card: ogImage ? "summary_large_image" : "summary",
+      title: opts.title,
+      description: opts.description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
+  };
 }
 
 function matchDynamicPath(pathname: string): string | null {
@@ -68,56 +112,71 @@ export async function getMetadataForPath(pathname: string): Promise<Metadata> {
     };
   }
 
+  // Per-article metadata is handled in app/blog/[slug]/page.tsx
+  if (/^\/blog\/[^/]+$/.test(normalized) && normalized !== "/blog") {
+    return {
+      title: SITE_NAME,
+      description: "Notícias e artigos BIO News by Bio Sculpture.",
+    };
+  }
+
+  // Prefer exact DB path (covers catch-all shop sections like /pinceis).
+  let record = await getCachedPageSeo(normalized);
   const routeKey = matchDynamicPath(normalized);
-
-  let record = routeKey ? await getCachedPageSeo(routeKey) : null;
-
-  if (!record && routeKey) {
-    const def = findRouteDefinition(routeKey);
-    if (def) {
-      return {
-        title: truncate(def.defaultTitle, TITLE_MAX),
-        description: truncate(def.defaultDescription, DESC_MAX),
-      };
-    }
+  if (!record && routeKey && routeKey !== normalized) {
+    record = await getCachedPageSeo(routeKey);
   }
 
   if (!record) {
+    const def =
+      findRouteDefinition(normalized) ||
+      (routeKey ? findRouteDefinition(routeKey) : undefined);
+    if (def) {
+      const title = truncate(def.defaultTitle, TITLE_MAX);
+      const description = truncate(def.defaultDescription, DESC_MAX);
+      const baseUrl = siteOrigin();
+      const canonical = baseUrl ? `${baseUrl}${normalized}` : normalized;
+      return {
+        title,
+        description,
+        alternates: { canonical },
+        ...buildOpenGraph({
+          title,
+          description,
+          path: normalized,
+          canonical,
+          explicitImage: def.defaultMedia?.[0]?.src,
+        }),
+      };
+    }
+    const title = SITE_NAME;
+    const description =
+      "Produtos profissionais Bio Sculpture para unhas e formação.";
     return {
-      title: SITE_NAME,
-      description: "Produtos profissionais Bio Sculpture para unhas e formação.",
+      title,
+      description,
+      ...buildOpenGraph({ title, description, path: normalized }),
     };
   }
 
   const title = truncate(record.title || record.name, TITLE_MAX);
-  const description = truncate(
-    record.description || "",
-    DESC_MAX
-  );
+  const description = truncate(record.description || "", DESC_MAX) || undefined;
   const canonicalPath = record.permalink || record.path;
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || "";
-  const canonical = baseUrl ? `${baseUrl.replace(/\/$/, "")}${canonicalPath}` : canonicalPath;
+  const baseUrl = siteOrigin();
+  const canonical = baseUrl ? `${baseUrl}${canonicalPath}` : canonicalPath;
 
-  const ogImage = record.ogImage || parseMediaJson(record.media)[0]?.src;
-
+  // Prefer Admin ogImage; otherwise curated /public/og share art (not page media).
   return {
     title,
-    description: description || undefined,
+    description,
     alternates: canonical ? { canonical } : undefined,
-    openGraph: {
+    ...buildOpenGraph({
       title,
-      description: description || undefined,
-      url: canonical,
-      siteName: SITE_NAME,
-      type: "website",
-      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
-    },
-    twitter: {
-      card: ogImage ? "summary_large_image" : "summary",
-      title,
-      description: description || undefined,
-      ...(ogImage ? { images: [ogImage] } : {}),
-    },
+      description,
+      path: normalized,
+      canonical,
+      explicitImage: record.ogImage,
+    }),
   };
 }
 

@@ -57,7 +57,7 @@ const StarRating = ({ rating, size = "md" }: { rating: number; size?: "sm" | "md
           return (
             <Star
               key={star}
-              className={`${starSize} fill-pink-500 text-pink-500`}
+              className={`${starSize} fill-amber-400 text-amber-400`}
             />
           );
         } else if (star === fullStars + 1 && hasHalfStar) {
@@ -65,7 +65,7 @@ const StarRating = ({ rating, size = "md" }: { rating: number; size?: "sm" | "md
             <div key={star} className="relative">
               <Star className={`${starSize} fill-gray-200 text-gray-200`} />
               <div className="absolute top-0 left-0 overflow-hidden w-1/2">
-                <Star className={`${starSize} fill-pink-500 text-pink-500`} />
+                <Star className={`${starSize} fill-amber-400 text-amber-400`} />
               </div>
             </div>
           );
@@ -102,7 +102,7 @@ const RatingBreakdown = ({
             <span className="text-sm text-gray-600 w-12 shrink-0">{stars} estrela{stars > 1 ? 's' : ''}</span>
             <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden min-w-[100px]">
               <div
-                className={`h-full transition-all ${percentage > 0 ? "bg-pink-500" : "bg-gray-200"}`}
+                className={`h-full transition-all ${percentage > 0 ? "bg-brand-black" : "bg-gray-200"}`}
                 style={{ width: `${barWidth}%` }}
               />
             </div>
@@ -552,7 +552,7 @@ export function ProductReviews({
                           <Star
                             className={`h-8 w-8 ${
                               star <= reviewRating
-                                ? "fill-pink-500 text-pink-500"
+                                ? "fill-amber-400 text-amber-400"
                                 : "fill-gray-200 text-gray-200"
                             }`}
                           />

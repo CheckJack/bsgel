@@ -3,6 +3,54 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 
+// DELETE - Customer soft-hides a closed ticket from their inbox
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ticket = await db.chatMessage.findUnique({ where: { id } });
+    if (!ticket) {
+      return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    }
+
+    if (ticket.userId !== session.user.id || ticket.channel !== "CHAT") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (ticket.status !== "CLOSED") {
+      return NextResponse.json(
+        { error: "Only closed conversations can be removed" },
+        { status: 400 }
+      );
+    }
+
+    if (ticket.hiddenByCustomerAt) {
+      return NextResponse.json({ ok: true, alreadyHidden: true });
+    }
+
+    await db.chatMessage.update({
+      where: { id },
+      data: { hiddenByCustomerAt: new Date() },
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Failed to hide ticket:", error);
+    return NextResponse.json(
+      { error: "Failed to delete conversation" },
+      { status: 500 }
+    );
+  }
+}
+
 // PUT - Mark message as read (admin only)
 export async function PUT(
   req: Request,

@@ -1,29 +1,57 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPrice } from "@/lib/utils";
 import { useCart } from "@/contexts/cart-context";
 import { useLanguage } from "@/contexts/language-context";
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price";
 import { productPath } from "@/lib/products/paths";
+import { FreeShippingProgress } from "@/components/cart/free-shipping-progress";
+import {
+  CartCouponForm,
+  CartEmptyState,
+  CartLineQuantity,
+  CartStockHint,
+  CartTrustLine,
+  cartLineStockLimit,
+  useFeaturedProducts,
+  type CartCouponState,
+} from "@/components/cart/cart-ui";
 
 export default function CartPage() {
   const { t, language } = useLanguage();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
-  const { items, trainingItems, isLoading, updateQuantity, removeItem, removeTrainingItem, itemCount } = useCart();
+  const { items, trainingItems, isLoading, removeItem, removeTrainingItem, itemCount } = useCart();
+  const [coupon, setCoupon] = useState<CartCouponState>(null);
+  const isEmpty = !isLoading && itemCount === 0;
+  const featured = useFeaturedProducts(Boolean(session) && isEmpty);
+
+  const couponItems = useMemo(
+    () => items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+    [items]
+  );
+
+  if (status === "loading") {
+    return <div className="container mx-auto px-4 py-8 text-center">{t("cart.loadingCart")}</div>;
+  }
 
   if (!session) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
-        <p className="text-lg mb-4">{t("cart.pleaseSignIn")}</p>
-        <Link href="/login">
-          <Button>{t("cart.signIn")}</Button>
+      <div className="container mx-auto max-w-md px-4 py-16 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f6f5f3]">
+          <ShoppingBag className="h-6 w-6 text-brand-black/60" strokeWidth={1.5} aria-hidden />
+        </span>
+        <h1 className="mt-4 text-xl font-semibold">{t("cart.title")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("cart.signInToContinue")}</p>
+        <Link href="/login?callbackUrl=%2Fcart" className="mt-6 inline-block">
+          <Button className="h-11 bg-brand-black px-8 hover:bg-brand-black/90">{t("cart.signIn")}</Button>
         </Link>
       </div>
     );
@@ -33,14 +61,11 @@ export default function CartPage() {
     return <div className="container mx-auto px-4 py-8 text-center">{t("cart.loadingCart")}</div>;
   }
 
-  if (itemCount === 0) {
+  if (isEmpty) {
     return (
-      <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="text-4xl font-bold mb-4">{t("cart.title")}</h1>
-        <p className="text-lg mb-6">{t("cart.empty")}</p>
-        <Link href="/products">
-          <Button>{t("cart.continueShopping")}</Button>
-        </Link>
+      <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="text-2xl font-bold sm:text-3xl md:text-4xl">{t("cart.title")}</h1>
+        <CartEmptyState products={featured} />
       </div>
     );
   }
@@ -53,8 +78,8 @@ export default function CartPage() {
       0
     ) +
     trainingItems.reduce((sum, item) => sum + parseFloat(item.program.price), 0);
-  const total = subtotal;
-
+  const discount = coupon ? Math.min(coupon.discountAmount, subtotal) : 0;
+  const total = Math.max(0, subtotal - discount);
   const formatTrainingSessionDate = (value: string) =>
     new Date(value).toLocaleDateString(language === "pt" ? "pt-PT" : "en-GB", {
       day: "numeric",
@@ -63,181 +88,197 @@ export default function CartPage() {
     });
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-6 sm:mb-8">{t("cart.title")}</h1>
+    <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-6 flex items-baseline justify-between gap-4 sm:mb-8">
+        <h1 className="text-2xl font-bold sm:text-3xl md:text-4xl">{t("cart.title")}</h1>
+        <span className="text-sm text-muted-foreground">
+          {itemCount === 1 ? t("cart.itemOne") : t("cart.items", { n: String(itemCount) })}
+        </span>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          {trainingItems.map((item) => (
-            <Card key={item.id}>
-              <CardContent className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <Link
-                    href={`/training/${item.program.id}`}
-                    className="relative w-full sm:w-24 h-48 sm:h-24 flex-shrink-0 bg-brand-champagne/15 rounded overflow-hidden"
-                  >
-                    {item.program.image ? (
-                      <Image
-                        src={item.program.image}
-                        alt={item.program.title}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 96px"
-                        className="object-cover rounded"
-                        unoptimized={
-                          item.program.image.startsWith("data:") ||
-                          item.program.image.startsWith("blob:")
-                        }
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-brand-champagne text-xs font-medium">
-                        {t("cart.trainingBadge")}
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/training/${item.program.id}`}>
-                      <h3 className="font-semibold text-base sm:text-lg hover:underline break-words">
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <FreeShippingProgress
+            subtotal={subtotal - discount}
+            freeShippingByCoupon={coupon?.freeShipping}
+            className="mb-4 lg:hidden"
+          />
+          <ul className="divide-y divide-gray-200 border-y border-gray-200">
+            {trainingItems.map((item) => (
+              <li key={item.id} className="flex gap-4 py-5">
+                <Link
+                  href={`/training/${item.program.id}`}
+                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-sm bg-brand-champagne/15 sm:h-28 sm:w-28"
+                >
+                  {item.program.image ? (
+                    <Image
+                      src={item.program.image}
+                      alt={item.program.title}
+                      fill
+                      sizes="112px"
+                      className="object-cover"
+                      unoptimized={
+                        item.program.image.startsWith("data:") ||
+                        item.program.image.startsWith("blob:")
+                      }
+                    />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-xs font-medium text-brand-champagne">
+                      {t("cart.trainingBadge")}
+                    </span>
+                  )}
+                </Link>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/training/${item.program.id}`}
+                        className="line-clamp-2 text-sm font-medium text-brand-black hover:underline sm:text-base"
+                      >
                         {item.program.title}
-                      </h3>
-                    </Link>
-                    <p className="text-gray-600 mb-1 text-sm sm:text-base">{t("cart.trainingProgram")}</p>
-                    <p className="text-gray-500 mb-2 text-sm">
-                      {formatTrainingSessionDate(item.session.startDate)}
-                      {item.session.location ? ` · ${item.session.location}` : ""}
+                      </Link>
+                      <p className="mt-1 text-xs text-muted-foreground">{t("cart.trainingProgram")}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {formatTrainingSessionDate(item.session.startDate)}
+                        {item.session.location ? ` · ${item.session.location}` : ""}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-sm font-semibold tabular-nums sm:text-base">
+                      {formatPrice(item.program.price)}
                     </p>
-                    <Button
-                      variant="ghost"
+                  </div>
+                  <div className="mt-auto pt-3">
+                    <button
+                      type="button"
                       onClick={() => removeTrainingItem(item.id)}
-                      className="text-red-600 hover:text-red-700 text-sm sm:text-base px-0"
+                      className="text-xs text-muted-foreground underline underline-offset-4 hover:text-red-600"
                     >
                       {t("cart.remove")}
-                    </Button>
-                  </div>
-                  <div className="text-left sm:text-right mt-2 sm:mt-0">
-                    <p className="font-bold text-base sm:text-lg">{formatPrice(item.program.price)}</p>
+                    </button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-          {items.map((item) => (
-            <Card key={item.id}>
-              <CardContent className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row gap-4">
-                  {item.product.image ? (
-                    <Link href={productPath(item.product)} className="relative w-full sm:w-24 h-48 sm:h-24 flex-shrink-0 bg-gray-100 rounded overflow-hidden">
+              </li>
+            ))}
+            {items.map((item) => {
+              const unit = resolveEffectiveUnitPrice(item.product.price, item.product.salePrice);
+              const stockLimit = cartLineStockLimit(item.product);
+              return (
+                <li key={item.id} className="flex gap-4 py-5">
+                  <Link
+                    href={productPath(item.product)}
+                    className="relative h-24 w-24 shrink-0 overflow-hidden rounded-sm bg-[#f6f5f3] sm:h-28 sm:w-28"
+                  >
+                    {item.product.image ? (
                       <Image
                         src={item.product.image}
                         alt={item.product.name}
                         fill
-                        sizes="(max-width: 640px) 100vw, 96px"
-                        className="object-contain rounded"
+                        sizes="112px"
+                        className="object-contain p-1.5"
                         priority
                         loading="eager"
-                        unoptimized={item.product.image?.startsWith('data:') || item.product.image?.startsWith('blob:')}
+                        unoptimized={
+                          item.product.image.startsWith("data:") ||
+                          item.product.image.startsWith("blob:")
+                        }
                       />
-                    </Link>
-                  ) : (
-                    <div className="w-full sm:w-24 h-48 sm:h-24 bg-gray-200 rounded flex-shrink-0 flex items-center justify-center">
-                      <span className="text-gray-400 text-xs">{t("cart.noImage")}</span>
-                    </div>
-                  )}
-
-                  <div className="flex-1 min-w-0">
-                    <Link href={productPath(item.product)}>
-                      <h3 className="font-semibold text-base sm:text-lg hover:underline break-words">
-                        {item.product.name}
-                      </h3>
-                    </Link>
-                    <p className="text-gray-600 mb-2 text-sm sm:text-base">
-                      {formatPrice(
-                        resolveEffectiveUnitPrice(
-                          item.product.price,
-                          item.product.salePrice
-                        )
-                      )}
-                    </p>
-
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-8 w-8 sm:h-8 sm:w-8"
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                    ) : (
+                      <span className="flex h-full items-center justify-center text-xs text-gray-400">
+                        {t("cart.noImage")}
+                      </span>
+                    )}
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={productPath(item.product)}
+                          className="line-clamp-2 text-sm font-medium text-brand-black hover:underline sm:text-base"
                         >
-                          -
-                        </Button>
-                        <span className="w-8 text-center text-sm sm:text-base">{item.quantity}</span>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-8 w-8 sm:h-8 sm:w-8"
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        >
-                          +
-                        </Button>
+                          {item.product.name}
+                        </Link>
+                        <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                          {formatPrice(unit)}
+                        </p>
+                        <CartStockHint stockLimit={stockLimit} className="mt-1.5" />
                       </div>
-                      <Button
-                        variant="ghost"
+                      <p className="shrink-0 text-sm font-semibold tabular-nums sm:text-base">
+                        {formatPrice(unit * item.quantity)}
+                      </p>
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                      <CartLineQuantity
+                        itemId={item.id}
+                        quantity={item.quantity}
+                        stockLimit={stockLimit}
+                      />
+                      <button
+                        type="button"
                         onClick={() => removeItem(item.id)}
-                        className="text-red-600 hover:text-red-700 text-sm sm:text-base"
+                        className="text-xs text-muted-foreground underline underline-offset-4 hover:text-red-600"
                       >
                         {t("cart.remove")}
-                      </Button>
+                      </button>
                     </div>
                   </div>
-
-                  <div className="text-left sm:text-right mt-2 sm:mt-0">
-                    <p className="font-bold text-base sm:text-lg">
-                      {formatPrice(
-                        resolveEffectiveUnitPrice(
-                          item.product.price,
-                          item.product.salePrice
-                        ) * item.quantity
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </li>
+              );
+            })}
+          </ul>
+          <Link
+            href="/products"
+            className="mt-4 inline-block text-sm text-brand-black underline underline-offset-4 hover:text-brand-black/70"
+          >
+            {t("cart.continueShopping")}
+          </Link>
         </div>
 
         <div className="lg:sticky lg:top-[calc(var(--site-header-height,113px)+1.5rem)] lg:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg sm:text-xl">{t("cart.orderSummary")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-between text-sm sm:text-base">
+          <div className="space-y-4 rounded-sm border border-gray-200 bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">{t("cart.orderSummary")}</h2>
+            <FreeShippingProgress
+              subtotal={subtotal - discount}
+              freeShippingByCoupon={coupon?.freeShipping}
+              compact
+              className="hidden lg:block"
+            />
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
                 <span>{t("cart.subtotal")}</span>
-                <span>{formatPrice(subtotal)}</span>
+                <span className="tabular-nums">{formatPrice(subtotal)}</span>
               </div>
-              <div className="text-xs text-gray-500 italic">
-                {t("cart.taxAtCheckout")}
-              </div>
-              <div className="border-t pt-4 flex justify-between font-bold text-base sm:text-lg">
-                <span>{t("cart.total")}</span>
-                <span>{formatPrice(total)}</span>
-              </div>
-              <Button
-                className="w-full"
-                size="lg"
-                onClick={() => router.push("/checkout")}
-              >
-                {t("cart.proceedToCheckout")}
-              </Button>
-              <Link href="/products">
-                <Button variant="outline" className="w-full">
-                  {t("cart.continueShopping")}
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+              {coupon && discount > 0 ? (
+                <div className="flex justify-between text-brand-black">
+                  <span>
+                    {t("cart.discount")} ({coupon.code})
+                  </span>
+                  <span className="tabular-nums">-{formatPrice(discount)}</span>
+                </div>
+              ) : null}
+              {coupon?.freeShipping ? (
+                <div className="flex justify-between">
+                  <span>{t("checkout.shipping")}</span>
+                  <span>{t("checkout.couponFreeShipping")}</span>
+                </div>
+              ) : null}
+            </div>
+            <CartCouponForm subtotal={subtotal} cartItems={couponItems} onChange={setCoupon} />
+            <div className="flex justify-between border-t pt-4 text-base font-semibold sm:text-lg">
+              <span>{coupon ? t("cart.estimatedTotal") : t("cart.total")}</span>
+              <span className="tabular-nums">{formatPrice(total)}</span>
+            </div>
+            <p className="-mt-2 text-xs text-muted-foreground">{t("cart.taxAtCheckout")}</p>
+            <Button
+              className="h-12 w-full bg-brand-black text-base hover:bg-brand-black/90"
+              size="lg"
+              onClick={() => router.push("/checkout")}
+            >
+              {t("cart.proceedToCheckout")}
+            </Button>
+            <CartTrustLine />
+          </div>
         </div>
       </div>
     </div>
   );
 }
-

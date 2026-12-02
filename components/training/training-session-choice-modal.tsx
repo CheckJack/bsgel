@@ -17,6 +17,8 @@ type TrainingSessionChoiceModalProps = {
   startLabel: string;
   endLabel: string;
   location?: string | null;
+  /** Open-booking: show start date only (no time range). */
+  dateOnly?: boolean;
 };
 
 export function TrainingSessionChoiceModal({
@@ -30,6 +32,7 @@ export function TrainingSessionChoiceModal({
   startLabel,
   endLabel,
   location,
+  dateOnly = false,
 }: TrainingSessionChoiceModalProps) {
   const { t } = useLanguage();
   const [shouldRender, setShouldRender] = useState(open);
@@ -93,7 +96,7 @@ export function TrainingSessionChoiceModal({
           <div className="mt-2 flex items-center gap-2 text-sm text-gray-700">
             <Clock className="h-4 w-4 shrink-0 text-brand-champagne" aria-hidden />
             <span>
-              {startLabel} – {endLabel}
+              {dateOnly || !endLabel ? startLabel : `${startLabel} – ${endLabel}`}
             </span>
           </div>
           {location ? (

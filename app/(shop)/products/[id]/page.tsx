@@ -8,6 +8,12 @@ import {
   buildProductMetadata,
 } from "@/lib/seo/product-seo";
 import { productPath } from "@/lib/products/paths";
+import { buildFaqJsonLd, parseFaq } from "@/lib/faq";
+import {
+  categoryRequiresCertification,
+  productRequiresCertificationGate,
+} from "@/lib/certifications";
+import { hasRichTextContent } from "@/lib/products/info-tabs";
 import {
   ProductDetailClient,
   type ProductDetailData,
@@ -38,13 +44,29 @@ async function loadProductDetail(param: string): Promise<{
       image: true,
       images: true,
       attributes: true,
+      faq: true,
+      howToUse: true,
+      ingredients: true,
+      specifications: true,
       outOfStock: true,
+      stockQuantity: true,
       hemaFree: true,
+      purchaseAccess: true,
+      showcasingSections: true,
       category: { select: { id: true, name: true, slug: true } },
     },
   });
 
   if (!full) return null;
+
+  const categoryRequiresCert = await categoryRequiresCertification(
+    full.category?.id,
+    full.category?.slug
+  );
+  const requiresCertification = productRequiresCertificationGate(
+    full.purchaseAccess,
+    categoryRequiresCert
+  );
 
   let rating = 0;
   let reviewCount = 0;
@@ -77,9 +99,16 @@ async function loadProductDetail(param: string): Promise<{
       image: full.image,
       images: full.images || [],
       attributes: (full.attributes as ProductDetailData["attributes"]) || undefined,
+      faq: parseFaq(full.faq),
+      howToUse: hasRichTextContent(full.howToUse) ? full.howToUse : null,
+      ingredients: hasRichTextContent(full.ingredients) ? full.ingredients : null,
+      specifications: hasRichTextContent(full.specifications) ? full.specifications : null,
       category: full.category,
       outOfStock: full.outOfStock,
+      stockQuantity: full.stockQuantity,
+      requiresCertification,
       hemaFree: full.hemaFree,
+      showcasingSections: full.showcasingSections || [],
       rating,
       reviewCount,
     },
@@ -122,6 +151,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
       : []),
     { name: product.name, path: productPath(product) },
   ]);
+  const faqJsonLd = buildFaqJsonLd(parseFaq(product.faq));
 
   // Server-rendered summary for crawlers (client hydrates the full interactive PDP).
   const plainDescription =
@@ -141,6 +171,12 @@ export default async function ProductDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
+      {faqJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        />
+      )}
       <article className="sr-only" aria-hidden={false}>
         <h1>{product.name}</h1>
         <p>{plainDescription}</p>

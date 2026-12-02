@@ -81,6 +81,7 @@ export async function POST(req: Request) {
       maxDiscountAmount,
       minPurchaseIncludesDelivery,
       freeShipping,
+      forcePaidShipping,
       usageLimit,
       userUsageLimit,
       validFrom,
@@ -90,6 +91,8 @@ export async function POST(req: Request) {
       excludedProducts,
       includedCategories,
       excludedCategories,
+      includedShowcasingSections,
+      excludedShowcasingSections,
       includedProductLimits,
     } = body
 
@@ -134,6 +137,9 @@ export async function POST(req: Request) {
     // Validate discount value (0 allowed when freeShipping-only)
     const discountValueNum = parseFloat(discountValue)
     const grantsFreeShipping = Boolean(freeShipping)
+    // freeShipping wins if both were sent
+    const forcesPaidShipping =
+      !grantsFreeShipping && Boolean(forcePaidShipping)
     if (
       isNaN(discountValueNum) ||
       discountValueNum < 0 ||
@@ -270,6 +276,7 @@ export async function POST(req: Request) {
       maxDiscountAmount: getDecimalValue(maxDiscountAmount),
       minPurchaseIncludesDelivery: minPurchaseIncludesDelivery !== undefined ? Boolean(minPurchaseIncludesDelivery) : false,
       freeShipping: grantsFreeShipping,
+      forcePaidShipping: forcesPaidShipping,
       usageLimit: getIntValue(usageLimit),
       userUsageLimit: getIntValue(userUsageLimit),
       validFrom: validFromDate,
@@ -279,6 +286,12 @@ export async function POST(req: Request) {
       excludedProducts: Array.isArray(excludedProducts) ? excludedProducts : [],
       includedCategories: Array.isArray(includedCategories) ? includedCategories : [],
       excludedCategories: Array.isArray(excludedCategories) ? excludedCategories : [],
+      includedShowcasingSections: Array.isArray(includedShowcasingSections)
+        ? includedShowcasingSections
+        : [],
+      excludedShowcasingSections: Array.isArray(excludedShowcasingSections)
+        ? excludedShowcasingSections
+        : [],
       includedProductLimits: (() => {
         const limits = normalizeIncludedProductLimitsInput(includedProductLimits)
         // Only keep limits for products that are actually included

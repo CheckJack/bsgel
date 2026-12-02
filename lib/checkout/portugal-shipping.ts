@@ -57,6 +57,8 @@ export async function validatePortugalShippingForCheckout(opts: {
   postalCode?: string | null;
   country?: string | null;
   subtotalAfterDiscount: number;
+  /** Coupon forcePaidShipping — charge zone rate even above free-shipping threshold. */
+  ignoreFreeShippingThreshold?: boolean;
 }): Promise<
   | {
       ok: true;
@@ -92,7 +94,10 @@ export async function validatePortugalShippingForCheckout(opts: {
 
   const shipping = await calculateShipping(
     opts.subtotalAfterDiscount,
-    formatted
+    formatted,
+    {
+      ignoreFreeShippingThreshold: Boolean(opts.ignoreFreeShippingThreshold),
+    }
   );
 
   if (!shipping.zoneFound) {

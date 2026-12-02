@@ -44,9 +44,9 @@ export default function AboutPage() {
             </div>
 
             <div>
-              <h2 className="text-3xl sm:text-4xl font-light tracking-tight text-brand-black">
+              <h1 className="text-3xl sm:text-4xl font-light tracking-tight text-brand-black">
                 {t("about.title")}
-              </h2>
+              </h1>
               <p className="mt-4 text-base sm:text-lg font-light leading-relaxed text-brand-black whitespace-pre-line">
                 {t("about.elmienStory")}
               </p>

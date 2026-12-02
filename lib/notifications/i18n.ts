@@ -329,6 +329,17 @@ export function resolveNotificationCopy(
     };
   }
 
+  if (
+    titleLower.includes("ticket closed") ||
+    titleLower.includes("conversation closed") ||
+    titleLower.includes("conversa encerrada")
+  ) {
+    return {
+      title: t("inApp.chatClosedTitle"),
+      message: t("inApp.chatClosedMessage"),
+    };
+  }
+
   if (titleLower.includes("salon listing updated") || titleLower.includes("listagem do salão")) {
     return {
       title: t("inApp.salonUpdatedTitle"),

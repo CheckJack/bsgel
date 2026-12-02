@@ -3,7 +3,8 @@
 import { useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Search, Bell, MessageCircle, Maximize2, Minimize2, Settings, Moon, Sun, Menu, X, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Search, Bell, MessageCircle, Maximize2, Minimize2, Settings, Moon, Sun, Menu, X, Trash2, StickyNote } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { AccountSettingsMenu } from "./account-settings-menu";
 import { useLanguage } from "@/contexts/language-context";
@@ -34,11 +35,14 @@ interface ChatMessage {
   readByAdmin: boolean;
   readAt: string | null;
   createdAt: string;
-  user: {
+  channel?: "CHAT" | "CONTACT";
+  guestName?: string | null;
+  guestEmail?: string | null;
+  user?: {
     id: string;
     email: string;
     name: string | null;
-  };
+  } | null;
 }
 
 export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }: AdminHeaderProps) {
@@ -249,77 +253,99 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
   };
 
   return (
-    <header className="h-16 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-between px-4 md:px-6">
+    <>
+    <header className="relative z-30 flex h-[4.5rem] flex-shrink-0 items-center justify-between gap-2 border-b border-black/10 bg-white/95 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6 dark:border-white/10 dark:bg-[#211f1c]/95">
       {/* Mobile Menu Button */}
       {onMenuClick && (
         <button
+          type="button"
           onClick={onMenuClick}
-          className="md:hidden w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors mr-2"
+          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-brand-champagne/30 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 md:hidden dark:border-white/15 dark:bg-white/5 dark:text-white/65 dark:hover:bg-white/10 dark:hover:text-white"
+          aria-label={t("header.toggleSidebar")}
         >
-          <Menu className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          <Menu className="h-[18px] w-[18px]" />
         </button>
       )}
 
       {/* Desktop Sidebar Toggle Button */}
       {onSidebarToggle && (
         <button
+          type="button"
           onClick={onSidebarToggle}
-          className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors hidden md:block mr-2"
+          className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-brand-champagne transition-colors hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 md:flex dark:text-white/55 dark:hover:bg-white/10 dark:hover:text-white"
           aria-label={t("header.toggleSidebar")}
+          aria-expanded={!isSidebarCollapsed}
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-[18px] w-[18px]" />
         </button>
       )}
 
       {/* Search Bar */}
-      <div className="flex-1 max-w-md">
-        <form onSubmit={handleSearchSubmit} className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+      <div className="hidden min-w-0 max-w-lg flex-1 sm:block">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="relative rounded-md border border-brand-champagne/25 bg-[#f7f5f2] transition-[border-color,box-shadow,background-color] focus-within:border-brand-champagne focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:focus-within:border-brand-sweet-bianca/35 dark:focus-within:bg-white/[0.07] dark:focus-within:ring-brand-sweet-bianca/10"
+        >
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-champagne dark:text-white/40" />
           <input
             type="text"
             placeholder={t("common.search")}
             value={searchQuery}
             onChange={handleSearchChange}
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 text-sm dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="h-9 w-full bg-transparent pl-10 pr-4 text-sm text-[#211f1c] placeholder:text-brand-champagne/80 focus:outline-none dark:text-white dark:placeholder:text-white/35"
           />
         </form>
       </div>
 
       {/* Right Side Icons */}
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
         {/* Language Selector */}
         <button
+          type="button"
           onClick={toggleLanguage}
-          className="w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-sm transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
           aria-label={language === "en" ? t("header.switchToPortuguese") : t("header.switchToEnglish")}
           title={t("header.currentLanguage", { language: language === "en" ? t("header.english") : t("header.portuguese") })}
         >
-          <span className="text-xl">{language === "en" ? "🇬🇧" : "🇵🇹"}</span>
+          <span className="text-base">{language === "en" ? "🇬🇧" : "🇵🇹"}</span>
         </button>
 
         {/* Dark Mode Toggle */}
         <button
+          type="button"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
           aria-label={t("header.toggleTheme")}
         >
           {mounted && theme === "dark" ? (
-            <Sun className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <Sun className="h-[18px] w-[18px]" />
           ) : (
-            <Moon className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <Moon className="h-[18px] w-[18px]" />
           )}
         </button>
+
+        {/* Notes */}
+        <Link
+          href="/admin/notes"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+          aria-label={t("sidebar.notes")}
+          title={t("sidebar.notes")}
+        >
+          <StickyNote className="h-[18px] w-[18px]" />
+        </Link>
 
         {/* Notifications */}
         <div className="relative" ref={notificationRef}>
           <button
+            type="button"
             onClick={() => setShowNotifications(!showNotifications)}
-            className="relative w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
             aria-label={t("header.notificationsAria")}
+            aria-expanded={showNotifications}
           >
-            <Bell className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <Bell className="h-[18px] w-[18px]" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-orange-500 text-white text-xs rounded-full flex items-center justify-center font-semibold">
+              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-pink-900 px-1 text-[10px] font-semibold text-white ring-2 ring-white dark:ring-[#211f1c]">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -327,18 +353,19 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
 
           {/* Notification Dropdown */}
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-50 max-h-96 overflow-hidden flex flex-col">
+            <div className="absolute right-0 z-[60] mt-2 flex max-h-[28rem] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-brand-champagne/25 bg-white shadow-[0_20px_55px_rgba(43,38,32,0.18)] dark:border-white/10 dark:bg-[#282521]">
               {/* Header */}
-              <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <div className="flex items-center justify-between border-b border-brand-champagne/20 p-4 dark:border-white/10">
+                <h3 className="text-sm font-semibold text-[#211f1c] dark:text-white">
                   {t("header.notifications")}
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowNotifications(false)}
-                  className="w-8 h-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center transition-colors"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-brand-champagne transition-colors hover:bg-brand-sweet-bianca/50 hover:text-brand-black dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
                   aria-label={t("header.closeNotifications")}
                 >
-                  <X className="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
@@ -350,15 +377,15 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                     <p>{t("header.noNotifications")}</p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                  <div className="divide-y divide-brand-champagne/15 dark:divide-white/10">
                     {notifications.map((notification) => {
                       const copy = resolveNotificationCopy(notification, t);
                       return (
                       <div
                         key={notification.id}
-                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
-                          !notification.read ? "bg-blue-50 dark:bg-blue-900/20" : ""
-                        }`}
+                        className={`cursor-pointer p-4 transition-colors ${
+ !notification.read ? "bg-brand-sweet-bianca/35 dark:bg-brand-sweet-bianca/10" : ""
+ }`}
                         onClick={async () => {
                           // Mark as read
                           if (!notification.read) {
@@ -407,10 +434,10 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                           ) : (
                             <div
                               className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                                !notification.read
-                                  ? "bg-orange-500"
-                                  : "bg-gray-300 dark:bg-gray-600"
-                              }`}
+ !notification.read
+ ? "bg-orange-500"
+ : "bg-gray-300 dark:bg-gray-600"
+ }`}
                             />
                           )}
                           <div className="flex-1 min-w-0">
@@ -421,10 +448,10 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                               {!notification.image && (
                                 <div
                                   className={`w-2 h-2 rounded-full mt-1 flex-shrink-0 ${
-                                    !notification.read
-                                      ? "bg-orange-500"
-                                      : "bg-gray-300 dark:bg-gray-600"
-                                  }`}
+ !notification.read
+ ? "bg-orange-500"
+ : "bg-gray-300 dark:bg-gray-600"
+ }`}
                                 />
                               )}
                             </div>
@@ -465,7 +492,7 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                         );
                         setUnreadCount(0);
                       }}
-                      className="flex-1 text-sm text-center text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium py-2 border-r border-gray-200 dark:border-gray-700"
+                  className="flex-1 border-r border-brand-champagne/20 py-2 text-center text-sm font-medium text-pink-900 hover:text-brand-black dark:border-white/10 dark:text-brand-sweet-bianca dark:hover:text-white"
                     >
                       {t("header.markAllAsRead")}
                     </button>
@@ -487,13 +514,15 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
         {/* Messages */}
         <div className="relative" ref={messagesRef}>
           <button
+            type="button"
             onClick={() => setShowMessages(!showMessages)}
-            className="relative w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
             aria-label={t("header.messagesAria")}
+            aria-expanded={showMessages}
           >
-            <MessageCircle className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <MessageCircle className="h-[18px] w-[18px]" />
             {unreadMessagesCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-blue-500 text-white text-xs rounded-full flex items-center justify-center font-semibold">
+              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-pink-900 px-1 text-[10px] font-semibold text-white ring-2 ring-white dark:ring-[#211f1c]">
                 {unreadMessagesCount > 9 ? "9+" : unreadMessagesCount}
               </span>
             )}
@@ -501,30 +530,32 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
 
           {/* Messages Dropdown */}
           {showMessages && (
-            <div className="absolute right-0 mt-2 w-96 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-50 max-h-96 overflow-hidden flex flex-col">
+            <div className="absolute right-0 z-[60] mt-2 flex max-h-[28rem] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-brand-champagne/25 bg-white shadow-[0_20px_55px_rgba(43,38,32,0.18)] dark:border-white/10 dark:bg-[#282521]">
               {/* Header */}
-              <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <div className="flex items-center justify-between border-b border-brand-champagne/20 p-4 dark:border-white/10">
+                <h3 className="text-sm font-semibold text-[#211f1c] dark:text-white">
                   {t("header.messages")}
                   {unreadMessagesCount > 0 && (
-                    <span className="ml-2 text-sm font-normal text-blue-600 dark:text-blue-400">
+                    <span className="ml-2 text-xs font-normal text-pink-900 dark:text-brand-sweet-bianca">
                       ({unreadMessagesCount} {t("header.unread")})
                     </span>
                   )}
                 </h3>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => router.push("/admin/messages")}
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
+                    className="text-sm font-medium text-pink-900 hover:text-brand-black dark:text-brand-sweet-bianca dark:hover:text-white"
                   >
                     {t("common.viewAll")}
                   </button>
                   <button
+                    type="button"
                     onClick={() => setShowMessages(false)}
-                    className="w-8 h-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-brand-champagne transition-colors hover:bg-brand-sweet-bianca/50 hover:text-brand-black dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
                     aria-label={t("header.closeMessages")}
                   >
-                    <X className="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -537,13 +568,13 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                     <p>{t("header.noMessages")}</p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-gray-200 dark:divide-gray-700">
+                  <div className="divide-y divide-brand-champagne/15 dark:divide-white/10">
                     {messages.map((message) => (
                       <div
                         key={message.id}
-                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
-                          !message.readByAdmin ? "bg-blue-50 dark:bg-blue-900/20" : ""
-                        }`}
+                        className={`cursor-pointer p-4 transition-colors ${
+ !message.readByAdmin ? "bg-brand-sweet-bianca/35 dark:bg-brand-sweet-bianca/10" : ""
+ }`}
                         onClick={async () => {
                           // Mark as read if unread
                           if (!message.readByAdmin) {
@@ -566,18 +597,33 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                         }}
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
-                            {message.user.name
-                              ? message.user.name.charAt(0).toUpperCase()
-                              : message.user.email.charAt(0).toUpperCase()}
+                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-black text-sm font-semibold text-white dark:bg-brand-sweet-bianca dark:text-brand-black">
+                            {(
+                              message.user?.name ||
+                              message.guestName ||
+                              message.user?.email ||
+                              message.guestEmail ||
+                              "?"
+                            )
+                              .charAt(0)
+                              .toUpperCase()}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                {message.user.name || message.user.email}
+                                {message.user?.name ||
+                                  message.guestName ||
+                                  message.user?.email ||
+                                  message.guestEmail ||
+                                  "—"}
+                                {message.channel === "CONTACT" ? (
+                                  <span className="ml-1 text-[10px] font-medium uppercase tracking-wide text-brand-champagne">
+                                    · {t("messages.channelContact")}
+                                  </span>
+                                ) : null}
                               </p>
                               {!message.readByAdmin && (
-                                <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-1.5" />
+                                <div className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-pink-900 dark:bg-brand-sweet-bianca" />
                               )}
                             </div>
                             <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
@@ -612,7 +658,7 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
                       router.push("/admin/messages");
                       setShowMessages(false);
                     }}
-                    className="w-full text-sm text-center text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium py-2"
+                    className="w-full py-2 text-center text-sm font-medium text-pink-900 hover:text-brand-black dark:text-brand-sweet-bianca dark:hover:text-white"
                   >
                     {t("common.viewAll")} {t("header.messages").toLowerCase()}
                   </button>
@@ -624,22 +670,25 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
 
         {/* Full Screen */}
         <button 
+          type="button"
           onClick={toggleFullscreen}
-          className="w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
         >
           {isFullscreen ? (
-            <Minimize2 className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <Minimize2 className="h-[18px] w-[18px]" />
           ) : (
-            <Maximize2 className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            <Maximize2 className="h-[18px] w-[18px]" />
           )}
         </button>
 
         {/* User Profile */}
         <button
+          type="button"
           onClick={() => router.push("/admin")}
-          className="flex items-center gap-3 ml-2 hover:opacity-80 transition-opacity"
+          className="ml-0.5 flex items-center gap-2 rounded-full transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2"
         >
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-semibold text-sm border-2 border-white dark:border-gray-800 shadow-sm overflow-hidden relative">
+          <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-pink-900/20 bg-pink-900 text-sm font-semibold text-white dark:border-brand-sweet-bianca/30 dark:bg-pink-900">
             {session?.user?.image ? (
               <img
                 src={session.user.image}
@@ -658,29 +707,31 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
               session?.user?.email?.charAt(0).toUpperCase() || "U"
             )}
           </div>
-          <div className="hidden md:block">
-            <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <div className="hidden text-left xl:block">
+            <div className="max-w-28 truncate text-sm font-medium text-[#211f1c] dark:text-white">
               {session?.user?.name || session?.user?.email?.split("@")[0] || "User"}
             </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">{t("common.admin")}</div>
+            <div className="text-[10px] uppercase tracking-[0.12em] text-brand-champagne dark:text-white/40">{t("common.admin")}</div>
           </div>
         </button>
 
         {/* Settings */}
         <button
+          type="button"
           onClick={() => setShowAccountSettings(true)}
-          className="w-10 h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
           aria-label={t("header.accountSettings")}
         >
-          <Settings className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          <Settings className="h-[18px] w-[18px]" />
         </button>
       </div>
 
-      {/* Account Settings Menu */}
-      <AccountSettingsMenu
-        isOpen={showAccountSettings}
-        onClose={() => setShowAccountSettings(false)}
-      />
     </header>
+    {/* Outside header: backdrop-filter on header would otherwise trap fixed positioning */}
+    <AccountSettingsMenu
+      isOpen={showAccountSettings}
+      onClose={() => setShowAccountSettings(false)}
+    />
+    </>
   );
 }

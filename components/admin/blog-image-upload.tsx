@@ -3,7 +3,9 @@
 import Image from "next/image";
 import { Upload, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { ImagePreview } from "@/lib/blog-images";
+import { useLanguage } from "@/contexts/language-context";
 
 export type { ImagePreview };
 
@@ -12,6 +14,9 @@ interface BlogImageUploadProps {
   description: string;
   image: ImagePreview | null;
   onImageChange: (image: ImagePreview | null) => void;
+  /** Optional alt text bound separately (persisted on Blog). */
+  altText?: string;
+  onAltTextChange?: (alt: string) => void;
   inputId: string;
 }
 
@@ -22,8 +27,12 @@ export function BlogImageUpload({
   description,
   image,
   onImageChange,
+  altText,
+  onAltTextChange,
   inputId,
 }: BlogImageUploadProps) {
+  const { t } = useLanguage();
+
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -61,12 +70,18 @@ export function BlogImageUpload({
   };
 
   return (
-    <Card className="bg-white dark:bg-gray-800">
-      <CardContent className="p-6">
-        <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+    <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
+      <CardContent className="space-y-4 p-6">
+        <h3 className="text-lg font-semibold text-[#211f1c] dark:text-white">{title}</h3>
         {image ? (
-          <div className="relative aspect-video w-full overflow-hidden rounded-lg border-2 border-gray-200 dark:border-gray-700">
-            <Image src={image.url} alt={title} fill className="object-cover" unoptimized />
+          <div className="relative aspect-video w-full overflow-hidden rounded-lg border-2 border-brand-champagne/25 dark:border-white/10">
+            <Image
+              src={image.url}
+              alt={altText?.trim() || title}
+              fill
+              className="object-cover"
+              unoptimized
+            />
             <button
               type="button"
               onClick={handleImageRemove}
@@ -78,23 +93,43 @@ export function BlogImageUpload({
         ) : (
           <div
             onDrop={handleDrop}
-            onDragOver={(event) => event.preventDefault()}
-            className="relative flex aspect-video w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-blue-500 dark:border-gray-600 dark:bg-gray-700"
+            onDragOver={(e) => e.preventDefault()}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-brand-champagne/30 bg-[#f7f5f2] px-4 py-10 transition-colors hover:border-brand-champagne dark:border-white/15 dark:bg-white/[0.04]"
+            onClick={() => document.getElementById(inputId)?.click()}
           >
-            <input
-              id={inputId}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-            />
-            <Upload className="mb-2 h-8 w-8 text-gray-400 dark:text-gray-500" />
-            <p className="px-2 text-center text-xs text-gray-500 dark:text-gray-400">
-              Drop your image here or click to browse (max 8 MB)
+            <Upload className="mb-2 h-8 w-8 text-brand-champagne dark:text-white/40" />
+            <p className="text-center text-sm text-brand-champagne dark:text-white/55">
+              {description}
             </p>
           </div>
         )}
-        <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">{description}</p>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleImageUpload}
+        />
+        {onAltTextChange ? (
+          <div>
+            <label
+              htmlFor={`${inputId}-alt`}
+              className="mb-1.5 block text-sm font-medium text-[#211f1c] dark:text-white/80"
+            >
+              {t("admin.blogs.imageAlt")}
+            </label>
+            <Input
+              id={`${inputId}-alt`}
+              value={altText || ""}
+              onChange={(e) => onAltTextChange(e.target.value)}
+              placeholder={t("admin.blogs.imageAltPlaceholder")}
+              className="w-full"
+            />
+            <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+              {t("admin.blogs.imageAltHint")}
+            </p>
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

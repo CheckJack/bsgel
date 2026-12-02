@@ -14,6 +14,30 @@ export const RETAIL_CATEGORY_SLUGS = new Set<string>([
 
 export const FINAL_CLIENT_CERTIFICATION_NAME = "Final Client"
 
+/** Product.purchaseAccess values — keep in sync with Prisma enum PurchaseAccess. */
+export type PurchaseAccessMode =
+  | "FOLLOW_CATEGORY"
+  | "OPEN"
+  | "REQUIRE_CERTIFICATION"
+
+export function normalizePurchaseAccess(
+  value: unknown
+): PurchaseAccessMode {
+  if (value === "OPEN" || value === "REQUIRE_CERTIFICATION") return value
+  return "FOLLOW_CATEGORY"
+}
+
+/** Whether the PDP should show the professional / certification gate UI. */
+export function productRequiresCertificationGate(
+  purchaseAccess: unknown,
+  categoryRequiresCert: boolean
+): boolean {
+  const mode = normalizePurchaseAccess(purchaseAccess)
+  if (mode === "OPEN") return false
+  if (mode === "REQUIRE_CERTIFICATION") return true
+  return categoryRequiresCert
+}
+
 export type PurchaseAccessCode =
   | "CERTIFICATION_REQUIRED"
   | "CERTIFICATION_INSUFFICIENT"
@@ -79,6 +103,28 @@ async function isFinalClientAllowedCategory(
   }
   // Legacy fallback by slug when system cert has no matching row yet
   return isRetailCategorySlug(categorySlug)
+}
+
+/**
+ * User-independent: does buying from this category need an approved certification?
+ * Mirrors the gate in canUserPurchaseFromCategory for non-admin shoppers.
+ */
+export async function categoryRequiresCertification(
+  categoryId: string | null | undefined,
+  categorySlug?: string | null
+): Promise<boolean> {
+  if (!categoryId) return false
+  try {
+    if (await isFinalClientAllowedCategory(categoryId, categorySlug)) return false
+    const restricted = await db.certificationCategory.findFirst({
+      where: { categoryId, certification: { isSystem: false } },
+      select: { id: true },
+    })
+    return Boolean(restricted)
+  } catch (error) {
+    console.error("Error checking category certification requirement:", error)
+    return false
+  }
 }
 
 /**
@@ -228,10 +274,25 @@ export async function canUserPurchaseProduct(
       }
     }
 
+    const purchaseAccess = normalizePurchaseAccess(
+      (product as { purchaseAccess?: unknown }).purchaseAccess
+    )
+
+    // Explicit open override — anyone may purchase this SKU
+    if (purchaseAccess === "OPEN") {
+      return { canPurchase: true }
+    }
+
     if (!product.category) {
       return { canPurchase: true }
     }
 
+    // Force certification even if the category is normally retail/open
+    if (purchaseAccess === "REQUIRE_CERTIFICATION") {
+      return canUserPurchaseFromCategory(userId, product.category.id)
+    }
+
+    // FOLLOW_CATEGORY (default)
     if (
       await isFinalClientAllowedCategory(
         product.category.id,

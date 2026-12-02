@@ -156,6 +156,7 @@ export async function POST(req: Request) {
           paymentIntentId: paymentIntent.id,
           shopPaymentMethod: stripeShopMethod,
           appliedCouponCode: couponCode?.trim() ? String(couponCode).trim() : null,
+          discountAmount: discount > 0 ? discount : null,
           affiliateReferralId,
           taxRate: calculatedTaxRate,
           taxAmount: calculatedTaxAmount,
@@ -197,6 +198,15 @@ export async function POST(req: Request) {
       await saveCheckoutDetailsToUser(userId, {
         shippingAddressRaw: typeof shippingAddress === "string" ? shippingAddress : null,
       })
+
+      // Admin to-do automation (non-fatal; never affects payment)
+      void import("@/lib/admin-todos").then(({ maybeCreateAutoTodo }) =>
+        maybeCreateAutoTodo({
+          event: "NEW_ORDER",
+          sourceId: order.id,
+          vars: { id: order.id.slice(-8).toUpperCase() },
+        })
+      )
 
       if (cart.items.length > 0) {
         await reserveOrderStock(

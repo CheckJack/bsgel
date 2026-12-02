@@ -18,6 +18,16 @@
   font-display: swap;
 }
 
+/* Same italic cut registered as normal + italic so Mac Safari matches
+   font-display titles (font-style: normal) instead of falling back to Times. */
+@font-face {
+  font-family: "Feature Display Italic";
+  src: url("/fonts/FeatureDisplay-RegularItalic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @font-face {
   font-family: "Feature Display Italic";
   src: url("/fonts/FeatureDisplay-RegularItalic.woff2") format("woff2");
@@ -529,6 +539,18 @@ button.carousel-dot {
   min-width: 0 !important;
 }
 
+/* PDP desktop gallery thumbs — compact squares, not 44×44 touch mins */
+button.gallery-thumb-btn {
+  min-height: 0 !important;
+  min-width: 0 !important;
+}
+
+/* Quantity stepper − / + must stay inside the compact control on touch */
+button.quantity-stepper-btn {
+  min-height: 0 !important;
+  min-width: 0 !important;
+}
+
 /* Header icon buttons + links: identical size (links skip global button min-height) */
 button.header-nav-action,
 a.header-nav-action {
@@ -620,6 +642,21 @@ header[data-product-header] {
 
   .app-scroll-root main.min-h-screen {
     min-height: 0 !important;
+  }
+}
+
+/* PDP mobile sticky buy bar: keep footer reachable and floating UI above the bar. */
+@media (max-width: 767px) {
+  html[data-pdp-buybar] .app-scroll-root {
+    padding-bottom: var(--pdp-buybar-h, 76px);
+  }
+
+  .lift-above-buybar {
+    transition: margin-bottom 300ms ease-out;
+  }
+
+  html[data-pdp-buybar="visible"] .lift-above-buybar {
+    margin-bottom: var(--pdp-buybar-h, 76px);
   }
 }
 
@@ -889,6 +926,58 @@ header[data-product-header] {
   outline: none;
 }
 
+/* Headings must be explicit: Tailwind preflight resets h1–h6 to inherit,
+   and @tailwindcss/typography (prose) is not installed — without these,
+   H1/H2/H3 look identical to paragraphs in the admin editor.
+   Keep in sync with .blog-content h1/h2/h3 (public BIO News articles). */
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3 {
+  color: #1a1a1a;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.dark .ProseMirror h1,
+.dark .ProseMirror h2,
+.dark .ProseMirror h3 {
+  color: #f5f5f5;
+}
+
+.ProseMirror h1 {
+  font-family: var(--font-feature-display-italic);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-size: 1.65rem;
+  margin-top: 1.5em;
+  margin-bottom: 0.45em;
+  line-height: 1.15;
+}
+
+.ProseMirror h1:first-child {
+  margin-top: 0;
+}
+
+.ProseMirror h2 {
+  font-family: var(--font-header);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-size: 1.35rem;
+  margin-top: 1.45em;
+  margin-bottom: 0.4em;
+  line-height: 1.25;
+}
+
+.ProseMirror h3 {
+  font-family: var(--font-header);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-size: 1.15rem;
+  margin-top: 1.25em;
+  margin-bottom: 0.35em;
+  line-height: 1.3;
+}
+
 .ProseMirror p.is-editor-empty:first-child::before {
   color: #adb5bd;
   content: attr(data-placeholder);
@@ -1135,11 +1224,13 @@ header[data-product-header] {
 .product-details-prose li {
   display: list-item;
   height: auto;
+  margin-top: 0.15em;
+  margin-bottom: 0.15em;
 }
 
 /* Blog Content Styles */
 .blog-content {
-  line-height: 1.75;
+  line-height: 1.6;
   font-size: 1.125rem;
   max-width: 100%;
   overflow-wrap: break-word;
@@ -1158,53 +1249,59 @@ header[data-product-header] {
   overflow-x: auto;
 }
 
-.blog-content h1 {
-  font-size: 2.25em;
-  font-weight: 800;
-  margin-top: 0;
-  margin-bottom: 0.8888889em;
-  line-height: 1.1111111;
-  color: #111827;
+.blog-content h1,
+.blog-content h2,
+.blog-content h3 {
+  color: #1a1a1a;
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
-.dark .blog-content h1 {
-  color: #f9fafb;
+.dark .blog-content h1,
+.dark .blog-content h2,
+.dark .blog-content h3 {
+  color: #f5f5f5;
+}
+
+.blog-content h1 {
+  font-family: var(--font-feature-display-italic);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-size: 1.65rem;
+  margin-top: 1.5em;
+  margin-bottom: 0.45em;
+  line-height: 1.15;
+}
+
+.blog-content h1:first-child {
+  margin-top: 0;
 }
 
 .blog-content h2 {
-  font-size: 1.75em;
+  font-family: var(--font-header);
   font-weight: 700;
-  margin-top: 2em;
-  margin-bottom: 1em;
-  line-height: 1.3333333;
-  color: #111827;
-  border-bottom: 2px solid #e5e7eb;
-  padding-bottom: 0.5em;
-}
-
-.dark .blog-content h2 {
-  color: #f9fafb;
-  border-bottom-color: #4b5563;
+  letter-spacing: -0.01em;
+  font-size: 1.35rem;
+  margin-top: 1.45em;
+  margin-bottom: 0.4em;
+  line-height: 1.25;
 }
 
 .blog-content h3 {
-  font-size: 1.375em;
+  font-family: var(--font-header);
   font-weight: 600;
-  margin-top: 1.6em;
-  margin-bottom: 0.6em;
-  line-height: 1.6;
-  color: #1f2937;
-}
-
-.dark .blog-content h3 {
-  color: #e5e7eb;
+  letter-spacing: -0.01em;
+  font-size: 1.15rem;
+  margin-top: 1.25em;
+  margin-bottom: 0.35em;
+  line-height: 1.3;
 }
 
 .blog-content h4 {
   font-size: 1.125em;
   font-weight: 600;
-  margin-top: 1.4em;
-  margin-bottom: 0.5em;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
   color: #374151;
 }
 
@@ -1213,15 +1310,15 @@ header[data-product-header] {
 }
 
 .blog-content p {
-  margin-top: 1.25em;
-  margin-bottom: 1.25em;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
   font-size: 1.125rem;
 }
 
 .blog-content ul,
 .blog-content ol {
-  margin-top: 1.25em;
-  margin-bottom: 1.25em;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
   padding-left: 1.625em;
 }
 
@@ -1234,8 +1331,8 @@ header[data-product-header] {
 }
 
 .blog-content li {
-  margin-top: 0.5em;
-  margin-bottom: 0.5em;
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
   padding-left: 0.25em;
 }
 
@@ -1254,9 +1351,9 @@ header[data-product-header] {
   border-left: 0.25rem solid #3b82f6;
   background-color: #f9fafb;
   quotes: "\201C""\201D""\2018""\2019";
-  margin-top: 1.6em;
-  margin-bottom: 1.6em;
-  padding: 1em 1.5em;
+  margin-top: 1.1em;
+  margin-bottom: 1.1em;
+  padding: 0.75em 1.25em;
   border-radius: 0 0.5rem 0.5rem 0;
 }
 
@@ -1288,13 +1385,24 @@ header[data-product-header] {
   border-radius: 0.5rem;
   overflow-x: auto;
   overflow-y: hidden;
-  margin-top: 1.5em;
-  margin-bottom: 1.5em;
+  margin-top: 1em;
+  margin-bottom: 1em;
   font-size: 0.875em;
   line-height: 1.6;
   max-width: 100%;
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Tighter rhythm when lists sit next to paragraphs */
+.blog-content p + ul,
+.blog-content p + ol {
+  margin-top: 0.35em;
+}
+
+.blog-content ul + p,
+.blog-content ol + p {
+  margin-top: 0.35em;
 }
 
 .dark .blog-content pre {
@@ -1334,20 +1442,67 @@ header[data-product-header] {
   color: #93c5fd;
 }
 
+/* Perplexity-style citation chips (render-time; href unchanged) */
+.blog-content a.blog-citation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: super;
+  margin: 0 0.12em;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: #f3e8ec;
+  color: #831843;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.68em;
+  line-height: 1;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.blog-content a.blog-citation .blog-citation-num {
+  display: inline-flex;
+  min-width: 1.35em;
+  height: 1.35em;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+
+.blog-content a.blog-citation:hover {
+  background: #831843;
+  color: #fff;
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.dark .blog-content a.blog-citation {
+  background: #4c1d2f;
+  color: #fce7f3;
+}
+
+.dark .blog-content a.blog-citation:hover {
+  background: #fce7f3;
+  color: #831843;
+}
+
 .blog-content img {
-  margin-top: 2em;
-  margin-bottom: 2em;
+  margin-top: 1.1em;
+  margin-bottom: 1.1em;
   max-width: 100%;
   width: 100%;
   height: auto;
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  border-radius: 0;
+  box-shadow: none;
   display: block;
   object-fit: contain;
 }
 
 .dark .blog-content img {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
 }
 
 .blog-content strong {
@@ -1375,8 +1530,8 @@ header[data-product-header] {
 .blog-content hr {
   border-color: #e5e7eb;
   border-top-width: 1px;
-  margin-top: 3em;
-  margin-bottom: 3em;
+  margin-top: 1.75em;
+  margin-bottom: 1.75em;
   border-style: solid;
 }
 
@@ -1426,12 +1581,14 @@ header[data-product-header] {
   background-color: #1f2937;
 }
 
-.blog-content .blog-product-grid-embed {
-  margin-top: 2rem;
-  margin-bottom: 2rem;
+.blog-content .blog-product-grid-embed,
+.blog-content .blog-training-grid-embed {
+  margin-top: 1.25rem;
+  margin-bottom: 1.25rem;
 }
 
-.blog-content .blog-product-grid-embed img {
+.blog-content .blog-product-grid-embed img,
+.blog-content .blog-training-grid-embed img {
   margin-top: 0;
   margin-bottom: 0;
   border-radius: 0;
@@ -1441,7 +1598,11 @@ header[data-product-header] {
 .blog-content .blog-product-grid-card a.blog-product-grid-cta,
 .blog-content .blog-product-grid-card a.blog-product-grid-cta:hover,
 .blog-content .blog-product-grid-card a.blog-product-grid-image-link,
-.blog-content .blog-product-grid-card a.blog-product-grid-image-link:hover {
+.blog-content .blog-product-grid-card a.blog-product-grid-image-link:hover,
+.blog-content .blog-training-grid-card a.blog-training-grid-cta,
+.blog-content .blog-training-grid-card a.blog-training-grid-cta:hover,
+.blog-content .blog-training-grid-card a.blog-training-grid-image-link,
+.blog-content .blog-training-grid-card a.blog-training-grid-image-link:hover {
   color: inherit;
   text-decoration: none;
   font-weight: inherit;
@@ -1457,29 +1618,55 @@ header[data-product-header] {
   color: #fff;
 }
 
-.blog-product-grid-node {
+.blog-content .blog-training-grid-card a.blog-training-grid-cta,
+.blog-content .blog-training-grid-card a.blog-training-grid-cta:hover {
+  color: #fff !important;
+  text-decoration: none !important;
+  background-color: #831843;
+  border-color: #831843;
+}
+
+.dark .blog-content .blog-training-grid-card a.blog-training-grid-cta,
+.dark .blog-content .blog-training-grid-card a.blog-training-grid-cta:hover {
+  color: #fff !important;
+}
+
+.blog-product-grid-node,
+.blog-training-grid-node {
   clear: both;
 }
 
-.blog-product-grid-cards {
+.blog-product-grid-cards,
+.blog-training-grid-cards {
   width: 100%;
 }
 
-.blog-product-grid-card {
+.blog-product-grid-card,
+.blog-training-grid-card {
   min-width: 0;
 }
 
-.blog-content .blog-product-grid-card .blog-product-grid-name {
+.blog-content .blog-product-grid-card .blog-product-grid-name,
+.blog-content .blog-training-grid-card .blog-training-grid-name {
   margin-top: 0;
   margin-bottom: 0;
   font-size: 0.875rem;
   line-height: 1.375;
   font-weight: 600;
   color: inherit;
+  border-bottom: 0;
+}
+
+.blog-content .blog-training-grid-card .blog-training-grid-price {
+  margin: 0;
 }
 
 .blog-product-grid-card img {
   object-fit: contain;
+}
+
+.blog-training-grid-card img {
+  object-fit: cover;
 }
 
 /* Cart Drawer Animations */
@@ -1816,4 +2003,45 @@ div[class*="slider"] img {
   background: #857d71;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   cursor: grab;
+}
+/* Admin-only: dark-mode overrides for offline payment preview HTML (inline email styles). */
+.dark .admin-offline-payment-preview [style*="background:#faf9f7"] {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.dark .admin-offline-payment-preview [style*="border:1px solid #e8e4de"],
+.dark .admin-offline-payment-preview [style*="border-bottom:1px solid #eee8e0"] {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dark .admin-offline-payment-preview [style*="color:#333"],
+.dark .admin-offline-payment-preview [style*="color:#1a1a1a"] {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+.dark .admin-offline-payment-preview [style*="color:#8a8680"] {
+  color: rgba(255, 255, 255, 0.55) !important;
+}
+.dark .admin-offline-payment-preview strong {
+  color: #eed9de !important;
+}
+
+/* Shop assistant: blinking caret after the last streamed block */
+.shop-ai-streaming > div > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: #857d71;
+  animation: shop-ai-caret 1s steps(2, start) infinite;
+}
+@keyframes shop-ai-caret {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-ai-streaming > div > :last-child::after {
+    animation: none;
+  }
 }

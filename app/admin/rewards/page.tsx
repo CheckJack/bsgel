@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Plus, Edit, Trash2, X, Eye, Award } from "lucide-react";
 import Link from "next/link";
+import { AdminRowActions,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface Reward {
   id: string;
@@ -75,15 +78,22 @@ export default function AdminRewardsPage() {
   }
 
   return (
-    <div className="p-6 min-h-screen">
-      <div className="flex justify-between items-center mb-6">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Rewards Catalog</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">Manage discount rewards purchasable with points</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            Rewards Catalog
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            Manage discount rewards purchasable with points
+          </p>
         </div>
-        <Link href="/admin/rewards/new">
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
+        <Link href="/admin/rewards/new" className="flex-shrink-0">
+          <Button className="w-full bg-brand-black text-white hover:bg-pink-900 sm:w-auto">
+            <Plus className="mr-2 h-4 w-4" />
             Create Reward
           </Button>
         </Link>
@@ -99,26 +109,26 @@ export default function AdminRewardsPage() {
                   {reward.name}
                 </CardTitle>
                 {reward.isActive ? (
-                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca">
                     Active
                   </span>
                 ) : (
-                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400">
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-[#f4f0eb] text-brand-champagne-dark dark:bg-white/10 dark:text-white/55">
                     Inactive
                   </span>
                 )}
               </div>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">{reward.description}</p>
+              <p className="text-sm text-brand-champagne dark:text-brand-champagne mb-4">{reward.description}</p>
 
               <div className="space-y-2 mb-4">
                 <div className="flex justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Points Cost:</span>
+                  <span className="text-sm text-brand-champagne dark:text-brand-champagne">Points Cost:</span>
                   <span className="font-medium">{reward.pointsCost.toLocaleString()} pts</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Discount:</span>
+                  <span className="text-sm text-brand-champagne dark:text-brand-champagne">Discount:</span>
                   <span className="font-medium">
                     {reward.discountType === "PERCENTAGE"
                       ? `${reward.discountValue}%`
@@ -127,38 +137,47 @@ export default function AdminRewardsPage() {
                 </div>
                 {reward.stock !== null && (
                   <div className="flex justify-between">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">Stock:</span>
+                    <span className="text-sm text-brand-champagne dark:text-brand-champagne">Stock:</span>
                     <span className="font-medium">
                       {reward.stock - reward.redeemedCount} / {reward.stock}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Redemptions:</span>
+                  <span className="text-sm text-brand-champagne dark:text-brand-champagne">Redemptions:</span>
                   <span className="font-medium">{reward.redemptionCount || reward.redeemedCount}</span>
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <Link href={`/admin/rewards/${reward.id}`} className="flex-1">
-                  <Button variant="outline" className="w-full">
-                    <Edit className="h-4 w-4 mr-2" />
-                    Edit
-                  </Button>
-                </Link>
-                <Button variant="outline" onClick={() => handleDelete(reward.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+              <AdminRowActions
+                collapseBelow="md"
+                menuLabel="Actions"
+                className="w-full"
+                actions={[
+                  {
+                    id: "edit",
+                    label: "Edit",
+                    icon: <Edit className="h-3.5 w-3.5" />,
+                    href: `/admin/rewards/${reward.id}`,
+                  },
+                  {
+                    id: "delete",
+                    label: "Delete",
+                    icon: <Trash2 className="h-3.5 w-3.5" />,
+                    variant: "destructive",
+                    onClick: () => handleDelete(reward.id),
+                  },
+                ]}
+              />
             </CardContent>
           </Card>
         ))}
       </div>
 
       {rewards.length === 0 && (
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="py-12 text-center">
-            <p className="text-gray-500 mb-4">No rewards yet. Create one to get started.</p>
+            <p className="text-brand-champagne mb-4">No rewards yet. Create one to get started.</p>
             <Link href="/admin/rewards/new">
               <Button>
                 <Plus className="h-4 w-4 mr-2" />

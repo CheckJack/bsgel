@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Plus, Edit, Trash2, Save, X } from "lucide-react";
+import { useLanguage } from "@/contexts/language-context";
 
 interface ShippingZone {
   id: string;
@@ -23,6 +24,7 @@ const formatPostal7 = (value: number | string): string => {
 };
 
 export default function ShippingConfigPage() {
+  const { t } = useLanguage();
   const [zones, setZones] = useState<ShippingZone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -74,7 +76,7 @@ export default function ShippingConfigPage() {
     const startDigits = formData.postalCodeStart.replace(/\D/g, "");
     const endDigits = formData.postalCodeEnd.replace(/\D/g, "");
     if (startDigits.length !== 7 || endDigits.length !== 7) {
-      setError("Postal start/end must be complete 7-digit codes (e.g. 2685-005).");
+      setError(t("admin.shipping.postalCodeError"));
       return;
     }
 
@@ -101,7 +103,7 @@ export default function ShippingConfigPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error || "Failed to save shipping zone");
+      setError(data.error || t("admin.shipping.saveFailed"));
       return;
     }
 
@@ -125,7 +127,7 @@ export default function ShippingConfigPage() {
   };
 
   const handleDeactivate = async (id: string) => {
-    if (!confirm("Deactivate this shipping zone?")) return;
+    if (!confirm(t("admin.shipping.deactivateConfirm"))) return;
     await fetch(`/api/admin/shipping/zones/${id}`, { method: "DELETE" });
     loadData();
   };
@@ -133,39 +135,46 @@ export default function ShippingConfigPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white" />
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900" />
       </div>
     );
   }
 
   return (
-    <div className="p-6 min-h-screen space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Shipping Configuration (Portugal)</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Define shipping prices by postal code range and zone-specific free-shipping promos.
-        </p>
-      </div>
-
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">Shipping zones</h2>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.shipping.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.shipping.subtitle")}
+          </p>
+        </div>
         {!showForm && (
           <Button onClick={() => setShowForm(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Add zone
+            <Plus className="mr-2 h-4 w-4" />
+            {t("admin.shipping.addZone")}
           </Button>
         )}
       </div>
 
+      <h2 className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">
+        {t("admin.shipping.zonesHeading")}
+      </h2>
+
       {showForm && (
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
-            <CardTitle>{editingId ? "Edit shipping zone" : "Add shipping zone"}</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{editingId ? t("admin.shipping.editZone") : t("admin.shipping.addZoneTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSaveZone} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Zone name</label>
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80">{t("admin.shipping.zoneName")}</label>
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
@@ -174,7 +183,7 @@ export default function ShippingConfigPage() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Postal start (7 digits)</label>
+                  <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80">{t("admin.shipping.postalStart")}</label>
                   <Input
                     type="text"
                     value={formData.postalCodeStart}
@@ -189,7 +198,7 @@ export default function ShippingConfigPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Postal end (7 digits)</label>
+                  <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80">{t("admin.shipping.postalEnd")}</label>
                   <Input
                     type="text"
                     value={formData.postalCodeEnd}
@@ -204,7 +213,7 @@ export default function ShippingConfigPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Shipping cost (EUR)</label>
+                  <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80">{t("admin.shipping.shippingCost")}</label>
                   <Input
                     type="number"
                     min="0"
@@ -217,8 +226,8 @@ export default function ShippingConfigPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Free shipping from (EUR, optional)
+                  <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80">
+                    {t("admin.shipping.freeShippingFrom")}
                   </label>
                   <Input
                     type="number"
@@ -228,7 +237,7 @@ export default function ShippingConfigPage() {
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, freeShippingThreshold: e.target.value }))
                     }
-                    placeholder="e.g. 150"
+                    placeholder={t("admin.shipping.freeShippingFromPlaceholder")}
                   />
                 </div>
               </div>
@@ -236,11 +245,11 @@ export default function ShippingConfigPage() {
               <div className="flex gap-2">
                 <Button type="submit">
                   <Save className="w-4 h-4 mr-2" />
-                  Save zone
+                  {t("admin.shipping.saveZone")}
                 </Button>
                 <Button type="button" variant="outline" onClick={resetForm}>
                   <X className="w-4 h-4 mr-2" />
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
               </div>
             </form>
@@ -248,26 +257,28 @@ export default function ShippingConfigPage() {
         </Card>
       )}
 
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardHeader>
-          <CardTitle>Configured zones</CardTitle>
+          <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">{t("admin.shipping.configuredZones")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
             {zones.map((zone) => (
               <div
                 key={zone.id}
-                className="p-3 border rounded-md flex items-center justify-between gap-3"
+                className="flex items-center justify-between gap-3 rounded-md border border-brand-champagne/20 p-3 dark:border-white/10 dark:bg-white/[0.03]"
               >
                 <div>
-                  <p className="font-medium">{zone.name}</p>
-                  <p className="text-sm text-gray-600">
+                  <p className="font-medium text-[#211f1c] dark:text-white">{zone.name}</p>
+                  <p className="text-sm text-brand-champagne">
                     {formatPostal7(zone.postalCodeStart)} - {formatPostal7(zone.postalCodeEnd)} • {Number(zone.shippingCost).toFixed(2)} EUR
-                    {!zone.isActive ? " • Inactive" : ""}
+                    {!zone.isActive ? ` • ${t("admin.shipping.inactive")}` : ""}
                   </p>
                   {zone.freeShippingThreshold && (
                     <p className="text-sm text-green-700">
-                      Free shipping from {Number(zone.freeShippingThreshold).toFixed(2)} EUR
+                      {t("admin.shipping.freeShippingFromAmount", {
+                        amount: Number(zone.freeShippingThreshold).toFixed(2),
+                      })}
                     </p>
                   )}
                 </div>
@@ -282,7 +293,7 @@ export default function ShippingConfigPage() {
               </div>
             ))}
             {zones.length === 0 && (
-              <p className="text-sm text-gray-500">No zones configured yet.</p>
+              <p className="text-sm text-brand-champagne">{t("admin.shipping.noZones")}</p>
             )}
           </div>
         </CardContent>

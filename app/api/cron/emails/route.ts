@@ -7,6 +7,7 @@ import {
   ABANDONMENT_RESEND_DAYS,
   CRON_SECRET,
   OFFLINE_PAYMENT_EXPIRY_DAYS,
+  OFFLINE_PAYMENT_EXPIRY_SINCE,
   REVIEW_DELAY_DAYS,
   SITE_URL,
 } from "@/lib/email/config";
@@ -42,6 +43,14 @@ async function expireUnpaidOfflineOrders(now: Date) {
     now.getTime() - OFFLINE_PAYMENT_EXPIRY_DAYS * 24 * 60 * 60 * 1000
   );
 
+  const createdAtFilter: { lte: Date; gte?: Date } = { lte: expiryCutoff };
+  if (OFFLINE_PAYMENT_EXPIRY_SINCE) {
+    const since = new Date(OFFLINE_PAYMENT_EXPIRY_SINCE);
+    if (!Number.isNaN(since.getTime())) {
+      createdAtFilter.gte = since;
+    }
+  }
+
   const expired = await db.order.findMany({
     where: {
       status: "PENDING",
@@ -49,7 +58,7 @@ async function expireUnpaidOfflineOrders(now: Date) {
       shopPaymentMethod: {
         in: [ShopPaymentMethod.MBWAY, ShopPaymentMethod.BANK_TRANSFER],
       },
-      createdAt: { lte: expiryCutoff },
+      createdAt: createdAtFilter,
     },
     select: { id: true, userId: true, status: true },
     take: 100,

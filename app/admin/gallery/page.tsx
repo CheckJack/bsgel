@@ -572,10 +572,10 @@ export default function GalleryPage() {
     >
       {/* Drag and Drop Overlay */}
       {isDragging && (
-        <div className="fixed inset-0 bg-blue-500/20 backdrop-blur-sm z-[60] flex items-center justify-center border-4 border-dashed border-blue-500">
-          <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl text-center">
-            <Upload className="h-16 w-16 text-blue-500 mx-auto mb-4" />
-            <p className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+        <div className="fixed inset-0 bg-pink-900/20 backdrop-blur-sm z-[60] flex items-center justify-center border-4 border-dashed border-pink-900">
+          <div className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] p-8 rounded-lg shadow-xl text-center">
+            <Upload className="h-16 w-16 text-pink-900 dark:text-brand-sweet-bianca mx-auto mb-4" />
+            <p className="text-xl font-semibold text-[#211f1c] dark:text-white">
               Drop files here to upload
             </p>
           </div>
@@ -597,11 +597,19 @@ export default function GalleryPage() {
             </Button>
           )}
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-              {folderStack.length > 0 ? folderStack[folderStack.length - 1].name : t("admin.gallery.title")}
-            </h1>
+            <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Gallery
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Site gallery images and albums
+        </p>
+      </div>
             {folderStack.length > 0 && (
-              <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              <div className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
                 {folderStack.map((f, i) => (
                   <span key={f.id}>
                     {i > 0 && " / "}
@@ -613,18 +621,18 @@ export default function GalleryPage() {
           </div>
         </div>
         <div className="flex items-center gap-4 w-full md:w-auto flex-wrap">
-          <div className="text-sm text-gray-600 dark:text-gray-400 order-2 md:order-1">
+          <div className="text-sm text-brand-champagne dark:text-brand-champagne order-2 md:order-1">
             Dashboard <span className="mx-2">&gt;</span> Gallery
           </div>
           <div className="flex-1 md:flex-initial order-1 md:order-2 min-w-[200px]">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
               <input
                 type="text"
                 placeholder={t("admin.gallery.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                className="w-full pl-10 pr-4 py-2 rounded-lg border border-brand-champagne/15 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne dark:placeholder:text-brand-champagne"
               />
             </div>
           </div>
@@ -632,11 +640,11 @@ export default function GalleryPage() {
       </div>
 
       {/* Action Toolbar */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-4">
           <div className="flex flex-wrap items-center gap-3">
             <Button 
-              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
+              className="bg-brand-black text-white hover:bg-pink-900 text-white flex items-center gap-2"
               onClick={() => setShowUploadModal(true)}
             >
               <Upload className="h-4 w-4" />
@@ -670,12 +678,12 @@ export default function GalleryPage() {
               <FolderPlus className="h-4 w-4" />
               Create folder
             </Button>
-            <div className="flex items-center gap-2 border-l border-gray-200 dark:border-gray-700 pl-3 ml-3">
-              <label className="text-sm text-gray-600 dark:text-gray-400">Filter:</label>
+            <div className="flex items-center gap-2 border-l border-brand-champagne/15 dark:border-white/10 pl-3 ml-3">
+              <label className="text-sm text-brand-champagne dark:text-brand-champagne">Filter:</label>
               <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
-                className="pl-2 pr-8 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
+                className="pl-2 pr-8 py-1.5 rounded-lg border border-brand-champagne/15 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent cursor-pointer"
               >
                 <option value="all">All</option>
                 <option value="FILE">Files Only</option>
@@ -691,16 +699,16 @@ export default function GalleryPage() {
         <div className="flex items-center gap-4">
           <button
             onClick={toggleSelectAll}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+            className="p-2 rounded transition-colors"
             aria-label={selectedItems.size === galleryItems.length ? "Deselect all" : "Select all"}
           >
             {selectedItems.size === galleryItems.length ? (
-              <CheckSquare className="h-5 w-5 text-blue-600" />
+              <CheckSquare className="h-5 w-5 text-pink-900 dark:text-brand-sweet-bianca" />
             ) : (
-              <Square className="h-5 w-5 text-gray-400" />
+              <Square className="h-5 w-5 text-brand-champagne" />
             )}
           </button>
-          <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <div className="text-sm font-medium text-[#211f1c] dark:text-white/80">
             {filteredItems.length} {filteredItems.length === 1 ? "item" : "items"}
             {selectedItems.size > 0 && ` • ${selectedItems.size} selected`}
           </div>
@@ -708,31 +716,31 @@ export default function GalleryPage() {
         <div className="flex items-center gap-4">
           {/* Sort Dropdown */}
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-600 dark:text-gray-400">Sort</label>
+            <label className="text-sm text-brand-champagne dark:text-brand-champagne">Sort</label>
             <div className="relative">
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
+                className="appearance-none pl-3 pr-8 py-2 rounded-lg border border-brand-champagne/15 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent cursor-pointer"
               >
                 <option value="name">Name</option>
                 <option value="date">Date Created</option>
                 <option value="size">Size</option>
                 <option value="type">Type</option>
               </select>
-              <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
+              <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40 pointer-events-none" />
             </div>
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center gap-1 border border-gray-200 dark:border-gray-600 rounded-lg p-1 bg-white dark:bg-gray-800">
+          <div className="flex items-center gap-1 border border-brand-champagne/15 dark:border-white/10 rounded-lg p-1 bg-white dark:bg-[#211f1c]">
             <button
               onClick={() => setViewMode("grid")}
               className={`p-2 rounded transition-colors ${
-                viewMode === "grid"
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-              }`}
+ viewMode === "grid"
+ ? "bg-pink-900 text-white"
+ : "text-brand-champagne dark:text-brand-champagne "
+ }`}
               aria-label="Grid view"
             >
               <Grid3x3 className="h-4 w-4" />
@@ -740,10 +748,10 @@ export default function GalleryPage() {
             <button
               onClick={() => setViewMode("list")}
               className={`p-2 rounded transition-colors ${
-                viewMode === "list"
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-              }`}
+ viewMode === "list"
+ ? "bg-pink-900 text-white"
+ : "text-brand-champagne dark:text-brand-champagne "
+ }`}
               aria-label="List view"
             >
               <List className="h-4 w-4" />
@@ -754,20 +762,20 @@ export default function GalleryPage() {
 
       {/* Gallery Grid/List */}
       {loading ? (
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="p-12 text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="text-gray-500 dark:text-gray-400 mt-4">Loading...</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pink-900 mx-auto"></div>
+            <p className="text-brand-champagne dark:text-brand-champagne mt-4">Loading...</p>
           </CardContent>
         </Card>
       ) : filteredItems.length === 0 ? (
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="p-12 text-center">
-            <Folder className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-500 dark:text-gray-400 mb-4">No items found</p>
+            <Folder className="h-16 w-16 text-brand-champagne mx-auto mb-4" />
+            <p className="text-brand-champagne dark:text-brand-champagne mb-4">No items found</p>
             <Button 
               onClick={() => setShowUploadModal(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              className="bg-brand-black text-white hover:bg-pink-900 text-white"
             >
               <Upload className="h-4 w-4 mr-2" />
               Upload Files
@@ -779,23 +787,23 @@ export default function GalleryPage() {
           {filteredItems.map((item) => (
             <Card 
               key={item.id} 
-              className={`bg-white dark:bg-gray-800 overflow-hidden hover:shadow-lg transition-shadow group relative ${
-                selectedItems.has(item.id) ? "ring-2 ring-blue-500" : ""
-              }`}
+              className={`border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden hover:shadow-lg transition-shadow group relative ${
+ selectedItems.has(item.id) ? "ring-2 ring-pink-900" : ""
+ }`}
             >
               <CardContent className="p-0">
-                <div className="relative w-full aspect-square bg-gray-100 dark:bg-gray-700">
+                <div className="relative w-full aspect-square bg-[#f7f5f2] dark:bg-white/10">
                   {/* Selection Checkbox */}
                   <div className="absolute top-2 left-2 z-10">
                     <button
                       onClick={() => toggleSelection(item.id)}
-                      className="p-1 bg-white/90 dark:bg-gray-800/90 rounded hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                      className="p-1 bg-white/90 dark:bg-[#211f1c]/90 rounded hover:bg-white dark:hover:bg-white/10 transition-colors"
                       aria-label={selectedItems.has(item.id) ? "Deselect" : "Select"}
                     >
                       {selectedItems.has(item.id) ? (
-                        <CheckSquare className="h-5 w-5 text-blue-600" />
+                        <CheckSquare className="h-5 w-5 text-pink-900 dark:text-brand-sweet-bianca" />
                       ) : (
-                        <Square className="h-5 w-5 text-gray-400" />
+                        <Square className="h-5 w-5 text-brand-champagne" />
                       )}
                     </button>
                   </div>
@@ -810,7 +818,7 @@ export default function GalleryPage() {
                       />
                     ) : (
                       <div className="flex items-center justify-center h-full">
-                        <Folder className="h-16 w-16 text-blue-500" />
+                        <Folder className="h-16 w-16 text-pink-900 dark:text-brand-sweet-bianca" />
                       </div>
                     )
                   ) : isImage(item.mimeType) && item.url ? (
@@ -823,7 +831,7 @@ export default function GalleryPage() {
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full">
-                      <File className="h-16 w-16 text-gray-400" />
+                      <File className="h-16 w-16 text-brand-champagne" />
                     </div>
                   )}
                   <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-opacity flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
@@ -832,7 +840,7 @@ export default function GalleryPage() {
                         size="icon"
                         variant="secondary"
                         onClick={() => openPreview(item)}
-                        className="bg-white hover:bg-gray-100"
+                        className="bg-white hover:bg-[#f7f5f2]"
                         aria-label="Preview image"
                       >
                         <ZoomIn className="h-4 w-4" />
@@ -843,7 +851,7 @@ export default function GalleryPage() {
                         size="icon"
                         variant="secondary"
                         onClick={() => handleDownload(item)}
-                        className="bg-white hover:bg-gray-100"
+                        className="bg-white hover:bg-[#f7f5f2]"
                         aria-label="Download"
                       >
                         <Download className="h-4 w-4" />
@@ -853,7 +861,7 @@ export default function GalleryPage() {
                       size="icon"
                       variant="secondary"
                       onClick={() => handleEdit(item)}
-                      className="bg-white hover:bg-gray-100"
+                      className="bg-white hover:bg-[#f7f5f2]"
                       aria-label="Edit"
                     >
                       <Edit2 className="h-4 w-4" />
@@ -882,7 +890,7 @@ export default function GalleryPage() {
                         <Button
                           size="sm"
                           onClick={() => handleSaveEdit(item.id)}
-                          className="bg-blue-600 hover:bg-blue-700"
+                          className="bg-brand-black text-white hover:bg-pink-900"
                         >
                           <Check className="h-3 w-3" />
                         </Button>
@@ -899,7 +907,7 @@ export default function GalleryPage() {
                     <>
                       <div className="flex items-start justify-between gap-2">
                         <p 
-                          className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2 flex-1 cursor-pointer hover:text-blue-600"
+                          className="text-sm text-[#211f1c] dark:text-white/80 line-clamp-2 flex-1 cursor-pointer hover:text-pink-900 dark:text-brand-sweet-bianca"
                           onClick={() => item.type === "FOLDER" ? handleFolderClick(item) : openPreview(item)}
                           title={item.name}
                         >
@@ -918,12 +926,12 @@ export default function GalleryPage() {
                         )}
                       </div>
                       {item.type === "FILE" && item.size && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        <p className="text-xs text-brand-champagne dark:text-brand-champagne mt-1">
                           {formatFileSize(item.size)}
                         </p>
                       )}
                       {item.description && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-1">
+                        <p className="text-xs text-brand-champagne dark:text-brand-champagne mt-1 line-clamp-1">
                           {item.description}
                         </p>
                       )}
@@ -935,15 +943,15 @@ export default function GalleryPage() {
           ))}
         </div>
       ) : (
-        <Card className="bg-white dark:bg-gray-800">
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="p-0">
-            <div className="divide-y divide-gray-200 dark:divide-gray-700">
+            <div className="divide-y divide-brand-champagne/10 dark:divide-white/10">
               {filteredItems.map((item) => (
                 <div 
                   key={item.id} 
-                  className={`p-4 flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors group ${
-                    selectedItems.has(item.id) ? "bg-blue-50 dark:bg-blue-900/20" : ""
-                  }`}
+                  className={`p-4 flex items-center gap-4 transition-colors group ${
+ selectedItems.has(item.id) ? "bg-brand-sweet-bianca/40 dark:bg-brand-sweet-bianca/10" : ""
+ }`}
                 >
                   <button
                     onClick={() => toggleSelection(item.id)}
@@ -951,12 +959,12 @@ export default function GalleryPage() {
                     aria-label={selectedItems.has(item.id) ? "Deselect" : "Select"}
                   >
                     {selectedItems.has(item.id) ? (
-                      <CheckSquare className="h-5 w-5 text-blue-600" />
+                      <CheckSquare className="h-5 w-5 text-pink-900 dark:text-brand-sweet-bianca" />
                     ) : (
-                      <Square className="h-5 w-5 text-gray-400" />
+                      <Square className="h-5 w-5 text-brand-champagne" />
                     )}
                   </button>
-                  <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0">
+                  <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-[#f7f5f2] dark:bg-white/10 flex-shrink-0">
                     {item.type === "FOLDER" ? (
                       item.coverPictureUrl ? (
                         <Image
@@ -967,7 +975,7 @@ export default function GalleryPage() {
                         />
                       ) : (
                         <div className="flex items-center justify-center h-full">
-                          <Folder className="h-10 w-10 text-blue-500" />
+                          <Folder className="h-10 w-10 text-pink-900 dark:text-brand-sweet-bianca" />
                         </div>
                       )
                     ) : isImage(item.mimeType) && item.url ? (
@@ -980,7 +988,7 @@ export default function GalleryPage() {
                       />
                     ) : (
                       <div className="flex items-center justify-center h-full">
-                        <File className="h-10 w-10 text-gray-400" />
+                        <File className="h-10 w-10 text-brand-champagne" />
                       </div>
                     )}
                   </div>
@@ -1003,7 +1011,7 @@ export default function GalleryPage() {
                           <Button
                             size="sm"
                             onClick={() => handleSaveEdit(item.id)}
-                            className="bg-blue-600 hover:bg-blue-700"
+                            className="bg-brand-black text-white hover:bg-pink-900"
                           >
                             <Check className="h-3 w-3 mr-1" />
                             Save
@@ -1021,19 +1029,19 @@ export default function GalleryPage() {
                     ) : (
                       <>
                         <p 
-                          className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate cursor-pointer hover:text-blue-600"
+                          className="text-sm font-medium text-[#211f1c] dark:text-white/80 truncate cursor-pointer hover:text-pink-900 dark:text-brand-sweet-bianca"
                           onClick={() => item.type === "FOLDER" ? handleFolderClick(item) : openPreview(item)}
                           title={item.name}
                         >
                           {item.name}
                         </p>
                         {item.description && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-1">
+                          <p className="text-xs text-brand-champagne dark:text-brand-champagne truncate mt-1">
                             {item.description}
                           </p>
                         )}
                         {item.type === "FILE" && (
-                          <div className="flex items-center gap-4 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          <div className="flex items-center gap-4 mt-1 text-xs text-brand-champagne dark:text-brand-champagne">
                             {item.size && <span>{formatFileSize(item.size)}</span>}
                             {item.mimeType && <span>{item.mimeType}</span>}
                             <span className="flex items-center gap-1">
@@ -1043,7 +1051,7 @@ export default function GalleryPage() {
                           </div>
                         )}
                         {item.type === "FOLDER" && item.items && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          <p className="text-xs text-brand-champagne dark:text-brand-champagne mt-1">
                             {item.items.length} item{item.items.length !== 1 ? "s" : ""}
                           </p>
                         )}
@@ -1108,10 +1116,10 @@ export default function GalleryPage() {
       {/* Upload Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Upload Files</h2>
+                <h2 className="text-xl font-bold text-[#211f1c] dark:text-white">Upload Files</h2>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -1127,11 +1135,11 @@ export default function GalleryPage() {
               </div>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Files
                   </label>
                   <div
-                    className="relative border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-700/50"
+                    className="relative border-2 border-dashed border-brand-champagne/25 dark:border-white/10 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 dark:hover:border-brand-sweet-bianca transition-colors bg-[#f7f5f2] dark:bg-white/[0.04]/50"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <input
@@ -1141,24 +1149,24 @@ export default function GalleryPage() {
                       onChange={handleFileChange}
                       className="hidden"
                     />
-                    <Upload className="h-8 w-8 text-gray-400 mb-2" />
-                    <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
+                    <Upload className="h-8 w-8 text-brand-champagne mb-2" />
+                    <p className="text-sm text-brand-champagne dark:text-brand-champagne text-center">
                       Click to browse or drag and drop files here
                     </p>
                   </div>
                   {uploadFiles.length > 0 && (
                     <div className="mt-4 space-y-2">
                       {uploadFiles.map((file, index) => (
-                        <div key={index} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-700 rounded">
-                          <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">
+                        <div key={index} className="flex items-center justify-between p-2 bg-[#f7f5f2] dark:bg-white/[0.04] rounded">
+                          <span className="text-sm text-[#211f1c] dark:text-white/80 truncate flex-1">
                             {file.name} ({(file.size / 1024).toFixed(2)} KB)
                           </span>
                           {uploadProgress[index] && (
                             <div className="ml-4 flex items-center gap-2">
                               {uploadProgress[index].status === "uploading" && (
-                                <div className="w-24 h-2 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+                                <div className="w-24 h-2 bg-[#f4f0eb] dark:bg-brand-champagne rounded-full overflow-hidden">
                                   <div 
-                                    className="h-full bg-blue-600 transition-all"
+                                    className="h-full bg-pink-900 transition-all"
                                     style={{ width: `${uploadProgress[index].progress}%` }}
                                   />
                                 </div>
@@ -1187,7 +1195,7 @@ export default function GalleryPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Description (optional)
                   </label>
                   <Input
@@ -1212,7 +1220,7 @@ export default function GalleryPage() {
                   <Button
                     onClick={handleUpload}
                     disabled={uploadFiles.length === 0 || uploading}
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="bg-brand-black text-white hover:bg-pink-900"
                   >
                     {uploading ? "Uploading..." : `Upload ${uploadFiles.length} file(s)`}
                   </Button>
@@ -1226,10 +1234,10 @@ export default function GalleryPage() {
       {/* Create Folder Modal */}
       {showFolderModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Create Folder</h2>
+                <h2 className="text-xl font-bold text-[#211f1c] dark:text-white">Create Folder</h2>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -1250,7 +1258,7 @@ export default function GalleryPage() {
               </div>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Folder Name *
                   </label>
                   <Input
@@ -1266,7 +1274,7 @@ export default function GalleryPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Description (optional)
                   </label>
                   <Input
@@ -1282,11 +1290,11 @@ export default function GalleryPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Cover Picture (optional)
                   </label>
                   <div
-                    className="relative border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-700/50"
+                    className="relative border-2 border-dashed border-brand-champagne/25 dark:border-white/10 rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 dark:hover:border-brand-sweet-bianca transition-colors bg-[#f7f5f2] dark:bg-white/[0.04]/50"
                     onClick={() => coverPictureInputRef.current?.click()}
                   >
                     <input
@@ -1304,7 +1312,7 @@ export default function GalleryPage() {
                     {coverPicture ? (
                       <div className="w-full space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">
+                          <span className="text-sm text-[#211f1c] dark:text-white/80 truncate flex-1">
                             {coverPicture.name}
                           </span>
                           <Button
@@ -1322,7 +1330,7 @@ export default function GalleryPage() {
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
-                        <div className="w-full h-32 relative rounded overflow-hidden bg-gray-100 dark:bg-gray-800">
+                        <div className="w-full h-32 relative rounded overflow-hidden bg-[#f7f5f2] dark:bg-[#211f1c]">
                           <Image
                             src={URL.createObjectURL(coverPicture)}
                             alt="Preview"
@@ -1333,11 +1341,11 @@ export default function GalleryPage() {
                       </div>
                     ) : (
                       <>
-                        <ImageIcon className="h-8 w-8 text-gray-400 mb-2" />
-                        <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
+                        <ImageIcon className="h-8 w-8 text-brand-champagne mb-2" />
+                        <p className="text-sm text-brand-champagne dark:text-brand-champagne text-center">
                           Click to select a cover picture
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                        <p className="text-xs text-brand-champagne dark:text-white/40 mt-1">
                           Recommended: JPG, PNG, or WebP
                         </p>
                       </>
@@ -1345,12 +1353,12 @@ export default function GalleryPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Optimize Size (optional)
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
+                      <label className="block text-xs text-brand-champagne dark:text-brand-champagne mb-1">
                         Width (px)
                       </label>
                       <Input
@@ -1362,7 +1370,7 @@ export default function GalleryPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
+                      <label className="block text-xs text-brand-champagne dark:text-brand-champagne mb-1">
                         Height (px)
                       </label>
                       <Input
@@ -1374,7 +1382,7 @@ export default function GalleryPage() {
                       />
                     </div>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                  <p className="text-xs text-brand-champagne dark:text-white/40 mt-1">
                     Specify dimensions for optimized cover picture display
                   </p>
                 </div>
@@ -1397,7 +1405,7 @@ export default function GalleryPage() {
                   </Button>
                   <Button
                     onClick={handleCreateFolder}
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="bg-brand-black text-white hover:bg-pink-900"
                   >
                     Create
                   </Button>
@@ -1461,10 +1469,10 @@ export default function GalleryPage() {
             <div className="mt-4 text-center text-white">
               <p className="text-lg font-semibold">{showPreview.name}</p>
               {showPreview.description && (
-                <p className="text-sm text-gray-300 mt-1">{showPreview.description}</p>
+                <p className="text-sm text-white/80 mt-1">{showPreview.description}</p>
               )}
               {imageItems.length > 1 && (
-                <p className="text-sm text-gray-400 mt-2">
+                <p className="text-sm text-brand-champagne mt-2">
                   {previewIndex + 1} of {imageItems.length}
                 </p>
               )}

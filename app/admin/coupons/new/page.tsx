@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { X } from "lucide-react";
+import { useLanguage } from "@/contexts/language-context";
+import { useAdminShowcasingSections } from "@/hooks/use-admin-showcasing-sections";
 
 interface Product {
   id: string;
@@ -21,6 +23,8 @@ interface Category {
 export default function NewCouponPage() {
   const router = useRouter();
   const { data: session } = useSession();
+  const { t } = useLanguage();
+  const menuSections = useAdminShowcasingSections();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [formData, setFormData] = useState({
@@ -32,6 +36,7 @@ export default function NewCouponPage() {
     maxDiscountAmount: "",
     minPurchaseIncludesDelivery: false,
     freeShipping: false,
+    forcePaidShipping: false,
     usageLimit: "",
     userUsageLimit: "",
     validFrom: new Date().toISOString().slice(0, 16), // Format: YYYY-MM-DDTHH:mm
@@ -43,6 +48,8 @@ export default function NewCouponPage() {
     excludedProducts: [] as string[],
     includedCategories: [] as string[],
     excludedCategories: [] as string[],
+    includedShowcasingSections: [] as string[],
+    excludedShowcasingSections: [] as string[],
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -85,17 +92,17 @@ export default function NewCouponPage() {
 
     // Validate coupon code
     if (!normalizedCode) {
-      setError("Coupon code is required");
+      setError(t("admin.coupons.codeRequired"));
       return;
     }
 
     if (normalizedCode.length < 3 || normalizedCode.length > 50) {
-      setError("Coupon code must be between 3 and 50 characters");
+      setError(t("admin.coupons.codeLength"));
       return;
     }
 
     if (!/^[A-Z0-9_-]+$/.test(normalizedCode)) {
-      setError("Coupon code can only contain letters, numbers, hyphens, and underscores");
+      setError(t("admin.coupons.codeCharset"));
       return;
     }
 
@@ -108,8 +115,8 @@ export default function NewCouponPage() {
     ) {
       setError(
         formData.freeShipping
-          ? "Discount value must be zero or positive"
-          : "Discount value must be a positive number, or enable free shipping"
+          ? t("admin.coupons.discountZeroOrPositive")
+          : t("admin.coupons.discountPositiveOrFreeShip")
       );
       return;
     }
@@ -118,7 +125,7 @@ export default function NewCouponPage() {
       formData.discountType === "PERCENTAGE" &&
       discountValueNum > 100
     ) {
-      setError("Percentage discount cannot exceed 100%");
+      setError(t("admin.coupons.percentageMax"));
       return;
     }
 
@@ -126,7 +133,7 @@ export default function NewCouponPage() {
     if (formData.minPurchaseAmount) {
       const minPurchaseNum = parseFloat(formData.minPurchaseAmount)
       if (isNaN(minPurchaseNum) || minPurchaseNum < 0) {
-        setError("Minimum purchase amount must be a non-negative number");
+        setError(t("admin.coupons.minPurchaseInvalid"));
         return;
       }
     }
@@ -135,7 +142,7 @@ export default function NewCouponPage() {
     if (formData.maxDiscountAmount) {
       const maxDiscountNum = parseFloat(formData.maxDiscountAmount)
       if (isNaN(maxDiscountNum) || maxDiscountNum < 0) {
-        setError("Maximum discount amount must be a non-negative number");
+        setError(t("admin.coupons.maxDiscountInvalid"));
         return;
       }
     }
@@ -144,7 +151,7 @@ export default function NewCouponPage() {
     if (formData.usageLimit) {
       const usageLimitNum = parseInt(formData.usageLimit)
       if (isNaN(usageLimitNum) || usageLimitNum < 1) {
-        setError("Usage limit must be a positive integer");
+        setError(t("admin.coupons.usageLimitInvalid"));
         return;
       }
     }
@@ -152,7 +159,7 @@ export default function NewCouponPage() {
     if (formData.userUsageLimit) {
       const userUsageLimitNum = parseInt(formData.userUsageLimit)
       if (isNaN(userUsageLimitNum) || userUsageLimitNum < 1) {
-        setError("User usage limit must be a positive integer");
+        setError(t("admin.coupons.userUsageLimitInvalid"));
         return;
       }
     }
@@ -160,18 +167,18 @@ export default function NewCouponPage() {
     // Validate dates
     const validFromDate = new Date(formData.validFrom)
     if (isNaN(validFromDate.getTime())) {
-      setError("Invalid valid from date");
+      setError(t("admin.coupons.invalidValidFrom"));
       return;
     }
 
     if (formData.validUntil) {
       const validUntilDate = new Date(formData.validUntil)
       if (isNaN(validUntilDate.getTime())) {
-        setError("Invalid valid until date");
+        setError(t("admin.coupons.invalidValidUntil"));
         return;
       }
       if (validUntilDate <= validFromDate) {
-        setError("Valid until date must be after valid from date");
+        setError(t("admin.coupons.validUntilAfterFrom"));
         return;
       }
     }
@@ -192,6 +199,7 @@ export default function NewCouponPage() {
           : null,
         minPurchaseIncludesDelivery: formData.minPurchaseIncludesDelivery,
         freeShipping: formData.freeShipping,
+        forcePaidShipping: formData.forcePaidShipping,
         usageLimit: formData.usageLimit ? parseInt(formData.usageLimit) : null,
         userUsageLimit: formData.userUsageLimit
           ? parseInt(formData.userUsageLimit)
@@ -214,6 +222,8 @@ export default function NewCouponPage() {
         excludedProducts: formData.excludedProducts,
         includedCategories: formData.includedCategories,
         excludedCategories: formData.excludedCategories,
+        includedShowcasingSections: formData.includedShowcasingSections,
+        excludedShowcasingSections: formData.excludedShowcasingSections,
       };
 
       const res = await fetch("/api/coupons", {
@@ -229,13 +239,13 @@ export default function NewCouponPage() {
         // Show detailed error in development
         const errorMessage = data.details 
           ? `${data.error}: ${data.details}${data.code ? ` (Code: ${data.code})` : ''}`
-          : data.error || "Failed to create coupon";
+          : data.error || t("admin.coupons.failedCreate");
         setError(errorMessage);
         console.error("Server error response:", data);
       }
     } catch (error) {
       console.error("Failed to create coupon:", error);
-      setError("An error occurred while creating the coupon");
+      setError(t("admin.coupons.errorCreate"));
     } finally {
       setIsLoading(false);
     }
@@ -250,12 +260,12 @@ export default function NewCouponPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-          Add Coupon
+          {t("admin.coupons.addCoupon")}
         </h1>
         <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Sales{" "}
-          <span className="mx-2">&gt;</span> Coupons{" "}
-          <span className="mx-2">&gt;</span> Add Coupon
+          {t("admin.coupons.breadcrumbDashboard")} <span className="mx-2">&gt;</span> {t("admin.coupons.breadcrumbSales")}{" "}
+          <span className="mx-2">&gt;</span> {t("admin.coupons.breadcrumbCoupons")}{" "}
+          <span className="mx-2">&gt;</span> {t("admin.coupons.addCoupon")}
         </div>
       </div>
 
@@ -274,11 +284,11 @@ export default function NewCouponPage() {
                 htmlFor="code"
                 className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
               >
-                Coupon Code <span className="text-red-500">*</span>
+                {t("admin.coupons.code")} <span className="text-red-500">*</span>
               </label>
               <Input
                 id="code"
-                placeholder="Enter coupon code (e.g., SAVE20)"
+                placeholder={t("admin.coupons.codePlaceholder")}
                 value={formData.code}
                 onChange={(e) => {
                   const value = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
@@ -290,15 +300,15 @@ export default function NewCouponPage() {
                 className="w-full"
               />
               <p className="mt-1 text-xs text-gray-500">
-                Code will be automatically converted to uppercase. 3-50 characters, letters, numbers, hyphens, and underscores only.
+                {t("admin.coupons.codeHint")}
               </p>
               {formData.code && (
                 <p className={`mt-1 text-xs ${
-                  formData.code.length < 3 || formData.code.length > 50
-                    ? 'text-red-500'
-                    : 'text-gray-400'
-                }`}>
-                  {formData.code.length}/50 characters
+ formData.code.length < 3 || formData.code.length > 50
+ ? 'text-red-500'
+ : 'text-gray-400'
+ }`}>
+                  {t("admin.coupons.charactersCount", { count: String(formData.code.length) })}
                 </p>
               )}
             </div>
@@ -309,11 +319,11 @@ export default function NewCouponPage() {
                 htmlFor="description"
                 className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
               >
-                Description
+                {t("admin.coupons.description")}
               </label>
               <textarea
                 id="description"
-                placeholder="Enter coupon description"
+                placeholder={t("admin.coupons.descriptionPlaceholder")}
                 value={formData.description}
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
@@ -329,7 +339,7 @@ export default function NewCouponPage() {
                   htmlFor="discountType"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Discount Type <span className="text-red-500">*</span>
+                  {t("admin.coupons.discountType")} <span className="text-red-500">*</span>
                 </label>
                 <select
                   id="discountType"
@@ -343,8 +353,8 @@ export default function NewCouponPage() {
                   className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
-                  <option value="PERCENTAGE">Percentage</option>
-                  <option value="FIXED">Fixed Amount</option>
+                  <option value="PERCENTAGE">{t("admin.coupons.percentage")}</option>
+                  <option value="FIXED">{t("admin.coupons.fixedAmount")}</option>
                 </select>
               </div>
 
@@ -353,7 +363,7 @@ export default function NewCouponPage() {
                   htmlFor="discountValue"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Discount Value <span className="text-red-500">*</span>
+                  {t("admin.coupons.discountValue")} <span className="text-red-500">*</span>
                 </label>
                 <Input
                   id="discountValue"
@@ -373,8 +383,8 @@ export default function NewCouponPage() {
                 />
                 <p className="mt-1 text-xs text-gray-500">
                   {formData.discountType === "PERCENTAGE"
-                    ? "Enter percentage (0-100)"
-                    : "Enter fixed amount"}
+                    ? t("admin.coupons.enterPercentage")
+                    : t("admin.coupons.enterFixedAmount")}
                 </p>
               </div>
             </div>
@@ -386,7 +396,7 @@ export default function NewCouponPage() {
                   htmlFor="minPurchaseAmount"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Minimum Purchase Amount
+                  {t("admin.coupons.minPurchase")}
                 </label>
                 <Input
                   id="minPurchaseAmount"
@@ -404,7 +414,7 @@ export default function NewCouponPage() {
                   className="w-full"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Minimum order amount to use this coupon (optional)
+                  {t("admin.coupons.minPurchaseHint")}
                 </p>
                 <label className="flex items-center gap-2 mt-2 cursor-pointer">
                   <input
@@ -419,7 +429,7 @@ export default function NewCouponPage() {
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                   />
                   <span className="text-xs text-gray-600 dark:text-gray-400">
-                    Include delivery cost in minimum purchase amount
+                    {t("admin.coupons.includeDelivery")}
                   </span>
                 </label>
                 <label className="flex items-center gap-2 mt-3 cursor-pointer">
@@ -430,12 +440,34 @@ export default function NewCouponPage() {
                       setFormData({
                         ...formData,
                         freeShipping: e.target.checked,
+                        forcePaidShipping: e.target.checked
+                          ? false
+                          : formData.forcePaidShipping,
                       })
                     }
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                   />
                   <span className="text-xs text-gray-600 dark:text-gray-400">
-                    Offer free shipping (portes a 0€ when this coupon is applied)
+                    {t("admin.coupons.freeShipping")}
+                  </span>
+                </label>
+                <label className="flex items-center gap-2 mt-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.forcePaidShipping}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        forcePaidShipping: e.target.checked,
+                        freeShipping: e.target.checked
+                          ? false
+                          : formData.freeShipping,
+                      })
+                    }
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-xs text-gray-600 dark:text-gray-400">
+                    {t("admin.coupons.forcePaidShipping")}
                   </span>
                 </label>
               </div>
@@ -445,7 +477,7 @@ export default function NewCouponPage() {
                   htmlFor="maxDiscountAmount"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Maximum Discount Amount
+                  {t("admin.coupons.maxDiscount")}
                 </label>
                 <Input
                   id="maxDiscountAmount"
@@ -463,7 +495,7 @@ export default function NewCouponPage() {
                   className="w-full"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Maximum discount cap (optional, mainly for percentage discounts)
+                  {t("admin.coupons.maxDiscountHint")}
                 </p>
               </div>
             </div>
@@ -475,13 +507,13 @@ export default function NewCouponPage() {
                   htmlFor="usageLimit"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Total Usage Limit
+                  {t("admin.coupons.totalUsageLimit")}
                 </label>
                 <Input
                   id="usageLimit"
                   type="number"
                   min="0"
-                  placeholder="Unlimited"
+                  placeholder={t("admin.coupons.unlimited")}
                   value={formData.usageLimit}
                   onChange={(e) =>
                     setFormData({ ...formData, usageLimit: e.target.value })
@@ -489,7 +521,7 @@ export default function NewCouponPage() {
                   className="w-full"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Total number of times this coupon can be used (leave empty for unlimited)
+                  {t("admin.coupons.totalUsageHint")}
                 </p>
               </div>
 
@@ -498,13 +530,13 @@ export default function NewCouponPage() {
                   htmlFor="userUsageLimit"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Per User Usage Limit
+                  {t("admin.coupons.perUserLimit")}
                 </label>
                 <Input
                   id="userUsageLimit"
                   type="number"
                   min="0"
-                  placeholder="Unlimited"
+                  placeholder={t("admin.coupons.unlimited")}
                   value={formData.userUsageLimit}
                   onChange={(e) =>
                     setFormData({
@@ -515,7 +547,7 @@ export default function NewCouponPage() {
                   className="w-full"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Number of times a single user can use this coupon (leave empty for unlimited)
+                  {t("admin.coupons.perUserHint")}
                 </p>
               </div>
             </div>
@@ -527,7 +559,7 @@ export default function NewCouponPage() {
                   htmlFor="validFrom"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Valid From <span className="text-red-500">*</span>
+                  {t("admin.coupons.validFrom")} <span className="text-red-500">*</span>
                 </label>
                 <Input
                   id="validFrom"
@@ -546,7 +578,7 @@ export default function NewCouponPage() {
                   htmlFor="validUntil"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
                 >
-                  Valid Until
+                  {t("admin.coupons.validUntil")}
                 </label>
                 <Input
                   id="validUntil"
@@ -558,7 +590,7 @@ export default function NewCouponPage() {
                   className="w-full"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Leave empty for no expiration date
+                  {t("admin.coupons.noExpiryHint")}
                 </p>
               </div>
             </div>
@@ -566,13 +598,13 @@ export default function NewCouponPage() {
             {/* Product and Category Restrictions */}
             <div className="space-y-6 border-t pt-6">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                Product & Category Restrictions
+                {t("admin.coupons.restrictionsTitle")}
               </h3>
               
               {/* Included Products */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Included Products
+                  {t("admin.coupons.includedProducts")}
                 </label>
                 <select
                   onChange={(e) => {
@@ -588,7 +620,7 @@ export default function NewCouponPage() {
                   }}
                   className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Select a product to include...</option>
+                  <option value="">{t("admin.coupons.selectProductInclude")}</option>
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.name}
@@ -608,7 +640,7 @@ export default function NewCouponPage() {
                             {product.name}
                           </span>
                           <label className="flex items-center gap-1 text-[11px] text-blue-800 dark:text-blue-200">
-                            Max qty
+                            {t("admin.coupons.maxQty")}
                             <Input
                               type="number"
                               min={1}
@@ -641,7 +673,7 @@ export default function NewCouponPage() {
                               });
                             }}
                             className="text-blue-700 hover:text-blue-900 dark:text-blue-200"
-                            aria-label={`Remove ${product.name}`}
+                            aria-label={t("admin.coupons.removeProduct", { name: product.name })}
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -651,15 +683,14 @@ export default function NewCouponPage() {
                   </div>
                 )}
                 <p className="mt-1 text-xs text-gray-500">
-                  Discount applies only to these products (cart may include others). Optional max qty
-                  per product limits how many units get the discount. Leave empty for unlimited.
+                  {t("admin.coupons.includedProductsHint")}
                 </p>
               </div>
 
               {/* Excluded Products */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Excluded Products
+                  {t("admin.coupons.excludedProducts")}
                 </label>
                 <select
                   onChange={(e) => {
@@ -678,7 +709,7 @@ export default function NewCouponPage() {
                   }}
                   className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Select a product to exclude...</option>
+                  <option value="">{t("admin.coupons.selectProductExclude")}</option>
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.name}
@@ -713,44 +744,114 @@ export default function NewCouponPage() {
                   </div>
                 )}
                 <p className="mt-1 text-xs text-gray-500">
-                  These products will not be eligible for the coupon.
+                  {t("admin.coupons.excludedProductsHint")}
                 </p>
               </div>
 
-              {/* Included Categories */}
+              {/* Included Categories + shop menu lines */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Included Categories
-                </label>
-                <select
-                  onChange={(e) => {
-                    const categoryId = e.target.value;
-                    if (categoryId && !formData.includedCategories.includes(categoryId)) {
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {t("admin.coupons.includedCategories")}
+                  </label>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    onClick={() => {
+                      const all = menuSections.map((s) => s.value);
                       setFormData({
                         ...formData,
-                        includedCategories: [...formData.includedCategories, categoryId],
-                        excludedCategories: formData.excludedCategories.filter(id => id !== categoryId),
+                        includedShowcasingSections: Array.from(
+                          new Set([...formData.includedShowcasingSections, ...all])
+                        ),
+                        excludedShowcasingSections: formData.excludedShowcasingSections.filter(
+                          (v) => !all.includes(v)
+                        ),
+                      });
+                    }}
+                  >
+                    {t("admin.coupons.addAllMenuSections")}
+                  </button>
+                </div>
+                <select
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (!raw) return;
+                    if (raw.startsWith("menu:")) {
+                      const value = raw.slice(5);
+                      if (!formData.includedShowcasingSections.includes(value)) {
+                        setFormData({
+                          ...formData,
+                          includedShowcasingSections: [
+                            ...formData.includedShowcasingSections,
+                            value,
+                          ],
+                          excludedShowcasingSections:
+                            formData.excludedShowcasingSections.filter((v) => v !== value),
+                        });
+                      }
+                    } else if (!formData.includedCategories.includes(raw)) {
+                      setFormData({
+                        ...formData,
+                        includedCategories: [...formData.includedCategories, raw],
+                        excludedCategories: formData.excludedCategories.filter(
+                          (id) => id !== raw
+                        ),
                       });
                     }
                     e.target.value = "";
                   }}
                   className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Select a category to include...</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
+                  <option value="">{t("admin.coupons.selectCategoryInclude")}</option>
+                  <optgroup label={t("admin.coupons.menuSectionsOptGroup")}>
+                    {menuSections.map((section) => (
+                      <option key={`inc-menu-${section.value}`} value={`menu:${section.value}`}>
+                        {section.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t("admin.coupons.categoriesOptGroup")}>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
-                {formData.includedCategories.length > 0 && (
+                {(formData.includedCategories.length > 0 ||
+                  formData.includedShowcasingSections.length > 0) && (
                   <div className="mt-2 flex flex-wrap gap-2">
+                    {formData.includedShowcasingSections.map((value) => {
+                      const section = menuSections.find((s) => s.value === value);
+                      return (
+                        <span
+                          key={`inc-sc-${value}`}
+                          className="inline-flex items-center gap-1 rounded bg-violet-100 px-2 py-1 text-xs text-violet-900 dark:bg-violet-900 dark:text-violet-100"
+                        >
+                          {section?.label || value}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                includedShowcasingSections:
+                                  formData.includedShowcasingSections.filter((v) => v !== value),
+                              })
+                            }
+                            className="hover:text-violet-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
                     {formData.includedCategories.map((categoryId) => {
-                      const category = categories.find(c => c.id === categoryId);
+                      const category = categories.find((c) => c.id === categoryId);
                       return category ? (
                         <span
                           key={categoryId}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded text-xs"
+                          className="inline-flex items-center gap-1 rounded bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-200"
                         >
                           {category.name}
                           <button
@@ -758,7 +859,9 @@ export default function NewCouponPage() {
                             onClick={() =>
                               setFormData({
                                 ...formData,
-                                includedCategories: formData.includedCategories.filter(id => id !== categoryId),
+                                includedCategories: formData.includedCategories.filter(
+                                  (id) => id !== categoryId
+                                ),
                               })
                             }
                             className="hover:text-blue-600"
@@ -771,44 +874,94 @@ export default function NewCouponPage() {
                   </div>
                 )}
                 <p className="mt-1 text-xs text-gray-500">
-                  Only products in these categories will be eligible for the coupon. Leave empty to allow all categories.
+                  {t("admin.coupons.includedCategoriesHint")}
                 </p>
               </div>
 
-              {/* Excluded Categories */}
+              {/* Excluded Categories + shop menu lines */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Excluded Categories
+                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t("admin.coupons.excludedCategories")}
                 </label>
                 <select
                   onChange={(e) => {
-                    const categoryId = e.target.value;
-                    if (categoryId && !formData.excludedCategories.includes(categoryId)) {
+                    const raw = e.target.value;
+                    if (!raw) return;
+                    if (raw.startsWith("menu:")) {
+                      const value = raw.slice(5);
+                      if (!formData.excludedShowcasingSections.includes(value)) {
+                        setFormData({
+                          ...formData,
+                          excludedShowcasingSections: [
+                            ...formData.excludedShowcasingSections,
+                            value,
+                          ],
+                          includedShowcasingSections:
+                            formData.includedShowcasingSections.filter((v) => v !== value),
+                        });
+                      }
+                    } else if (!formData.excludedCategories.includes(raw)) {
                       setFormData({
                         ...formData,
-                        excludedCategories: [...formData.excludedCategories, categoryId],
-                        includedCategories: formData.includedCategories.filter(id => id !== categoryId),
+                        excludedCategories: [...formData.excludedCategories, raw],
+                        includedCategories: formData.includedCategories.filter(
+                          (id) => id !== raw
+                        ),
                       });
                     }
                     e.target.value = "";
                   }}
                   className="flex h-10 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="">Select a category to exclude...</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
+                  <option value="">{t("admin.coupons.selectCategoryExclude")}</option>
+                  <optgroup label={t("admin.coupons.menuSectionsOptGroup")}>
+                    {menuSections.map((section) => (
+                      <option key={`exc-menu-${section.value}`} value={`menu:${section.value}`}>
+                        {section.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t("admin.coupons.categoriesOptGroup")}>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
-                {formData.excludedCategories.length > 0 && (
+                {(formData.excludedCategories.length > 0 ||
+                  formData.excludedShowcasingSections.length > 0) && (
                   <div className="mt-2 flex flex-wrap gap-2">
+                    {formData.excludedShowcasingSections.map((value) => {
+                      const section = menuSections.find((s) => s.value === value);
+                      return (
+                        <span
+                          key={`exc-sc-${value}`}
+                          className="inline-flex items-center gap-1 rounded bg-rose-100 px-2 py-1 text-xs text-rose-900 dark:bg-rose-900 dark:text-rose-100"
+                        >
+                          {section?.label || value}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                excludedShowcasingSections:
+                                  formData.excludedShowcasingSections.filter((v) => v !== value),
+                              })
+                            }
+                            className="hover:text-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
                     {formData.excludedCategories.map((categoryId) => {
-                      const category = categories.find(c => c.id === categoryId);
+                      const category = categories.find((c) => c.id === categoryId);
                       return category ? (
                         <span
                           key={categoryId}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded text-xs"
+                          className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-1 text-xs text-red-800 dark:bg-red-900 dark:text-red-200"
                         >
                           {category.name}
                           <button
@@ -816,7 +969,9 @@ export default function NewCouponPage() {
                             onClick={() =>
                               setFormData({
                                 ...formData,
-                                excludedCategories: formData.excludedCategories.filter(id => id !== categoryId),
+                                excludedCategories: formData.excludedCategories.filter(
+                                  (id) => id !== categoryId
+                                ),
                               })
                             }
                             className="hover:text-red-600"
@@ -829,7 +984,7 @@ export default function NewCouponPage() {
                   </div>
                 )}
                 <p className="mt-1 text-xs text-gray-500">
-                  Products in these categories will not be eligible for the coupon.
+                  {t("admin.coupons.excludedCategoriesHint")}
                 </p>
               </div>
             </div>
@@ -846,11 +1001,11 @@ export default function NewCouponPage() {
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Active
+                  {t("admin.coupons.active")}
                 </span>
               </label>
               <p className="mt-1 text-xs text-gray-500">
-                Inactive coupons cannot be used by customers
+                {t("admin.coupons.inactiveHint")}
               </p>
             </div>
           </CardContent>
@@ -863,7 +1018,7 @@ export default function NewCouponPage() {
             disabled={isLoading}
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium"
           >
-            {isLoading ? "Creating..." : "Create Coupon"}
+            {isLoading ? t("common.creating") : t("admin.coupons.createCoupon")}
           </Button>
           <Button
             type="button"
@@ -871,11 +1026,10 @@ export default function NewCouponPage() {
             variant="outline"
             className="flex-1 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 font-medium"
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       </form>
     </div>
   );
 }
-

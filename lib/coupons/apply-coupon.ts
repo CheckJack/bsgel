@@ -10,6 +10,8 @@ export type CouponCartItem = {
   /** Unit price already resolved (sale/base). */
   unitPrice: number;
   categoryId?: string | null;
+  /** Product showcasing / shop-menu section slugs. */
+  showcasingSections?: string[] | null;
 };
 
 export type CouponForDiscount = {
@@ -24,6 +26,8 @@ export type CouponForDiscount = {
   excludedProducts?: string[] | null;
   includedCategories?: string[] | null;
   excludedCategories?: string[] | null;
+  includedShowcasingSections?: string[] | null;
+  excludedShowcasingSections?: string[] | null;
   /** Max discountable qty per product id. Missing / 0 / negative = unlimited. */
   includedProductLimits?: unknown;
 };
@@ -89,6 +93,9 @@ export function isCartItemCouponEligible(
   const excludedProducts = coupon.excludedProducts || [];
   const includedCategories = coupon.includedCategories || [];
   const excludedCategories = coupon.excludedCategories || [];
+  const includedShowcasing = coupon.includedShowcasingSections || [];
+  const excludedShowcasing = coupon.excludedShowcasingSections || [];
+  const itemSections = item.showcasingSections || [];
 
   if (excludedProducts.includes(item.productId)) return false;
   if (
@@ -99,15 +106,29 @@ export function isCartItemCouponEligible(
     return false;
   }
   if (
+    excludedShowcasing.length > 0 &&
+    itemSections.some((s) => excludedShowcasing.includes(s))
+  ) {
+    return false;
+  }
+  if (
     includedProducts.length > 0 &&
     !includedProducts.includes(item.productId)
   ) {
     return false;
   }
-  if (includedCategories.length > 0) {
-    if (!item.categoryId || !includedCategories.includes(item.categoryId)) {
-      return false;
-    }
+  // Include lists: category OR showcasing (OR). Empty lists = no restriction on that axis.
+  const hasIncludeFilter =
+    includedCategories.length > 0 || includedShowcasing.length > 0;
+  if (hasIncludeFilter) {
+    const catOk =
+      includedCategories.length > 0 &&
+      !!item.categoryId &&
+      includedCategories.includes(item.categoryId);
+    const scOk =
+      includedShowcasing.length > 0 &&
+      itemSections.some((s) => includedShowcasing.includes(s));
+    if (!catOk && !scOk) return false;
   }
   return true;
 }

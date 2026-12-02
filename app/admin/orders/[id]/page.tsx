@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, Loader2, Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
@@ -51,6 +51,7 @@ interface OrderTrainingItem {
 
 interface Order {
   id: string;
+  userId: string;
   total: string;
   status: OrderStatus;
   shippingAddress: string | null;
@@ -61,13 +62,16 @@ interface Order {
   manualPaymentStatus?: string | null;
   paymentIntentId?: string | null;
   appliedCouponCode?: string | null;
+  discountAmount?: string | null;
   shippingAmount?: string | null;
+  paymentFeeAmount?: string | null;
   trackingUrl?: string | null;
   taxRate: number | null;
   taxAmount: string | null;
   taxRegion: string | null;
   createdAt: string;
   user: {
+    id?: string;
     email: string;
     name: string | null;
   };
@@ -79,8 +83,8 @@ function AddressField({ label, value }: { label: string; value?: string | null }
   if (!value?.trim()) return null;
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
-      <dd className="mt-0.5 text-sm text-gray-900 dark:text-gray-100">{value}</dd>
+      <dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne">{label}</dt>
+      <dd className="mt-0.5 text-sm text-[#211f1c] dark:text-white">{value}</dd>
     </div>
   );
 }
@@ -103,17 +107,17 @@ function paymentMethodLabel(method: string | null | undefined, t: (key: string) 
 function statusBadgeClass(status: OrderStatus) {
   switch (status) {
     case "PENDING":
-      return "bg-amber-100 text-amber-900";
+      return "bg-[#f4f0eb] text-brand-champagne-dark";
     case "PROCESSING":
-      return "bg-blue-100 text-blue-900";
+      return "bg-brand-sweet-bianca text-pink-900";
     case "SHIPPED":
-      return "bg-purple-100 text-purple-900";
+      return "bg-pink-900 text-white";
     case "DELIVERED":
-      return "bg-green-100 text-green-900";
+      return "bg-brand-black text-white";
     case "CANCELLED":
-      return "bg-red-100 text-red-900";
+      return "bg-red-50 text-red-700";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-[#f4f0eb] text-brand-champagne-dark";
   }
 }
 
@@ -272,7 +276,12 @@ export default function AdminOrderDetailPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-gray-500" />
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-pink-900" />
+          <span className="text-xs uppercase tracking-[0.16em] text-brand-champagne">
+            {t("orders.title")}
+          </span>
+        </div>
       </div>
     );
   }
@@ -280,8 +289,11 @@ export default function AdminOrderDetailPage() {
   if (!order || !session || session.user.role !== "ADMIN") {
     return (
       <div className="px-4 py-8 text-center">
-        <p>{t("orders.notFound")}</p>
-        <Button onClick={() => router.push("/admin/orders")} className="mt-4">
+        <p className="text-brand-champagne">{t("orders.notFound")}</p>
+        <Button
+          onClick={() => router.push("/admin/orders")}
+          className="mt-4 bg-brand-black text-white hover:bg-pink-900"
+        >
           {t("orders.backToOrders")}
         </Button>
       </div>
@@ -299,26 +311,37 @@ export default function AdminOrderDetailPage() {
   );
   const subtotal = productSubtotal + trainingSubtotal;
   const shipping = order.shippingAmount ? parseFloat(order.shippingAmount) : 0;
+  const paymentFeeAmount = order.paymentFeeAmount
+    ? parseFloat(order.paymentFeeAmount)
+    : 0;
+  const discountAmount = order.discountAmount ? parseFloat(order.discountAmount) : 0;
+  const couponCode = order.appliedCouponCode?.trim() || "";
   const total = parseFloat(order.total);
   const awaitingManual = isManualPaymentAwaiting(order);
   const adminActions = getOrderAdminActions(order);
   const quickActions = adminActions.filter((action) => action.type === "set_status");
 
+  const brandCard =
+    "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]";
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Link
             href="/admin/orders"
-            className="mb-2 inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+            className="mb-2 inline-flex items-center gap-1 text-sm text-brand-champagne transition-colors hover:text-pink-900"
           >
             <ArrowLeft className="size-4" />
             {t("orders.backToOrders")}
           </Link>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 sm:text-3xl">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
             {t("orderConfirmation.orderNumber", { id: order.id.slice(0, 8) })}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-brand-champagne">
             {new Date(order.createdAt).toLocaleString(language === "pt" ? "pt-PT" : "en-GB")}
           </p>
         </div>
@@ -326,7 +349,7 @@ export default function AdminOrderDetailPage() {
           <Button
             type="button"
             variant="outline"
-            className="inline-flex items-center gap-2"
+            className="inline-flex items-center gap-2 border-brand-champagne/30"
             onClick={() => {
               window.open(`/api/orders/${order.id}/invoice`, "_blank");
             }}
@@ -336,6 +359,22 @@ export default function AdminOrderDetailPage() {
               ? t("orderConfirmation.downloadProforma")
               : t("orderConfirmation.downloadInvoice")}
           </Button>
+          <Link
+            href={`/admin/emails?${new URLSearchParams({
+              userId: order.userId || order.user.id || "",
+              email: order.user.email,
+              name: order.user.name || "",
+            }).toString()}`}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="inline-flex items-center gap-2 border-brand-champagne/30"
+            >
+              <Mail className="h-4 w-4" />
+              {t("admin.emails.orderFollowUp")}
+            </Button>
+          </Link>
           <span
             className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-semibold uppercase tracking-wide ${statusBadgeClass(order.status)}`}
           >
@@ -344,11 +383,13 @@ export default function AdminOrderDetailPage() {
         </div>
       </div>
 
-      <Card className="border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20">
+      <Card className={`${brandCard} border-pink-900/15 bg-brand-sweet-bianca/35 dark:bg-brand-sweet-bianca/10`}>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">{t("orders.workflowTitle")}</CardTitle>
+          <CardTitle className="text-base text-[#211f1c] dark:text-white">
+            {t("orders.workflowTitle")}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-gray-800 dark:text-gray-200">
+        <CardContent className="text-sm text-[#211f1c]/85 dark:text-white/80">
           {getWorkflowMessage(order)}
         </CardContent>
       </Card>
@@ -356,7 +397,7 @@ export default function AdminOrderDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
               {trainingItems.length > 0 && (
-                <Card>
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                   <CardHeader>
                     <CardTitle>{t("orders.trainingSection")}</CardTitle>
                   </CardHeader>
@@ -377,16 +418,16 @@ export default function AdminOrderDetailPage() {
                               }
                             />
                           ) : (
-                            <div className="flex size-full items-center justify-center text-[10px] font-medium uppercase text-gray-500">
+                            <div className="flex size-full items-center justify-center text-[10px] font-medium uppercase text-brand-champagne">
                               {t("cart.trainingBadge")}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-gray-900 dark:text-gray-100">
+                          <p className="font-semibold text-[#211f1c] dark:text-white">
                             {item.program.title}
                           </p>
-                          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                          <p className="mt-1 text-sm text-brand-champagne dark:text-white/55">
                             {formatTrainingSessionDate(item.session.startDate)}
                             {item.session.location ? ` · ${item.session.location}` : ""}
                           </p>
@@ -401,14 +442,14 @@ export default function AdminOrderDetailPage() {
               )}
 
               {order.items.length > 0 && (
-                <Card>
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                   <CardHeader>
                     <CardTitle>{t("orders.productsSection")}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {order.items.map((item) => (
                       <div key={item.id} className="flex gap-4 border-b pb-4 last:border-0 last:pb-0">
-                        <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                        <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-[#f4f0eb]">
                           {item.product.image ? (
                             <Image
                               src={item.product.image}
@@ -418,16 +459,16 @@ export default function AdminOrderDetailPage() {
                               sizes="64px"
                             />
                           ) : (
-                            <div className="flex size-full items-center justify-center text-[10px] text-gray-400">
+                            <div className="flex size-full items-center justify-center text-[10px] text-brand-champagne/80">
                               —
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-gray-900 dark:text-gray-100">
+                          <p className="font-semibold text-[#211f1c] dark:text-white">
                             {item.product.name}
                           </p>
-                          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                          <p className="mt-1 text-sm text-brand-champagne dark:text-white/55">
                             {t("orders.quantity")}: {item.quantity}
                           </p>
                           <p className="mt-2 text-sm font-medium">
@@ -441,35 +482,51 @@ export default function AdminOrderDetailPage() {
               )}
 
               {order.items.length === 0 && trainingItems.length === 0 && (
-                <Card>
-                  <CardContent className="py-8 text-center text-gray-500">
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
+                  <CardContent className="py-8 text-center text-brand-champagne">
                     {t("orders.noItems")}
                   </CardContent>
                 </Card>
               )}
 
-              <Card>
+              <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                 <CardHeader>
                   <CardTitle>{t("orders.summary")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-600">{t("orders.subtotal")}</span>
+                    <span className="text-brand-champagne">{t("orders.subtotal")}</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
+                  {discountAmount > 0 ? (
+                    <div className="flex justify-between">
+                      <span className="text-brand-champagne">
+                        {couponCode
+                          ? t("orders.discountWithCode", { code: couponCode })
+                          : t("orders.discount")}
+                      </span>
+                      <span>-{formatPrice(discountAmount)}</span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between">
-                    <span className="text-gray-600">{t("orders.shipping")}</span>
+                    <span className="text-brand-champagne">{t("orders.shipping")}</span>
                     <span>{formatPrice(shipping)}</span>
                   </div>
+                  {paymentFeeAmount > 0 ? (
+                    <div className="flex justify-between">
+                      <span className="text-brand-champagne">{t("orders.paymentFee")}</span>
+                      <span>{formatPrice(paymentFeeAmount)}</span>
+                    </div>
+                  ) : null}
                   {order.taxRegion && (
-                    <div className="flex justify-between text-gray-600">
+                    <div className="flex justify-between text-brand-champagne">
                       <span>{order.taxRegion}</span>
                       <span>
                         {order.taxAmount ? formatPrice(parseFloat(order.taxAmount)) : "—"}
                       </span>
                     </div>
                   )}
-                  <p className="text-xs text-gray-500">{t("orders.ivaIncluded")}</p>
+                  <p className="text-xs text-brand-champagne">{t("orders.ivaIncluded")}</p>
                   <div className="flex justify-between border-t pt-3 text-base font-bold">
                     <span>{t("orders.total")}</span>
                     <span>{formatPrice(total)}</span>
@@ -477,37 +534,38 @@ export default function AdminOrderDetailPage() {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                 <CardHeader>
                   <CardTitle>{t("orders.customerSection")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
-                  <p className="font-medium text-gray-900 dark:text-gray-100">
+                  <p className="font-medium text-[#211f1c] dark:text-white">
                     {order.user.name || "—"}
                   </p>
-                  <p className="text-gray-600 dark:text-gray-400">{order.user.email}</p>
+                  <p className="text-brand-champagne dark:text-white/55">{order.user.email}</p>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                 <CardHeader>
                   <CardTitle>{t("orders.paymentSection")}</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                <CardContent className="space-y-2 text-sm text-[#211f1c] dark:text-white/80">
                   <p>
-                    <span className="text-gray-500">{t("checkout.paymentMethod")}: </span>
+                    <span className="text-brand-champagne">{t("checkout.paymentMethod")}: </span>
                     {paymentMethodLabel(order.shopPaymentMethod, t)}
                   </p>
                   {order.paymentIntentId && (
                     <p className="break-all">
-                      <span className="text-gray-500">{t("orders.stripePaymentId")}: </span>
+                      <span className="text-brand-champagne">{t("orders.stripePaymentId")}: </span>
                       {order.paymentIntentId}
                     </p>
                   )}
-                  {order.appliedCouponCode && (
+                  {couponCode && (
                     <p>
-                      <span className="text-gray-500">{t("orders.coupon")}: </span>
-                      {order.appliedCouponCode}
+                      <span className="text-brand-champagne">{t("orders.coupon")}: </span>
+                      {couponCode}
+                      {discountAmount > 0 ? ` (−${formatPrice(discountAmount)})` : ""}
                     </p>
                   )}
                   {awaitingManual && (
@@ -519,7 +577,7 @@ export default function AdminOrderDetailPage() {
               </Card>
 
               {parsedShipping ? (
-                <Card>
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                   <CardHeader>
                     <CardTitle>{t("orders.shippingSection")}</CardTitle>
                   </CardHeader>
@@ -539,7 +597,7 @@ export default function AdminOrderDetailPage() {
                   </CardContent>
                 </Card>
               ) : order.shippingAddress ? (
-                <Card>
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                   <CardHeader>
                     <CardTitle>{t("orders.shippingSection")}</CardTitle>
                   </CardHeader>
@@ -554,14 +612,14 @@ export default function AdminOrderDetailPage() {
               {(order.billingNif ||
                 order.billingAddress ||
                 order.billingPostalCode) && (
-                <Card>
+                <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
                   <CardHeader>
                     <CardTitle>{t("orders.billingSection")}</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm">
                     {order.billingNif && (
                       <p>
-                        <span className="text-gray-500">{t("orders.nif")}: </span>
+                        <span className="text-brand-champagne">{t("orders.nif")}: </span>
                         {order.billingNif}
                       </p>
                     )}
@@ -570,7 +628,7 @@ export default function AdminOrderDetailPage() {
                     )}
                     {order.billingPostalCode && (
                       <p>
-                        <span className="text-gray-500">
+                        <span className="text-brand-champagne">
                           {t("orders.billingPostalCode")}:{" "}
                         </span>
                         {order.billingPostalCode}
@@ -583,13 +641,13 @@ export default function AdminOrderDetailPage() {
 
         <div className="lg:col-span-1">
           <div className="lg:sticky lg:top-6">
-            <Card>
+            <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
               <CardHeader>
                 <CardTitle>{t("orders.orderActionsTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                  <p className="text-xs font-medium uppercase tracking-wide text-brand-champagne">
                     {t("orders.orderStatus")}
                   </p>
                   <p
@@ -601,14 +659,14 @@ export default function AdminOrderDetailPage() {
 
                 {awaitingManual && (
                   <div className="space-y-3 border-t pt-4">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
                       {t("orders.paymentStep")}
                     </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                    <p className="text-xs text-brand-champagne dark:text-white/55">
                       {t("orders.paymentActionsHint")}
                     </p>
                     <Button
-                      className="w-full"
+                      className="w-full bg-brand-black text-white hover:bg-pink-900"
                       disabled={manualBusy || actionBusy}
                       onClick={() => patchManualPayment("confirm")}
                     >
@@ -631,14 +689,18 @@ export default function AdminOrderDetailPage() {
 
                 {!awaitingManual && quickActions.length > 0 && (
                   <div className="space-y-3 border-t pt-4">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
                       {t("orders.fulfilmentStep")}
                     </p>
                     {quickActions.map((action) =>
                       action.type === "set_status" ? (
                         <Button
                           key={action.status}
-                          className="w-full"
+                          className={
+                            action.variant === "outline"
+                              ? "w-full border-brand-champagne/30"
+                              : "w-full bg-brand-black text-white hover:bg-pink-900"
+                          }
                           variant={action.variant === "outline" ? "outline" : "default"}
                           disabled={actionBusy || manualBusy || statusBusy}
                           onClick={() => requestStatusChange(action.status)}
@@ -656,14 +718,14 @@ export default function AdminOrderDetailPage() {
 
                 {order.trackingUrl ? (
                   <div className="space-y-2 border-t pt-4">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
                       {t("orders.trackingLink")}
                     </p>
                     <a
                       href={order.trackingUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="break-all text-sm text-blue-600 underline hover:text-blue-800 dark:text-blue-400"
+                      className="break-all text-sm text-pink-900 underline hover:text-brand-black dark:text-brand-sweet-bianca"
                     >
                       {order.trackingUrl}
                     </a>
@@ -671,13 +733,13 @@ export default function AdminOrderDetailPage() {
                 ) : null}
 
                 <div className="space-y-3 border-t pt-4">
-                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
                     {t("orders.statusOverride")}
                   </p>
                   <select
                     value={selectedStatus}
                     onChange={(e) => setSelectedStatus(e.target.value as OrderStatus)}
-                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
+                    className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white"
                     disabled={actionBusy || manualBusy || statusBusy}
                   >
                     <option value="PENDING">{t("orders.pending")}</option>
@@ -687,7 +749,7 @@ export default function AdminOrderDetailPage() {
                     <option value="CANCELLED">{t("orders.cancelled")}</option>
                   </select>
                   <Button
-                    className="w-full"
+                    className="w-full border-brand-champagne/30"
                     variant="outline"
                     onClick={saveStatus}
                     disabled={

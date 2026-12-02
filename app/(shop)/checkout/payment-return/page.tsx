@@ -22,7 +22,7 @@ function PaymentReturnInner() {
 
     const pi = searchParams.get("payment_intent");
     if (!pi) {
-      setMessage("Missing payment reference.");
+      setMessage(t("checkout.paymentReturnMissing"));
       return;
     }
 

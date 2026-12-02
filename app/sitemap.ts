@@ -3,6 +3,14 @@ import { db } from "@/lib/db";
 import { SITE_ROUTE_DEFINITIONS } from "@/lib/seo/site-routes";
 import { getSiteOrigin } from "@/lib/seo/product-seo";
 
+/** Alias pages that only redirect — keep out of the sitemap (list the destination instead). */
+const SITEMAP_REDIRECT_ALIASES = new Set([
+  "/find-your-salon", // → /salons
+  "/nail-diagnostics", // → /
+  "/diagnosis", // → /
+  "/diagnosis/results", // → /
+]);
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = getSiteOrigin() || "https://biosculpture.pt";
   const now = new Date();
@@ -10,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = SITE_ROUTE_DEFINITIONS.filter(
     (route) =>
       !route.isDynamic &&
+      !SITEMAP_REDIRECT_ALIASES.has(route.path) &&
       !route.path.startsWith("/cart") &&
       !route.path.startsWith("/checkout") &&
       !route.path.startsWith("/login") &&

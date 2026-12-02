@@ -10,7 +10,7 @@ type ShopProductsTitleProps = {
 export function ShopProductsTitle({ children }: ShopProductsTitleProps) {
   return (
     <>
-      <h2 className={shopProductsTitleClassName}>{children}</h2>
+      <h1 className={shopProductsTitleClassName}>{children}</h1>
       <div className="mt-3 h-1 w-16 bg-brand-champagne" />
     </>
   );

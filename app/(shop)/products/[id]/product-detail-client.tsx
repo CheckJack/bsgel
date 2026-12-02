@@ -9,10 +9,23 @@ import { formatPrice } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
-import { ProductHeaderLayout } from "@/components/product/product-header-layout";
+import {
+  ProductHeaderLayout,
+  type ProductInfoTab,
+  type ProductStockState,
+} from "@/components/product/product-header-layout";
+import {
+  ProductEligibilityNotice,
+  type ProductEligibility,
+} from "@/components/product/product-eligibility-notice";
+import { hasRichTextContent } from "@/lib/products/info-tabs";
+import { BlogFaq } from "@/components/blog/blog-faq";
+import { NailTryOnGate } from "@/components/nail-tryon/nail-tryon-gate";
 import { productPath } from "@/lib/products/paths";
 import { findCategoryByBrandSlug } from "@/lib/brand-lines";
+import { getColourToneForProduct } from "@/lib/colour-tones";
 import { dispatchStockToast } from "@/lib/stock-client";
+import { parseFaq, type FaqItem } from "@/lib/faq";
 
 const NAIL_CARE_FLIPBOOK_SRC = "https://heyzine.com/flip-book/1f3bd82134.html";
 
@@ -40,8 +53,17 @@ export interface ProductDetailData {
   rating?: number;
   reviewCount?: number;
   outOfStock?: boolean;
+  stockQuantity?: number;
+  requiresCertification?: boolean;
   hemaFree?: boolean;
+  showcasingSections?: string[];
+  faq?: FaqItem[] | null;
+  howToUse?: string | null;
+  ingredients?: string | null;
+  specifications?: string | null;
 }
+
+const LOW_STOCK_DISPLAY_THRESHOLD = 2;
 
 type ProductDetailClientProps = {
   initialProduct?: ProductDetailData | null;
@@ -53,7 +75,7 @@ export function ProductDetailClient({
   paramKey,
 }: ProductDetailClientProps) {
   const routeKey = String(paramKey || "");
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { addItemDetailed } = useCart();
   const router = useRouter();
   const { t, language } = useLanguage();
@@ -195,12 +217,46 @@ export function ProductDetailClient({
     });
   }, [product?.id, product?.outOfStock]);
 
+  const [eligibility, setEligibility] = useState<ProductEligibility>({ status: "loading" });
+  const requiresCertification = Boolean(product?.requiresCertification);
+
+  useEffect(() => {
+    if (!product?.id || !requiresCertification) return;
+    if (sessionStatus === "loading") return;
+    if (sessionStatus === "unauthenticated") {
+      setEligibility({ status: "guest" });
+      return;
+    }
+
+    let cancelled = false;
+    setEligibility({ status: "loading" });
+    fetch(`/api/products/${encodeURIComponent(product.id)}/eligibility`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (!data?.signedIn) setEligibility({ status: "guest" });
+        else if (data.canPurchase) setEligibility({ status: "eligible", certificationName: data.certificationName });
+        else if (data.certificationPending) setEligibility({ status: "pending" });
+        else setEligibility({ status: "blocked", certificationName: data.certificationName });
+      })
+      .catch(() => {
+        // Server still enforces access on add-to-cart; just drop the hint.
+        if (!cancelled) setEligibility({ status: "eligible" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, requiresCertification, sessionStatus]);
+
+  const purchaseBlocked =
+    requiresCertification && (eligibility.status === "blocked" || eligibility.status === "pending");
+
   const addToCart = async () => {
     if (!session) {
       router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       return;
     }
-    if (!product) return;
+    if (!product || purchaseBlocked) return;
     if (product.outOfStock) {
       dispatchStockToast({
         error: "OUT_OF_STOCK",
@@ -229,7 +285,7 @@ export function ProductDetailClient({
       router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       return;
     }
-    if (!product) return;
+    if (!product || purchaseBlocked) return;
     if (product.outOfStock) {
       dispatchStockToast({
         error: "OUT_OF_STOCK",
@@ -272,29 +328,89 @@ export function ProductDetailClient({
             variant: "Variante",
             addToCart: "Adicionar ao carrinho",
             buyNow: "Comprar agora",
+            notifyMe: "Avisar quando disponível",
+            certificationRequired: "Requer certificação",
             details: "Detalhes",
+            howToUse: "Modo de utilização",
+            ingredients: "Ingredientes",
+            specifications: "Especificações",
             catalogue: "Catálogo",
             shipping: "Envio",
             returns: "Devoluções",
             reviews: "avaliações",
             review: "avaliação",
             stars: "estrelas",
+            firstReview: "Seja o primeiro a avaliar",
+            quantity: "Quantidade",
+            decrease: "Diminuir quantidade",
+            increase: "Aumentar quantidade",
+            hemaFree: t("products.hemaFree"),
+            professional: "Profissional",
+            inStock: "Em stock",
+            lowStock: (count: number) =>
+              count === 1 ? "Última unidade" : `Últimas ${count} unidades`,
+            outOfStock: "Esgotado",
+            trustShipping: "Envio grátis acima de 115€",
+            trustSecure: "Pagamento seguro",
+            trustOfficial: "Produto oficial Bio Sculpture",
+            attributeLabel: (key: string) => {
+              const map: Record<string, string> = { size: "Tamanho" };
+              return map[key.trim().toLowerCase()] ?? key;
+            },
           }
         : {
             select: "Select",
             variant: "Variant",
             addToCart: "Add to cart",
             buyNow: "Buy now",
+            notifyMe: "Notify me when available",
+            certificationRequired: "Certification required",
             details: "Details",
+            howToUse: "How to use",
+            ingredients: "Ingredients",
+            specifications: "Specifications",
             catalogue: "Catalogue",
             shipping: "Shipping",
             returns: "Returns",
             reviews: "reviews",
             review: "review",
             stars: "stars",
+            firstReview: "Be the first to review",
+            quantity: "Quantity",
+            decrease: "Decrease quantity",
+            increase: "Increase quantity",
+            hemaFree: t("products.hemaFree"),
+            professional: "Professional",
+            inStock: "In stock",
+            lowStock: (count: number) => (count === 1 ? "Last one left" : `Only ${count} left`),
+            outOfStock: "Out of stock",
+            trustShipping: "Free shipping over €115",
+            trustSecure: "Secure payment",
+            trustOfficial: "Official Bio Sculpture product",
+            attributeLabel: (key: string) => {
+              const map: Record<string, string> = { size: "Size" };
+              return map[key.trim().toLowerCase()] ?? key;
+            },
           },
-    [language]
+    [language, t]
   );
+
+  const infoTabs = useMemo<ProductInfoTab[]>(() => {
+    if (!product) return [];
+    const candidates: ProductInfoTab[] = [
+      { id: "details", label: labels.details, html: product.description ?? "" },
+      { id: "howToUse", label: labels.howToUse, html: product.howToUse ?? "" },
+      { id: "ingredients", label: labels.ingredients, html: product.ingredients ?? "" },
+      { id: "specifications", label: labels.specifications, html: product.specifications ?? "" },
+    ];
+    return candidates.filter((tab) => hasRichTextContent(tab.html));
+  }, [product, labels]);
+
+  const scrollToReviews = useCallback(() => {
+    document
+      .getElementById("product-reviews")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   if (isLoading) {
     return (
@@ -359,12 +475,30 @@ export function ProductDetailClient({
     </div>
   ) : undefined;
 
+  const isColourProduct = Boolean(getColourToneForProduct(product.showcasingSections));
+
+  const stockCount = typeof product.stockQuantity === "number" ? product.stockQuantity : null;
+  const stockState: ProductStockState =
+    product.outOfStock || (stockCount !== null && stockCount <= 0)
+      ? "out"
+      : stockCount !== null && stockCount <= LOW_STOCK_DISPLAY_THRESHOLD
+        ? "low"
+        : "in";
+
+  const loginHref = `/login?callbackUrl=${encodeURIComponent(storePath)}`;
+  const eligibilityNotice = requiresCertification ? (
+    <ProductEligibilityNotice
+      eligibility={eligibility}
+      language={language === "pt" ? "pt" : "en"}
+      loginHref={loginHref}
+    />
+  ) : undefined;
+
   return (
     <div className="min-h-screen bg-white">
       <ProductHeaderLayout
         productName={product.name}
-        descriptionHtml={product.description}
-        detailsTabHtml={product.description}
+        infoTabs={infoTabs}
         catalogueTabContent={nailCareFlipbook}
         priceLabel={formatPrice(product.salePrice || displayPrice)}
         originalPriceLabel={
@@ -382,24 +516,57 @@ export function ProductDetailClient({
         selectedAttributes={selectedAttributes}
         onAttributeSelect={handleAttributeSelect}
         quantity={quantity}
+        maxQuantity={stockCount && stockCount > 0 ? stockCount : undefined}
         onQuantityChange={setQuantity}
         onAddToCart={addToCart}
         onBuyNow={handleBuyNow}
         isAdding={isAdding}
-        freeShippingNote={
-          language === "pt"
-            ? "Envio grátis em encomendas acima de 115€"
-            : "Free shipping on orders over €115"
-        }
+        hemaFree={Boolean(product.hemaFree)}
+        isProfessional={requiresCertification}
+        stockState={stockState}
+        stockCount={stockCount ?? 0}
+        purchaseBlocked={purchaseBlocked}
+        eligibilityNotice={eligibilityNotice}
+        onReviewsClick={scrollToReviews}
         shippingTabText={shippingTabText}
         returnsTabText={returnsTabText}
+        afterPurchaseActions={
+          isColourProduct ? (
+            <NailTryOnGate
+              product={{
+                id: product.id,
+                slug: product.slug,
+                name: product.name,
+                image: product.image,
+                images: product.images,
+              }}
+            />
+          ) : undefined
+        }
         labels={labels}
       />
 
       <div className="px-4 pb-16 sm:px-[5%] sm:pb-20 md:pb-24">
-        <div className="mx-auto max-w-[1920px] pt-10 md:pt-12 lg:pt-14">
-          <ProductReviews productId={product.id} />
+        {(() => {
+          const faqItems = parseFaq(product.faq);
+          const hasFaq = faqItems.length > 0;
+          return (
+        <div
+          className={`mx-auto max-w-[1920px] ${
+            hasFaq ? "pt-2 md:pt-10 lg:pt-12" : "pt-10 md:pt-12 lg:pt-14"
+          }`}
+        >
+          <BlogFaq
+            items={faqItems}
+            title={t("products.faqTitle")}
+            className="mt-0 pt-0"
+          />
+          <div id="product-reviews" className="scroll-mt-[calc(var(--site-header-height,113px)+1rem)]">
+            <ProductReviews productId={product.id} />
+          </div>
         </div>
+          );
+        })()}
 
         {relatedProducts.length > 0 && (
           <div className="mx-auto mt-12 max-w-[1920px] border-t border-gray-200 pt-10 md:mt-16 md:pt-12">

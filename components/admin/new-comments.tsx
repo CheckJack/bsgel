@@ -246,10 +246,10 @@ export function NewComments() {
   };
 
   return (
-    <Card className="bg-white dark:bg-gray-800">
+    <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">New Comments</CardTitle>
+          <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">New Comments</CardTitle>
           <div className="relative" ref={menuRef}>
             <button 
               onClick={() => setIsOpen(!isOpen)}
@@ -261,7 +261,7 @@ export function NewComments() {
               <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10">
                 <button
                   onClick={handleExport}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                 >
                   <Download className="h-4 w-4" />
                   Export
@@ -269,14 +269,14 @@ export function NewComments() {
                 <button
                   onClick={handleRefresh}
                   disabled={isRefreshing}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
                   {isRefreshing ? "Refreshing..." : "Refresh"}
                 </button>
                 <button
                   onClick={handleSettings}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                 >
                   <Settings className="h-4 w-4" />
                   Settings
@@ -301,26 +301,28 @@ export function NewComments() {
         ) : (
           <div className="space-y-4">
             {comments.map((comment) => (
-              <div key={comment.id} className="flex gap-3 pb-4 border-b dark:border-gray-700 last:border-0 last:pb-0">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex-shrink-0 flex items-center justify-center text-white font-semibold">
+              <div key={comment.id} className="flex gap-3 border-b border-brand-champagne/15 pb-4 last:border-0 last:pb-0 dark:border-white/10">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-pink-900 text-sm font-semibold text-white">
                   {comment.name.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                  <div className="mb-1 flex items-center gap-2">
+                    <div className="text-sm font-semibold text-[#211f1c] dark:text-white">
                       {comment.name}
                     </div>
                     {comment.type === "product_review" && (
-                      <span className={`text-xs px-2 py-0.5 rounded ${
-                        comment.status === "pending" 
-                          ? "bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200"
-                          : "bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200"
-                      }`}>
+                      <span
+                        className={`rounded px-2 py-0.5 text-xs ${
+ comment.status === "pending"
+ ? "bg-[#f4f0eb] text-brand-champagne-dark dark:bg-white/10 dark:text-brand-sweet-bianca"
+ : "bg-brand-sweet-bianca/70 text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca"
+ }`}
+                      >
                         {comment.status === "pending" ? "Pending Review" : "Product Review"}
                       </span>
                     )}
                     {comment.type === "blog_comment" && (
-                      <span className="text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 px-2 py-0.5 rounded">
+                      <span className="rounded bg-brand-black px-2 py-0.5 text-xs text-white dark:bg-white dark:text-brand-black">
                         Blog Comment
                       </span>
                     )}

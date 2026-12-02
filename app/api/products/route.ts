@@ -8,6 +8,8 @@ import { persistProductMediaFields } from "@/lib/products/persist-media"
 import { getProductList } from "@/lib/products/get-product-list"
 import { ensureUniqueProductSlug } from "@/lib/products/resolve"
 import { revalidateProductCache } from "@/lib/products/revalidate-cache"
+import { normalizeFaq } from "@/lib/faq"
+import { normalizeRichTextField } from "@/lib/products/info-tabs"
 
 export async function GET(req: Request) {
   try {
@@ -28,14 +30,22 @@ export async function GET(req: Request) {
     // Admin product manager asks for up to 1000; shop grids stay small.
     const maxLimit = requestedLimit > 48 ? 1000 : 48
 
-    // Storefront never lists hidden products. Admin product manager opts in via ?includeHidden=true.
+    // Storefront never lists hidden products. Admin opts in via ?includeHidden=true or ?hiddenOnly=true.
     let includeHidden = false
-    if (searchParams.get("includeHidden") === "true") {
+    let hiddenOnly = false
+    if (
+      searchParams.get("includeHidden") === "true" ||
+      searchParams.get("hiddenOnly") === "true"
+    ) {
       try {
         const session = await getServerSession(authOptions)
-        includeHidden = session?.user?.role === "ADMIN"
+        if (session?.user?.role === "ADMIN") {
+          includeHidden = searchParams.get("includeHidden") === "true"
+          hiddenOnly = searchParams.get("hiddenOnly") === "true"
+        }
       } catch {
         includeHidden = false
+        hiddenOnly = false
       }
     }
 
@@ -44,7 +54,7 @@ export async function GET(req: Request) {
       : []
 
     const result = await getProductList({
-      categoryId,
+      categoryId: hiddenOnly ? null : categoryId,
       search,
       featured: featured === "true",
       showcasingSection,
@@ -58,6 +68,7 @@ export async function GET(req: Request) {
       skipReviews,
       maxLimit,
       includeHidden,
+      hiddenOnly,
     })
 
     const headers = new Headers()
@@ -97,7 +108,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json()
-    const { id, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, attributes, showcasingSections, stockQuantity } = body
+    const { id, name, description, price, salePrice, image, images, categoryId, subcategoryIds, featured, outOfStock, hemaFree, hidden, purchaseAccess, attributes, faq, showcasingSections, stockQuantity } = body
 
     // Validate required fields
     if (!name || typeof name !== "string" || name.trim().length === 0) {
@@ -156,7 +167,15 @@ export async function POST(req: Request) {
           : outOfStock === true,
       hemaFree: hemaFree === true,
       hidden: hidden === true,
+      purchaseAccess:
+        purchaseAccess === "OPEN" || purchaseAccess === "REQUIRE_CERTIFICATION"
+          ? purchaseAccess
+          : "FOLLOW_CATEGORY",
       attributes: attributes || null,
+      faq: normalizeFaq(faq) ?? Prisma.JsonNull,
+      howToUse: normalizeRichTextField(body.howToUse) ?? null,
+      ingredients: normalizeRichTextField(body.ingredients) ?? null,
+      specifications: normalizeRichTextField(body.specifications) ?? null,
       showcasingSections: Array.isArray(showcasingSections) ? showcasingSections : [],
     };
 

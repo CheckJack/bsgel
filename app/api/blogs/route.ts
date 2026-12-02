@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import {
-  applyPublishState,
+  applyPublishAndSchedule,
   isValidBlogStatus,
   normalizeBlogStatus,
   normalizeSlug,
   PUBLIC_BLOG_LIST_SELECT,
 } from "@/lib/blog"
 import { normalizeBlogPostMedia } from "@/lib/blog-public"
+import { normalizeBlogFaq } from "@/lib/blog-faq"
+import { normalizeHeyzineEmbedUrl } from "@/lib/heyzine"
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions)
@@ -110,8 +113,15 @@ export async function POST(req: Request) {
       excerpt,
       content,
       image,
+      imageAlt,
       heroImage,
+      heroImageAlt,
       author,
+      heyzineEmbedUrl,
+      faq,
+      seoTitle,
+      seoDescription,
+      scheduledFor,
       status,
     } = body
 
@@ -120,6 +130,11 @@ export async function POST(req: Request) {
         { error: "Title and slug are required" },
         { status: 400 }
       )
+    }
+
+    const heyzine = normalizeHeyzineEmbedUrl(heyzineEmbedUrl)
+    if (heyzine.error) {
+      return NextResponse.json({ error: heyzine.error }, { status: 400 })
     }
 
     const normalizedSlug = normalizeSlug(slug)
@@ -150,10 +165,14 @@ export async function POST(req: Request) {
       )
     }
 
-    const publishState = applyPublishState(
-      normalizeBlogStatus(requestedStatus),
-      null
-    )
+    const publishState = applyPublishAndSchedule({
+      requestedStatus: normalizeBlogStatus(requestedStatus),
+      scheduledForRaw: scheduledFor,
+      existingPublishedAt: null,
+    })
+    if (publishState.error) {
+      return NextResponse.json({ error: publishState.error }, { status: 400 })
+    }
 
     const blog = await db.blog.create({
       data: {
@@ -162,10 +181,19 @@ export async function POST(req: Request) {
         excerpt: excerpt?.trim() || null,
         content: content || "",
         image: image || null,
+        imageAlt: imageAlt != null ? String(imageAlt).trim() || null : null,
         heroImage: heroImage || null,
+        heroImageAlt:
+          heroImageAlt != null ? String(heroImageAlt).trim() || null : null,
         author: author?.trim() || null,
+        heyzineEmbedUrl: heyzine.url,
+        faq: normalizeBlogFaq(faq) ?? Prisma.JsonNull,
+        seoTitle: seoTitle != null ? String(seoTitle).trim() || null : null,
+        seoDescription:
+          seoDescription != null ? String(seoDescription).trim() || null : null,
         status: publishState.status,
         publishedAt: publishState.publishedAt,
+        scheduledFor: publishState.scheduledFor,
         assignedReviewerId: null,
         createdBy: session.user.id,
       },

@@ -54,6 +54,7 @@ export default function NewTrainingPage() {
     image: "",
     isActive: true,
     openBooking: false,
+    curriculumLabel: "DAYS" as "DAYS" | "CONTENTS",
   });
 
   useEffect(() => {
@@ -217,6 +218,7 @@ export default function NewTrainingPage() {
           image: formData.image || null,
           isActive: formData.isActive,
           openBooking: formData.openBooking,
+          curriculumLabel: formData.curriculumLabel,
           productIds: selectedProducts.map((sp) => ({
             productId: sp.productId,
             quantity: sp.quantity,
@@ -241,25 +243,26 @@ export default function NewTrainingPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+      <div className="mb-6 border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
           Create Training Program
         </h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Trainings{" "}
-          <span className="mx-2">&gt;</span> New Program
-        </div>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          New training program
+        </p>
       </div>
 
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Title */}
             <div>
               <label
                 htmlFor="title"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Title <span className="text-red-500">*</span>
               </label>
@@ -269,7 +272,7 @@ export default function NewTrainingPage() {
                 required
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 placeholder="Enter training program title"
               />
             </div>
@@ -278,7 +281,7 @@ export default function NewTrainingPage() {
             <div>
               <label
                 htmlFor="description"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Description
               </label>
@@ -287,7 +290,7 @@ export default function NewTrainingPage() {
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 placeholder="Brief description of the training program"
               />
             </div>
@@ -296,7 +299,7 @@ export default function NewTrainingPage() {
             <div>
               <label
                 htmlFor="content"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 General Program Overview
               </label>
@@ -305,10 +308,10 @@ export default function NewTrainingPage() {
                 value={formData.content}
                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                 rows={4}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 placeholder="Overall program overview, learning objectives, prerequisites, what students will gain from this training..."
               />
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-brand-champagne dark:text-brand-champagne">
                 General overview of the program. Detailed day-by-day curriculum is added below.
               </p>
             </div>
@@ -316,8 +319,8 @@ export default function NewTrainingPage() {
             {/* Training Days */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Training Days <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80">
+                  {t("admin.trainings.trainingBlocks")} <span className="text-red-500">*</span>
                 </label>
                 <Button
                   type="button"
@@ -327,18 +330,20 @@ export default function NewTrainingPage() {
                   className="text-xs"
                 >
                   <Plus className="h-3 w-3 mr-1" />
-                  Add Day
+                  {t("admin.trainings.addBlock")}
                 </Button>
               </div>
               <div className="space-y-4">
                 {days.map((day, index) => (
                   <div
                     key={index}
-                    className="p-4 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-900"
+                    className="p-4 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-[#f7f5f2]/60 dark:bg-white/[0.03]"
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        Day {day.day}
+                      <h4 className="text-sm font-semibold text-[#211f1c] dark:text-white">
+                        {formData.curriculumLabel === "CONTENTS"
+                          ? t("admin.trainings.blockContent", { n: String(day.day) })
+                          : t("admin.trainings.blockDay", { n: String(day.day) })}
                       </h4>
                       {days.length > 1 && (
                         <button
@@ -352,8 +357,8 @@ export default function NewTrainingPage() {
                     </div>
                     <div className="grid md:grid-cols-2 gap-4 mb-3">
                       <div>
-                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          Hours <span className="text-red-500">*</span>
+                        <label className="block text-xs font-medium text-[#211f1c] dark:text-white/80 mb-1">
+                          {t("admin.trainings.blockHours")} <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="number"
@@ -363,43 +368,45 @@ export default function NewTrainingPage() {
                           onChange={(e) =>
                             handleDayChange(index, "hours", parseInt(e.target.value) || 1)
                           }
-                          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 text-sm border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          Format
+                        <label className="block text-xs font-medium text-[#211f1c] dark:text-white/80 mb-1">
+                          {t("admin.trainings.blockFormat")}
                         </label>
                         <select
                           value={day.format}
                           onChange={(e) =>
                             handleDayChange(index, "format", e.target.value as "ONLINE" | "PRESENTIAL" | "HYBRID")
                           }
-                          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 text-sm border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                         >
-                          <option value="PRESENTIAL">Presential (In-Person)</option>
-                          <option value="ONLINE">Online</option>
-                          <option value="HYBRID">Hybrid</option>
+                          <option value="PRESENTIAL">{t("training.inPerson")}</option>
+                          <option value="ONLINE">{t("training.online")}</option>
+                          <option value="HYBRID">{t("training.hybrid")}</option>
                         </select>
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Day Content/Curriculum
+                      <label className="block text-xs font-medium text-[#211f1c] dark:text-white/80 mb-1">
+                        {t("admin.trainings.blockCurriculum")}
                       </label>
                       <textarea
                         value={day.content}
                         onChange={(e) => handleDayChange(index, "content", e.target.value)}
                         rows={3}
-                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="What will be covered on this day..."
+                        className="w-full px-3 py-2 text-sm border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
+                        placeholder={t("admin.trainings.blockCurriculumPlaceholder")}
                       />
                     </div>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                Total Hours: {days.reduce((sum, d) => sum + d.hours, 0)} hours
+              <p className="mt-2 text-xs text-brand-champagne dark:text-brand-champagne">
+                {t("admin.trainings.totalHoursLabel", {
+                  n: String(days.reduce((sum, d) => sum + d.hours, 0)),
+                })}
               </p>
             </div>
 
@@ -407,7 +414,7 @@ export default function NewTrainingPage() {
             <div>
               <label
                 htmlFor="price"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
                 Price (€) <span className="text-red-500">*</span>
               </label>
@@ -419,14 +426,14 @@ export default function NewTrainingPage() {
                 step="0.01"
                 value={formData.price}
                 onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 placeholder="e.g., 299.99"
               />
             </div>
 
             {/* Image Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Training Program Image
               </label>
               
@@ -435,7 +442,7 @@ export default function NewTrainingPage() {
                   <img
                     src={image.url}
                     alt="Training program preview"
-                    className="w-full h-64 object-cover rounded-lg border border-gray-300 dark:border-gray-600"
+                    className="w-full h-64 object-cover rounded-lg border border-brand-champagne/25 dark:border-white/10"
                   />
                   <button
                     type="button"
@@ -450,7 +457,7 @@ export default function NewTrainingPage() {
                   onDrop={handleDrop}
                   onDragOver={handleDragOver}
                   onClick={() => fileInputRef.current?.click()}
-                  className="relative border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-900"
+                  className="relative border-2 border-dashed border-brand-champagne/25 dark:border-white/10 rounded-lg p-8 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 transition-colors bg-[#f7f5f2]/60 dark:bg-white/[0.03]"
                 >
                   <input
                     ref={fileInputRef}
@@ -461,17 +468,17 @@ export default function NewTrainingPage() {
                   />
                   {isUploadingImage ? (
                     <>
-                      <Loader2 className="h-8 w-8 text-gray-400 mb-2 animate-spin" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                      <Loader2 className="h-8 w-8 text-brand-champagne mb-2 animate-spin" />
+                      <p className="text-xs text-brand-champagne dark:text-brand-champagne text-center">
                         Uploading...
                       </p>
                     </>
                   ) : (
                     <>
-                      <Upload className="h-8 w-8 text-gray-400 dark:text-gray-500 mb-2" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                      <Upload className="h-8 w-8 text-brand-champagne dark:text-white/40 mb-2" />
+                      <p className="text-xs text-brand-champagne dark:text-brand-champagne text-center">
                         Drop your image here or{" "}
-                        <span className="text-blue-600 dark:text-blue-400 underline">click</span> to browse
+                        <span className="text-pink-900 dark:text-brand-sweet-bianca underline">click</span> to browse
                       </p>
                     </>
                   )}
@@ -481,7 +488,7 @@ export default function NewTrainingPage() {
 
             {/* Included Products */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Included Products (Training Package)
               </label>
               
@@ -491,7 +498,7 @@ export default function NewTrainingPage() {
                   {selectedProducts.map((sp) => (
                     <div
                       key={sp.productId}
-                      className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700"
+                      className="flex items-center gap-3 p-3 bg-[#f7f5f2]/60 dark:bg-white/[0.03] rounded-lg border border-brand-champagne/20 dark:border-white/10"
                     >
                       {sp.product.image && (
                         <img
@@ -501,15 +508,15 @@ export default function NewTrainingPage() {
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                        <p className="text-sm font-medium text-[#211f1c] dark:text-white truncate">
                           {sp.product.name}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                        <p className="text-xs text-brand-champagne dark:text-brand-champagne">
                           €{parseFloat(sp.product.price).toFixed(2)}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <label className="text-xs text-gray-600 dark:text-gray-400">Qty:</label>
+                        <label className="text-xs text-brand-champagne dark:text-brand-champagne">Qty:</label>
                         <input
                           type="number"
                           min="1"
@@ -517,7 +524,7 @@ export default function NewTrainingPage() {
                           onChange={(e) =>
                             handleQuantityChange(sp.productId, parseInt(e.target.value) || 1)
                           }
-                          className="w-16 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-16 px-2 py-1 text-sm border border-brand-champagne/25 dark:border-white/10 rounded bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                         />
                       </div>
                       <button
@@ -537,7 +544,7 @@ export default function NewTrainingPage() {
                 <button
                   type="button"
                   onClick={() => setShowProductSelector(!showProductSelector)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700"
+                  className="w-full px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm flex items-center justify-between"
                 >
                   <span className="flex items-center gap-2">
                     <Plus className="h-4 w-4" />
@@ -547,23 +554,23 @@ export default function NewTrainingPage() {
 
                 {/* Product Selector Dropdown */}
                 {showProductSelector && (
-                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-64 overflow-y-auto">
-                    <div className="p-2 border-b border-gray-200 dark:border-gray-700">
+                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-[#211f1c] border border-brand-champagne/25 dark:border-white/10 rounded-lg shadow-lg max-h-64 overflow-y-auto">
+                    <div className="p-2 border-b border-brand-champagne/15 dark:border-white/10">
                       <div className="relative">
-                        <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne" />
                         <input
                           type="text"
                           placeholder="Search products..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full pl-8 pr-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full pl-8 pr-3 py-2 text-sm border border-brand-champagne/25 dark:border-white/10 rounded bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                           autoFocus
                         />
                       </div>
                     </div>
                     <div className="max-h-48 overflow-y-auto">
                       {filteredProducts.length === 0 ? (
-                        <div className="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                        <div className="p-4 text-center text-sm text-brand-champagne dark:text-brand-champagne">
                           No products found
                         </div>
                       ) : (
@@ -574,7 +581,7 @@ export default function NewTrainingPage() {
                               key={product.id}
                               type="button"
                               onClick={() => handleAddProduct(product)}
-                              className="w-full px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700 last:border-b-0 flex items-center gap-3"
+                              className="w-full px-4 py-3 text-left border-b border-brand-champagne/10 dark:border-white/10 last:border-b-0 flex items-center gap-3"
                             >
                               {product.image && (
                                 <img
@@ -584,10 +591,10 @@ export default function NewTrainingPage() {
                                 />
                               )}
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                                <p className="text-sm font-medium text-[#211f1c] dark:text-white truncate">
                                   {product.name}
                                 </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                <p className="text-xs text-brand-champagne dark:text-brand-champagne">
                                   €{parseFloat(product.price).toFixed(2)}
                                 </p>
                               </div>
@@ -598,31 +605,66 @@ export default function NewTrainingPage() {
                   </div>
                 )}
               </div>
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-2 text-xs text-brand-champagne dark:text-brand-champagne">
                 Select products that are included in this training package
               </p>
             </div>
 
-            {/* Open booking (online any day) */}
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="openBooking"
-                  checked={formData.openBooking}
-                  onChange={(e) => setFormData({ ...formData, openBooking: e.target.checked })}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
+            {/* Curriculum labels + open booking */}
+            <div className="rounded-lg border border-brand-champagne/20 dark:border-white/10 p-4 space-y-4">
+              <div>
                 <label
-                  htmlFor="openBooking"
-                  className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                  htmlFor="curriculumLabel"
+                  className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                 >
-                  {t("admin.trainings.openBooking")}
+                  {t("admin.trainings.curriculumLabel")}
                 </label>
+                <select
+                  id="curriculumLabel"
+                  value={formData.curriculumLabel}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      curriculumLabel: e.target.value as "DAYS" | "CONTENTS",
+                    })
+                  }
+                  className="w-full max-w-xs px-3 py-2 text-sm border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
+                >
+                  <option value="DAYS">{t("admin.trainings.curriculumDays")}</option>
+                  <option value="CONTENTS">{t("admin.trainings.curriculumContents")}</option>
+                </select>
+                <p className="mt-1 text-xs text-brand-champagne dark:text-brand-champagne">
+                  {t("admin.trainings.curriculumLabelHelp")}
+                </p>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 pl-6">
-                {t("admin.trainings.openBookingHelp")}
-              </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="openBooking"
+                    checked={formData.openBooking}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFormData({
+                        ...formData,
+                        openBooking: checked,
+                        // Suggest contents labels for self-paced workshops; admin can still change
+                        curriculumLabel: checked ? "CONTENTS" : formData.curriculumLabel,
+                      });
+                    }}
+                    className="w-4 h-4 text-pink-900 border-brand-champagne/40 rounded focus:ring-brand-sweet-bianca/80"
+                  />
+                  <label
+                    htmlFor="openBooking"
+                    className="text-sm font-medium text-[#211f1c] dark:text-white/80"
+                  >
+                    {t("admin.trainings.openBooking")}
+                  </label>
+                </div>
+                <p className="text-xs text-brand-champagne dark:text-brand-champagne pl-6">
+                  {t("admin.trainings.openBookingHelp")}
+                </p>
+              </div>
             </div>
 
             {/* Active Status */}
@@ -632,11 +674,11 @@ export default function NewTrainingPage() {
                 id="isActive"
                 checked={formData.isActive}
                 onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                className="w-4 h-4 text-pink-900 border-brand-champagne/40 rounded focus:ring-brand-sweet-bianca/80"
               />
               <label
                 htmlFor="isActive"
-                className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                className="text-sm font-medium text-[#211f1c] dark:text-white/80"
               >
                 Active (visible to users)
               </label>
@@ -652,7 +694,7 @@ export default function NewTrainingPage() {
               </Link>
               <Button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-700"
+                className="bg-brand-black text-white hover:bg-pink-900"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (

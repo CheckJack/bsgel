@@ -15,6 +15,15 @@ import { useLanguage } from "@/contexts/language-context";
 import { setAppScrollLocked, syncIosViewportHeight } from "@/lib/mobile-scroll-root";
 import { toast } from "@/components/ui/toast";
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price";
+import { FreeShippingProgress } from "@/components/cart/free-shipping-progress";
+import {
+  CartEmptyState,
+  CartLineQuantity,
+  CartStockHint,
+  CartTrustLine,
+  RecommendationStrip,
+  cartLineStockLimit,
+} from "@/components/cart/cart-ui";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -23,11 +32,13 @@ interface CartDrawerProps {
 
 interface Product {
   id: string;
+  slug?: string | null;
   name: string;
   price: string;
   salePrice?: string | null;
   image: string | null;
   featured?: boolean;
+  outOfStock?: boolean;
 }
 
 const RECOMMENDATION_COUNT = 6;
@@ -35,7 +46,7 @@ const RECOMMENDATION_COUNT = 6;
 export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
-  const { items, trainingItems, isLoading, updateQuantity, removeItem, removeTrainingItem, itemCount, addItemDetailed } = useCart();
+  const { items, trainingItems, isLoading, removeItem, removeTrainingItem, itemCount, addItemDetailed } = useCart();
   const { t, language } = useLanguage();
   const [recommendedProducts, setRecommendedProducts] = useState<Product[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
@@ -74,13 +85,21 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     setShowRecommendations(false);
   }, [isOpen, isVisible]);
 
+  // Product IDs only — quantity changes must not re-fetch / flicker the strip.
+  const cartProductIdsKey = items
+    .map((item) => item.product.id)
+    .slice()
+    .sort()
+    .join(",");
+
   useEffect(() => {
     if (!isOpen) return;
 
     const fetchRecommendedProducts = async () => {
-      setIsLoadingProducts(true);
+      const cartProductIds = cartProductIdsKey ? cartProductIdsKey.split(",") : [];
+      // Keep existing tiles visible while refreshing after add/remove.
+      if (recommendedProducts.length === 0) setIsLoadingProducts(true);
       try {
-        const cartProductIds = items.map((item) => item.product.id);
         let recommended: Product[] = [];
 
         try {
@@ -145,7 +164,9 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           if (res.ok) {
             const data = await res.json();
             const fallbackProducts = Array.isArray(data) ? data : data.products || [];
-            recommended = fallbackProducts.slice(0, RECOMMENDATION_COUNT);
+            recommended = fallbackProducts
+              .filter((p: Product) => !cartProductIds.includes(p.id))
+              .slice(0, RECOMMENDATION_COUNT);
           }
         }
 
@@ -159,7 +180,8 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     };
 
     void fetchRecommendedProducts();
-  }, [isOpen, items]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only reopen / product-set changes
+  }, [isOpen, cartProductIdsKey]);
 
   useEffect(() => {
     if (isOpen) {
@@ -246,6 +268,9 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       year: "numeric",
     });
 
+  const cartIdSet = new Set(cartProductIdsKey ? cartProductIdsKey.split(",") : []);
+  const visibleRecommended = recommendedProducts.filter((p) => !cartIdSet.has(p.id));
+
   return createPortal(
     <div
       className="pointer-events-none fixed inset-0 z-[1500] max-lg:inset-x-0 max-lg:bottom-auto max-lg:top-[var(--cart-drawer-top,0px)] max-lg:h-[var(--cart-drawer-height,100dvh)]"
@@ -280,11 +305,11 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                   {isLoadingProducts ? (
                     <p className="py-8 text-center text-sm text-gray-500">{t("cart.loadingProducts")}</p>
-                  ) : recommendedProducts.length === 0 ? (
+                  ) : visibleRecommended.length === 0 ? (
                     <p className="py-8 text-center text-sm text-gray-500">{t("cart.noRecommendations")}</p>
                   ) : (
                     <div className="space-y-4">
-                      {recommendedProducts.map((product) => (
+                      {visibleRecommended.map((product) => (
                         <div key={product.id} className="flex gap-3 border-b border-gray-100 pb-4 last:border-0">
                           <Link
                             href={productPath(product)}
@@ -358,20 +383,30 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               {isSessionLoading || isLoading ? (
                 <p className="py-8 text-center text-sm text-gray-500">{t("cart.loadingCart")}</p>
               ) : !session ? (
-                <div className="py-8 text-center">
-                  <p className="mb-4 text-sm text-gray-600">{t("cart.pleaseSignIn")}</p>
-                  <Link href="/login" onClick={onClose}>
-                    <Button>{t("cart.signIn")}</Button>
+                <div className="py-10 text-center">
+                  <p className="mx-auto mb-5 max-w-xs text-sm text-muted-foreground">
+                    {t("cart.signInToContinue")}
+                  </p>
+                  <Link
+                    href={`/login?callbackUrl=${encodeURIComponent(
+                      typeof window !== "undefined" ? window.location.pathname : "/"
+                    )}`}
+                    onClick={onClose}
+                  >
+                    <Button className="h-11 bg-brand-black px-8 hover:bg-brand-black/90">
+                      {t("cart.signIn")}
+                    </Button>
                   </Link>
                 </div>
               ) : isCartReady && itemCount === 0 ? (
-                <div className="py-8 text-center">
-                  <p className="mb-4 text-sm text-gray-600">{t("cart.empty")}</p>
-                  <Link href="/products" onClick={onClose}>
-                    <Button variant="outline">{t("cart.continueShopping")}</Button>
-                  </Link>
-                </div>
+                <CartEmptyState
+                  compact
+                  products={showRecommendations ? visibleRecommended : []}
+                  onNavigate={onClose}
+                />
               ) : (
+                <>
+                <FreeShippingProgress subtotal={subtotal} compact className="mb-4" />
                 <div className="divide-y divide-gray-200">
                   {trainingItems.map((item) => (
                     <div key={item.id} className="flex gap-3 py-4 first:pt-0">
@@ -466,30 +501,21 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         >
                           {item.product.name}
                         </Link>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-xs tabular-nums text-gray-500">
                           {formatPrice(
                             resolveEffectiveUnitPrice(item.product.price, item.product.salePrice)
                           )}
                         </p>
-                        <div className="mt-2 flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          >
-                            -
-                          </Button>
-                          <span className="w-6 text-center text-sm">{item.quantity}</span>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          >
-                            +
-                          </Button>
-                        </div>
+                        <CartStockHint
+                          stockLimit={cartLineStockLimit(item.product)}
+                          className="mt-1"
+                        />
+                        <CartLineQuantity
+                          itemId={item.id}
+                          quantity={item.quantity}
+                          stockLimit={cartLineStockLimit(item.product)}
+                          className="mt-2"
+                        />
                       </div>
 
                       <div className="flex shrink-0 flex-col items-end justify-between">
@@ -515,16 +541,25 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     </div>
                   ))}
                 </div>
+                {showRecommendations && visibleRecommended.length > 0 ? (
+                  <RecommendationStrip
+                    title={t("cart.youMightLike")}
+                    products={visibleRecommended}
+                    onNavigate={onClose}
+                    className="mt-4 border-t border-gray-200 pt-5 xl:hidden"
+                  />
+                ) : null}
+                </>
               )}
             </div>
 
             {isCartReady && session && itemCount > 0 && (
               <div className="shrink-0 border-t border-gray-200 bg-white px-5 py-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-                <div className="mb-4 flex items-center justify-between">
+                <div className="mb-1 flex items-center justify-between">
                   <span className="text-sm font-medium text-brand-black">{t("cart.subtotal")}</span>
-                  <span className="text-base font-semibold text-brand-black">{formatPrice(subtotal)}</span>
+                  <span className="text-base font-semibold tabular-nums text-brand-black">{formatPrice(subtotal)}</span>
                 </div>
-                <p className="mb-4 text-xs text-gray-500">{t("cart.taxAtCheckout")}</p>
+                <p className="mb-3 text-xs text-gray-500">{t("cart.taxAtCheckout")}</p>
                 <div className="space-y-2">
                   <Button
                     className="h-11 w-full bg-brand-black hover:bg-brand-black/90"
@@ -541,6 +576,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     </Button>
                   </Link>
                 </div>
+                <CartTrustLine className="mt-3" />
               </div>
             )}
           </div>

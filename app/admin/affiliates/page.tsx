@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search, Eye, CheckCircle, XCircle, TrendingUp, Users, Coins, Award } from "lucide-react";
-import Link from "next/link";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface Affiliate {
   id: string;
@@ -144,63 +149,69 @@ export default function AdminAffiliatesPage() {
   }
 
   return (
-    <div className="p-6 min-h-screen">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Affiliates Management</h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">Manage affiliate accounts and track performance</p>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Affiliates
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Manage affiliate accounts and track performance
+        </p>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-brand-champagne dark:text-white/50 flex items-center gap-2">
               <Users className="h-4 w-4" />
               Total Affiliates
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{stats.totalAffiliates}</div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
               {stats.activeAffiliates} active
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-brand-champagne dark:text-white/50 flex items-center gap-2">
               <Coins className="h-4 w-4" />
               Points Issued
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{stats.totalPointsIssued.toLocaleString()}</div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
               All time
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-brand-champagne dark:text-white/50 flex items-center gap-2">
               <Award className="h-4 w-4" />
               Points Redeemed
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{stats.totalPointsRedeemed.toLocaleString()}</div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
               For rewards
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-brand-champagne dark:text-white/50 flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
               Net Points
             </CardTitle>
@@ -209,7 +220,7 @@ export default function AdminAffiliatesPage() {
             <div className="text-3xl font-bold">
               {(stats.totalPointsIssued - stats.totalPointsRedeemed).toLocaleString()}
             </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
               Outstanding balance
             </p>
           </CardContent>
@@ -217,12 +228,12 @@ export default function AdminAffiliatesPage() {
       </div>
 
       {/* Filters */}
-      <Card className="mb-6">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4">
             <div className="flex-1 max-w-md">
               <div className="relative">
-                <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne" />
                 <Input
                   type="text"
                   placeholder="Search affiliates..."
@@ -257,81 +268,81 @@ export default function AdminAffiliatesPage() {
       </Card>
 
       {/* Affiliates Table */}
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <tr className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.03]">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
                     Affiliate
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     Code
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     Referrals
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     Points
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {affiliates.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-brand-champagne">
                       No affiliates found
                     </td>
                   </tr>
                 ) : (
                   affiliates.map((affiliate) => (
-                    <tr key={affiliate.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <tr key={affiliate.id}>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">
+                          <div className="w-10 h-10 rounded-full bg-pink-900 flex items-center justify-center text-white font-semibold">
                             {affiliate.user.name?.[0] || affiliate.user.email[0].toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-medium text-gray-900 dark:text-gray-100">
+                            <p className="font-medium text-[#211f1c] dark:text-white">
                               {affiliate.user.name || affiliate.user.email.split("@")[0]}
                             </p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                            <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                               {affiliate.user.email}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <code className="text-sm font-mono bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
+                        <code className="text-sm font-mono bg-[#f7f5f2] dark:bg-white/10 px-2 py-1 rounded">
                           {affiliate.affiliateCode}
                         </code>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
                         <div>
                           <p className="font-medium">{affiliate.totalReferrals}</p>
-                          <p className="text-sm text-gray-500">
+                          <p className="text-sm text-brand-champagne">
                             {affiliate.activeReferrals} active
                           </p>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4`}>
                         <div>
                           <p className="font-medium">{affiliate.currentPointsBalance.toLocaleString()}</p>
-                          <p className="text-sm text-gray-500">
+                          <p className="text-sm text-brand-champagne">
                             {affiliate.totalPointsEarned.toLocaleString()} earned
                           </p>
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         {affiliate.isActive ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca">
                             <CheckCircle className="h-3 w-3" />
                             Active
                           </span>
@@ -342,22 +353,23 @@ export default function AdminAffiliatesPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <Link href={`/admin/affiliates/${affiliate.id}`}>
-                            <Button variant="outline" size="sm">
-                              <Eye className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleToggleStatus(affiliate)}
-                          >
-                            {affiliate.isActive ? "Deactivate" : "Activate"}
-                          </Button>
-                        </div>
+                      <td className="px-4 sm:px-6 py-4 text-right">
+                        <AdminRowActions
+                          menuLabel="Actions"
+                          actions={[
+                            {
+                              id: "view",
+                              label: "View",
+                              icon: <Eye className="h-3.5 w-3.5" />,
+                              href: `/admin/affiliates/${affiliate.id}`,
+                            },
+                            {
+                              id: "toggle",
+                              label: affiliate.isActive ? "Deactivate" : "Activate",
+                              onClick: () => handleToggleStatus(affiliate),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))
@@ -368,9 +380,9 @@ export default function AdminAffiliatesPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                   Page {currentPage} of {totalPages}
                 </p>
                 <div className="flex gap-2">

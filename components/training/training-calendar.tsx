@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useLanguage } from "@/contexts/language-context";
 
 interface TrainingSession {
   id: string;
@@ -48,6 +49,7 @@ export function TrainingCalendar({
   onOpenDateClick,
   selectedDate,
 }: TrainingCalendarProps) {
+  const { t } = useLanguage();
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   // Get first day of month and number of days
@@ -282,16 +284,20 @@ export function TrainingCalendar({
           <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded border-2 border-green-300 dark:border-green-700 bg-green-50 dark:bg-green-900/20" />
-              <span>{openBooking ? "Datas disponíveis" : "Sessões disponíveis"}</span>
+              <span>
+                {openBooking
+                  ? t("training.calendarAvailableDates")
+                  : t("training.calendarAvailableSessions")}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 rounded border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/20" />
-              <span>Hoje</span>
+              <span>{t("training.calendarToday")}</span>
             </div>
             {!openBooking && (
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded border-2 border-gray-200 dark:border-gray-700" />
-                <span>Sem sessões</span>
+                <span>{t("training.calendarNoSessions")}</span>
               </div>
             )}
           </div>

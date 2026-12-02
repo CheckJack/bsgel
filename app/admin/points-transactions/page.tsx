@@ -103,11 +103,21 @@ export default function PointsTransactionsPage() {
   }
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Points Transactions</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">View all points transactions across the system</p>
+          <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Points Transactions
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Audit trail of points issued and redeemed
+        </p>
+      </div>
+          <p className="text-brand-champagne dark:text-brand-champagne mt-1">View all points transactions across the system</p>
         </div>
         <Button onClick={handleExport} variant="outline">
           <Download className="h-4 w-4 mr-2" />
@@ -116,7 +126,7 @@ export default function PointsTransactionsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="mb-6">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Input
@@ -153,42 +163,42 @@ export default function PointsTransactionsPage() {
       </Card>
 
       {/* Transactions Table */}
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                <tr className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.03]">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     Date
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     User
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     Type
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     Amount
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     Balance
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase">
                     Description
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {transactions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-brand-champagne">
                       No transactions found
                     </td>
                   </tr>
                 ) : (
                   transactions.map((transaction) => (
-                    <tr key={transaction.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <tr key={transaction.id}>
                       <td className="px-6 py-4 text-sm">
                         {new Date(transaction.createdAt).toLocaleString()}
                       </td>
@@ -196,7 +206,7 @@ export default function PointsTransactionsPage() {
                         <div>
                           <p className="text-sm font-medium">{transaction.user.name || transaction.user.email}</p>
                           {transaction.user.name && (
-                            <p className="text-xs text-gray-500">{transaction.user.email}</p>
+                            <p className="text-xs text-brand-champagne">{transaction.user.email}</p>
                           )}
                         </div>
                       </td>
@@ -209,7 +219,7 @@ export default function PointsTransactionsPage() {
                       <td className="px-6 py-4 text-sm">
                         {transaction.balanceBefore.toLocaleString()} → {transaction.balanceAfter.toLocaleString()}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-500">
+                      <td className="px-6 py-4 text-sm text-brand-champagne">
                         {transaction.description || "—"}
                       </td>
                     </tr>
@@ -221,9 +231,9 @@ export default function PointsTransactionsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                   Page {currentPage} of {totalPages}
                 </p>
                 <div className="flex gap-2">

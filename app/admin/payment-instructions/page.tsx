@@ -11,6 +11,7 @@ import {
   type PaymentFeeConfig,
   type PaymentFeeMethod,
 } from "@/lib/checkout/payment-fees";
+import { useLanguage } from "@/contexts/language-context";
 
 type FormState = {
   mbwayPhone: string;
@@ -20,14 +21,15 @@ type FormState = {
   bankBic: string;
 };
 
-const FEE_ROWS: { key: PaymentFeeMethod; label: string }[] = [
-  { key: "STRIPE_CARD", label: "Card (Stripe)" },
-  { key: "STRIPE_KLARNA", label: "Klarna" },
-  { key: "MBWAY", label: "MB Way" },
-  { key: "BANK_TRANSFER", label: "Bank transfer" },
+const FEE_ROWS: { key: PaymentFeeMethod; labelKey: string }[] = [
+  { key: "STRIPE_CARD", labelKey: "admin.paymentInstructions.feeCard" },
+  { key: "STRIPE_KLARNA", labelKey: "admin.paymentInstructions.feeKlarna" },
+  { key: "MBWAY", labelKey: "admin.paymentInstructions.feeMbway" },
+  { key: "BANK_TRANSFER", labelKey: "admin.paymentInstructions.feeBankTransfer" },
 ];
 
 export default function OfflinePaymentInstructionsPage() {
+  const { t } = useLanguage();
   const [form, setForm] = useState<FormState>({
     mbwayPhone: "",
     bankAccountName: "",
@@ -46,7 +48,7 @@ export default function OfflinePaymentInstructionsPage() {
         setIsLoading(true);
         const res = await fetch("/api/admin/offline-payment-instructions");
         if (!res.ok) {
-          toast("Failed to load payment instructions", "error");
+          toast(t("admin.paymentInstructions.loadFailed"), "error");
           return;
         }
         const data = await res.json();
@@ -65,7 +67,7 @@ export default function OfflinePaymentInstructionsPage() {
           bankTransferHtml: data.bankTransferHtml || "",
         });
       } catch {
-        toast("Failed to load payment instructions", "error");
+        toast(t("admin.paymentInstructions.loadFailed"), "error");
       } finally {
         setIsLoading(false);
       }
@@ -98,7 +100,7 @@ export default function OfflinePaymentInstructionsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast(data.error || "Failed to save", "error");
+        toast(data.error || t("admin.paymentInstructions.saveFailed"), "error");
         return;
       }
       setPreview({
@@ -108,13 +110,13 @@ export default function OfflinePaymentInstructionsPage() {
       if (data.fees) setFees({ ...DEFAULT_PAYMENT_FEE_CONFIG, ...data.fees });
       toast(
         data.bankIban
-          ? "Payment settings saved"
-          : "Saved — add the IBAN when you have it so bank transfer shows full details",
+          ? t("admin.paymentInstructions.saved")
+          : t("admin.paymentInstructions.savedNoIban"),
         data.bankIban ? "success" : "info",
         5000
       );
     } catch {
-      toast("Failed to save payment instructions", "error");
+      toast(t("admin.paymentInstructions.saveFailedRetry"), "error");
     } finally {
       setIsSaving(false);
     }
@@ -123,37 +125,40 @@ export default function OfflinePaymentInstructionsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand-champagne" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-          Payment methods
-        </h1>
-        <p className="mt-1 text-gray-600 dark:text-gray-400">
-          Offline payment details and optional fees per method. Fees update the checkout total when
-          the customer selects a method.
-        </p>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.paymentInstructions.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.paymentInstructions.subtitle")}
+          </p>
+        </div>
       </div>
 
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <Card>
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
             <CardHeader>
-              <CardTitle>Payment details</CardTitle>
+              <CardTitle>{t("admin.paymentInstructions.detailsTitle")}</CardTitle>
               <CardDescription>
-                Use the business MB Way number and IBAN. Without an IBAN, bank transfer still works but
-                asks the customer to request it by email/phone.
+                {t("admin.paymentInstructions.detailsDescription")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="mbwayPhone">
-                  MB Way phone
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80" htmlFor="mbwayPhone">
+                  {t("admin.paymentInstructions.mbwayPhone")}
                 </label>
                 <Input
                   id="mbwayPhone"
@@ -163,8 +168,8 @@ export default function OfflinePaymentInstructionsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="bankAccountName">
-                  Bank beneficiary
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80" htmlFor="bankAccountName">
+                  {t("admin.paymentInstructions.bankBeneficiary")}
                 </label>
                 <Input
                   id="bankAccountName"
@@ -174,8 +179,8 @@ export default function OfflinePaymentInstructionsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="bankName">
-                  Bank
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80" htmlFor="bankName">
+                  {t("admin.paymentInstructions.bank")}
                 </label>
                 <Input
                   id="bankName"
@@ -185,8 +190,8 @@ export default function OfflinePaymentInstructionsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="bankIban">
-                  IBAN
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80" htmlFor="bankIban">
+                  {t("admin.paymentInstructions.iban")}
                 </label>
                 <Input
                   id="bankIban"
@@ -199,8 +204,8 @@ export default function OfflinePaymentInstructionsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="bankBic">
-                  BIC / SWIFT (optional)
+                <label className="mb-1 block text-sm font-medium text-[#211f1c] dark:text-white/80" htmlFor="bankBic">
+                  {t("admin.paymentInstructions.bicOptional")}
                 </label>
                 <Input
                   id="bankBic"
@@ -215,26 +220,25 @@ export default function OfflinePaymentInstructionsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
             <CardHeader>
-              <CardTitle>Payment fees</CardTitle>
+              <CardTitle>{t("admin.paymentInstructions.feesTitle")}</CardTitle>
               <CardDescription>
-                Optional fee added to the order total. Percent applies to (subtotal after discount +
-                shipping). Leave both at 0 for no fee.
+                {t("admin.paymentInstructions.feesDescription")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {FEE_ROWS.map(({ key, label }) => (
+              {FEE_ROWS.map(({ key, labelKey }) => (
                 <div
                   key={key}
-                  className="grid grid-cols-1 gap-3 rounded-md border border-gray-200 p-3 dark:border-gray-700 sm:grid-cols-[1fr_7rem_7rem]"
+                  className="grid grid-cols-1 gap-3 rounded-md border border-brand-champagne/20 bg-[#f7f5f2]/50 p-3 dark:border-white/10 dark:bg-white/[0.03] sm:grid-cols-[1fr_7rem_7rem]"
                 >
-                  <p className="flex items-center text-sm font-medium text-gray-900 dark:text-gray-100">
-                    {label}
+                  <p className="flex items-center text-sm font-medium text-[#211f1c] dark:text-white">
+                    {t(labelKey)}
                   </p>
                   <div>
-                    <label className="mb-1 block text-xs text-gray-500" htmlFor={`${key}-fixed`}>
-                      Fixed (€)
+                    <label className="mb-1 block text-xs text-brand-champagne" htmlFor={`${key}-fixed`}>
+                      {t("admin.paymentInstructions.fixedEur")}
                     </label>
                     <Input
                       id={`${key}-fixed`}
@@ -246,8 +250,8 @@ export default function OfflinePaymentInstructionsPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-gray-500" htmlFor={`${key}-percent`}>
-                      Percent (%)
+                    <label className="mb-1 block text-xs text-brand-champagne" htmlFor={`${key}-percent`}>
+                      {t("admin.paymentInstructions.percent")}
                     </label>
                     <Input
                       id={`${key}-percent`}
@@ -264,12 +268,12 @@ export default function OfflinePaymentInstructionsPage() {
                 {isSaving ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving…
+                    {t("common.saving")}
                   </>
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Save settings
+                    {t("admin.paymentInstructions.saveSettings")}
                   </>
                 )}
               </Button>
@@ -278,24 +282,24 @@ export default function OfflinePaymentInstructionsPage() {
         </div>
 
         <div className="space-y-6">
-          <Card>
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
             <CardHeader>
-              <CardTitle>MB Way preview</CardTitle>
+              <CardTitle>{t("admin.paymentInstructions.mbwayPreview")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div
-                className="overflow-hidden bg-white [&_a]:text-brand-champagne"
+                className="admin-offline-payment-preview overflow-hidden rounded-md border border-brand-champagne/15 bg-[#f7f5f2] text-[#211f1c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white [&_a]:text-pink-900 dark:[&_a]:text-brand-sweet-bianca"
                 dangerouslySetInnerHTML={{ __html: preview.mbwayHtml }}
               />
             </CardContent>
           </Card>
-          <Card>
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
             <CardHeader>
-              <CardTitle>Bank transfer preview</CardTitle>
+              <CardTitle>{t("admin.paymentInstructions.bankTransferPreview")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div
-                className="overflow-hidden bg-white [&_a]:text-brand-champagne"
+                className="admin-offline-payment-preview overflow-hidden rounded-md border border-brand-champagne/15 bg-[#f7f5f2] text-[#211f1c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white [&_a]:text-pink-900 dark:[&_a]:text-brand-sweet-bianca"
                 dangerouslySetInnerHTML={{ __html: preview.bankTransferHtml }}
               />
             </CardContent>

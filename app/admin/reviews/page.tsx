@@ -118,10 +118,22 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-6">Product Reviews</h1>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            Product Reviews
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            Moderate customer product evaluations
+          </p>
+        </div>
+      </div>
 
-      <div className="flex gap-2 mb-6">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant={statusFilter === "ALL" ? "default" : "outline"}
           onClick={() => setStatusFilter("ALL")}
@@ -149,13 +161,13 @@ export default function AdminReviewsPage() {
       </div>
 
       {isLoading ? (
-        <div className="text-center py-8">Loading...</div>
+        <div className="text-center py-8"><div className="h-8 w-8 mx-auto animate-spin rounded-full border-2 border-brand-champagne/25 border-t-pink-900" /></div>
       ) : reviews.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">No reviews found</div>
+        <div className="text-center py-8 text-brand-champagne">No reviews found</div>
       ) : (
         <div className="space-y-4">
           {reviews.map((review) => (
-            <Card key={review.id}>
+            <Card key={review.id} className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div className="flex gap-4 flex-1">
@@ -175,15 +187,17 @@ export default function AdminReviewsPage() {
                           {review.user.name || review.user.email}
                         </span>
                         {review.verifiedBuyer && (
-                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                          <span className="rounded px-2 py-1 text-xs bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca">
                             Verified Buyer
                           </span>
                         )}
-                        <span className={`text-xs px-2 py-1 rounded ${
-                          review.status === "APPROVED" ? "bg-green-100 text-green-800" :
-                          review.status === "REJECTED" ? "bg-red-100 text-red-800" :
-                          "bg-yellow-100 text-yellow-800"
-                        }`}>
+                        <span className={`rounded px-2 py-1 text-xs ${
+ review.status === "APPROVED"
+ ? "bg-brand-sweet-bianca text-pink-900 dark:bg-pink-900/35 dark:text-brand-sweet-bianca"
+ : review.status === "REJECTED"
+ ? "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300"
+ : "bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+ }`}>
                           {review.status}
                         </span>
                         <div className="flex items-center gap-1">
@@ -191,28 +205,28 @@ export default function AdminReviewsPage() {
                             <Star
                               key={i}
                               className={`h-4 w-4 ${
-                                i < review.rating
-                                  ? "fill-yellow-400 text-yellow-400"
-                                  : "text-gray-300"
-                              }`}
+ i < review.rating
+ ? "fill-yellow-400 text-yellow-400"
+ : "text-brand-champagne/40 dark:text-white/20"
+ }`}
                             />
                           ))}
                         </div>
                       </div>
-                      <p className="text-sm text-gray-600 mb-2">
+                      <p className="text-sm text-brand-champagne dark:text-white/50 mb-2">
                         Product: <span className="font-medium">{review.product.name}</span>
                       </p>
                       {review.title && (
                         <h3 className="font-medium mb-2">{review.title}</h3>
                       )}
-                      <p className="text-gray-700 mb-2">{review.content}</p>
+                      <p className="text-[#211f1c] dark:text-white mb-2">{review.content}</p>
                       {review.companyResponse && (
-                        <div className="mt-2 p-3 bg-gray-50 rounded">
+                        <div className="mt-2 p-3 rounded-md border border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.04]">
                           <p className="text-sm font-medium mb-1">Company Response:</p>
-                          <p className="text-sm text-gray-700">{review.companyResponse}</p>
+                          <p className="text-sm text-[#211f1c] dark:text-white/80">{review.companyResponse}</p>
                         </div>
                       )}
-                      <p className="text-xs text-gray-500 mt-2">
+                      <p className="text-xs text-brand-champagne mt-2">
                         {new Date(review.createdAt).toLocaleDateString()}
                       </p>
                     </div>
@@ -224,7 +238,7 @@ export default function AdminReviewsPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleApprove(review.id)}
-                          className="text-green-600 hover:text-green-700"
+                          className="text-pink-900 hover:text-pink-900/80 dark:text-brand-sweet-bianca dark:hover:text-brand-sweet-bianca/80"
                         >
                           <CheckCircle2 className="h-4 w-4 mr-2" />
                           Approve

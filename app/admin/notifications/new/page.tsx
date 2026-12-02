@@ -402,7 +402,7 @@ export default function NewNotificationPage() {
                         {users.map((user) => (
                           <label
                             key={user.id}
-                            className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 p-2 rounded"
+                            className="flex items-center gap-2 cursor-pointer p-2 rounded"
                           >
                             <input
                               type="checkbox"

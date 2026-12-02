@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ADMIN_COL_SECONDARY } from "@/components/admin/admin-row-actions";
 import { formatPrice } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import {
@@ -17,11 +17,11 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Filter,
   X,
 } from "lucide-react";
 import { ShipOrderTrackingModal } from "@/components/admin/ship-order-tracking-modal";
 import { toast } from "@/components/ui/toast";
+import { refreshAdminNavBadges } from "@/lib/admin-nav-badges";
 
 type OrderStatus = "PENDING" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 
@@ -54,6 +54,7 @@ type SortDirection = "asc" | "desc";
 
 export default function AdminOrdersPage() {
   const { t } = useLanguage();
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -75,7 +76,8 @@ export default function AdminOrdersPage() {
   const fetchOrders = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch("/api/orders");
+      // Load a large page so status chips match sidebar badge totals.
+      const res = await fetch("/api/orders?limit=200");
       
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: "Unknown error" }));
@@ -128,6 +130,7 @@ export default function AdminOrdersPage() {
         setOrders((prev) =>
           prev.map((order) => (order.id === orderId ? updatedOrder : order))
         );
+        refreshAdminNavBadges();
         if (newStatus === "SHIPPED") {
           toast(t("orders.shippedEmailSent"), "success");
         }
@@ -305,40 +308,45 @@ export default function AdminOrdersPage() {
   const getStatusColor = (status: OrderStatus) => {
     switch (status) {
       case "DELIVERED":
-        return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
+        return "bg-brand-black text-white";
       case "SHIPPED":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200";
+        return "bg-pink-900 text-white";
       case "PROCESSING":
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200";
+        return "bg-brand-sweet-bianca text-pink-900";
       case "PENDING":
-        return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200";
+        return "bg-[#f4f0eb] text-brand-champagne-dark";
       case "CANCELLED":
-        return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200";
+        return "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300";
       default:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200";
+        return "bg-[#f4f0eb] text-brand-champagne-dark";
     }
   };
 
+  const fieldClass =
+    "rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] transition-colors focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white";
+  const cardClass =
+    "rounded-md border border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]";
+
   const handleExport = () => {
     const headers = [
-      "Order ID",
-      "Date",
-      "Customer Name",
-      "Customer Email",
-      "Items Count",
-      "Total",
-      "Status",
-      "Payment Intent ID",
+      t("admin.orders.csvOrderId"),
+      t("admin.orders.csvDate"),
+      t("admin.orders.csvCustomerName"),
+      t("admin.orders.csvCustomerEmail"),
+      t("admin.orders.csvItemsCount"),
+      t("admin.orders.csvTotal"),
+      t("admin.orders.csvStatus"),
+      t("admin.orders.csvPaymentIntentId"),
     ];
     const rows = filteredAndSortedOrders.map((order) => [
       order.id,
       new Date(order.createdAt).toLocaleDateString(),
-      order.user.name || "N/A",
+      order.user.name || t("admin.orders.na"),
       order.user.email,
       order.items.length.toString(),
       formatPrice(parseFloat(order.total)),
       order.status,
-      order.paymentIntentId || "N/A",
+      order.paymentIntentId || t("admin.orders.na"),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${cell}"`).join(","))].join("\n");
@@ -363,78 +371,69 @@ export default function AdminOrdersPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-pink-900" />
+          <span className="text-xs uppercase tracking-[0.16em] text-brand-champagne">
+            {t("orders.title")}
+          </span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6 px-4 sm:px-0">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">{t("orders.title")}</h1>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("orders.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
             {t("orders.manageOrders")}
           </p>
         </div>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          {t("sidebar.dashboard")} <span className="mx-2">&gt;</span> {t("orders.title")} <span className="mx-2">&gt;</span>{" "}
-          <span className="text-gray-900 dark:text-gray-100 font-medium">{t("orders.title")}</span>
+        <div className="text-xs uppercase tracking-[0.12em] text-brand-champagne dark:text-white/40">
+          {t("sidebar.dashboard")} <span className="mx-1.5 text-brand-champagne/50">/</span> {t("orders.title")}
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              {t("orders.totalOrders")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-              {summaryStats.totalOrders}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              {t("orders.totalRevenue")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-              {formatPrice(summaryStats.totalRevenue)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              {t("orders.pendingCount")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-              {summaryStats.pendingCount}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-              {t("orders.deliveredCount")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-              {summaryStats.deliveredCount}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className={`${cardClass} p-4`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-champagne">
+            {t("orders.totalOrders")}
+          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white">
+            {summaryStats.totalOrders}
+          </div>
+        </div>
+        <div className={`${cardClass} p-4`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-champagne">
+            {t("orders.totalRevenue")}
+          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-pink-900 dark:text-brand-sweet-bianca">
+            {formatPrice(summaryStats.totalRevenue)}
+          </div>
+        </div>
+        <div className={`${cardClass} p-4`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-champagne">
+            {t("orders.pendingCount")}
+          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-brand-champagne-dark dark:text-brand-sweet-bianca">
+            {summaryStats.pendingCount}
+          </div>
+        </div>
+        <div className={`${cardClass} p-4`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-champagne">
+            {t("orders.deliveredCount")}
+          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white">
+            {summaryStats.deliveredCount}
+          </div>
+        </div>
       </div>
 
       {/* Filters and Actions */}
@@ -442,8 +441,8 @@ export default function AdminOrdersPage() {
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
           <div className="flex flex-wrap gap-3 flex-1">
             {/* Search */}
-            <div className="relative flex-1 min-w-[200px] max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400 dark:text-gray-500" />
+            <div className="relative min-w-[200px] max-w-md flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-champagne" />
               <input
                 type="text"
                 placeholder={t("orders.searchPlaceholder")}
@@ -452,7 +451,7 @@ export default function AdminOrdersPage() {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                className={`${fieldClass} w-full pl-10 pr-4 placeholder:text-brand-champagne/80`}
               />
             </div>
 
@@ -463,7 +462,7 @@ export default function AdminOrdersPage() {
                 setStatusFilter(e.target.value as OrderStatus | "ALL");
                 setCurrentPage(1);
               }}
-              className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className={fieldClass}
             >
               <option value="ALL">{t("orders.allStatuses")}</option>
               <option value="PENDING">{t("orders.pending")}</option>
@@ -480,7 +479,7 @@ export default function AdminOrdersPage() {
                 setDateFilter(e.target.value as typeof dateFilter);
                 setCurrentPage(1);
               }}
-              className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className={fieldClass}
             >
               <option value="ALL">{t("orders.allDates")}</option>
               <option value="TODAY">{t("orders.today")}</option>
@@ -514,7 +513,7 @@ export default function AdminOrdersPage() {
             </Button>
             <Button
               onClick={handleExport}
-              className="bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-2"
+              className="flex items-center gap-2 bg-brand-black text-white hover:bg-pink-900"
             >
               <FileDown className="h-4 w-4" />
               {t("orders.exportCSV")}
@@ -522,75 +521,74 @@ export default function AdminOrdersPage() {
           </div>
         </div>
 
-        {/* Results count */}
-        <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="text-sm text-brand-champagne dark:text-white/45">
           {t("table.showing")} {filteredAndSortedOrders.length} {t("table.of")} {orders.length} {t("orders.ordersPlural")}
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="overflow-x-auto -mx-4 sm:mx-0">
-          <table className="w-full min-w-[900px]">
-            <thead className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div className={`${cardClass} overflow-hidden`}>
+        <div className="-mx-4 overflow-x-auto sm:mx-0">
+          <table className="w-full">
+            <thead className="border-b border-brand-champagne/15 bg-[#f7f5f2] dark:border-white/10 dark:bg-white/[0.03]">
               <tr>
-                <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6">
                   <button
                     onClick={() => handleSort("id")}
-                    className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                    className="flex items-center hover:text-pink-900"
                   >
                     {t("orders.orderId")}
                     {getSortIcon("id")}
                   </button>
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th
+                  className={`${ADMIN_COL_SECONDARY} px-3 py-3 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6`}
+                >
                   <button
                     onClick={() => handleSort("date")}
-                    className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                    className="flex items-center hover:text-pink-900"
                   >
                     {t("common.date")}
                     {getSortIcon("date")}
                   </button>
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6">
                   <button
                     onClick={() => handleSort("customer")}
-                    className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                    className="flex items-center hover:text-pink-900"
                   >
                     {t("orders.customer")}
                     {getSortIcon("customer")}
                   </button>
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th
+                  className={`${ADMIN_COL_SECONDARY} px-3 py-3 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6`}
+                >
                   {t("orders.items")}
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th className="px-3 py-3 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6">
                   <button
                     onClick={() => handleSort("total")}
-                    className="flex items-center justify-center hover:text-gray-900 dark:hover:text-gray-100"
+                    className="flex items-center justify-center hover:text-pink-900"
                   >
                     {t("orders.total")}
                     {getSortIcon("total")}
                   </button>
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <th className="px-3 py-3 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-brand-champagne sm:px-6">
                   <button
                     onClick={() => handleSort("status")}
-                    className="flex items-center justify-center hover:text-gray-900 dark:hover:text-gray-100"
+                    className="flex items-center justify-center hover:text-pink-900"
                   >
                     {t("common.status")}
                     {getSortIcon("status")}
                   </button>
                 </th>
-                <th className="px-3 sm:px-6 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                  {t("common.actions")}
-                </th>
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody className="divide-y divide-brand-champagne/10 dark:divide-white/10">
               {paginatedOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-brand-champagne dark:text-white/45">
                     {hasActiveFilters ? t("orders.noOrdersMatchFilters") : t("orders.noOrders")}
                   </td>
                 </tr>
@@ -598,54 +596,79 @@ export default function AdminOrdersPage() {
                 paginatedOrders.map((order, index) => (
                   <tr
                     key={order.id}
-                    className={index % 2 === 0 ? "bg-white dark:bg-gray-800" : "bg-gray-50 dark:bg-gray-900"}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/admin/orders/${order.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/admin/orders/${order.id}`);
+                      }
+                    }}
+                    className={
+                      index % 2 === 0
+                        ? "cursor-pointer bg-white dark:bg-[#211f1c]"
+                        : "cursor-pointer bg-[#faf8f6] dark:bg-white/[0.02]"
+                    }
                   >
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-6 sm:py-4">
                       <div className="flex items-center gap-1 sm:gap-2">
-                        <span className="text-xs sm:text-sm font-mono text-gray-900 dark:text-gray-100">
+                        <span className="font-mono text-xs text-[#211f1c] dark:text-white sm:text-sm">
                           #{order.id.slice(0, 8)}
                         </span>
                         <button
-                          onClick={() => copyOrderId(order.id)}
-                          className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            copyOrderId(order.id);
+                          }}
+                          className="text-brand-champagne hover:text-pink-900"
                           title={t("orders.copyOrderId")}
                         >
                           {copiedOrderId === order.id ? (
-                            <Check className="h-3 w-3 sm:h-4 sm:w-4 text-green-500" />
+                            <Check className="h-3 w-3 text-pink-900 sm:h-4 sm:w-4" />
                           ) : (
                             <Copy className="h-3 w-3 sm:h-4 sm:w-4" />
                           )}
                         </button>
                       </div>
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                    <td
+                      className={`${ADMIN_COL_SECONDARY} whitespace-nowrap px-3 py-3 text-xs text-brand-champagne sm:px-6 sm:py-4 sm:text-sm`}
+                    >
                       {new Date(order.createdAt).toLocaleDateString("en-GB", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-6 sm:py-4">
                       <div className="text-xs sm:text-sm">
-                        <div className="font-medium text-gray-900 dark:text-gray-100">
+                        <div className="font-medium text-[#211f1c] dark:text-white">
                           {order.user.name || "N/A"}
                         </div>
-                        <div className="text-gray-500 dark:text-gray-400 text-xs truncate max-w-[150px]">
+                        <div className="max-w-[150px] truncate text-xs text-brand-champagne">
                           {order.user.email}
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-center text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                    <td
+                      className={`${ADMIN_COL_SECONDARY} whitespace-nowrap px-3 py-3 text-center text-xs text-brand-champagne sm:px-6 sm:py-4 sm:text-sm`}
+                    >
                       {order.items.length}
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-center text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <td className="whitespace-nowrap px-3 py-3 text-center text-xs font-medium text-[#211f1c] dark:text-white sm:px-6 sm:py-4 sm:text-sm">
                       {formatPrice(parseFloat(order.total))}
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-center">
+                    <td className="whitespace-nowrap px-3 py-3 text-center sm:px-6 sm:py-4">
                       <select
                         value={order.status}
-                        onChange={(e) => handleStatusUpdate(order.id, e.target.value as OrderStatus)}
-                        className={`text-xs font-medium px-2 sm:px-3 py-1 rounded-full border-0 ${getStatusColor(order.status)} focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer`}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          handleStatusUpdate(order.id, e.target.value as OrderStatus);
+                        }}
+                        className={`cursor-pointer rounded-full border-0 px-2 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-pink-900 sm:px-3 ${getStatusColor(order.status)}`}
                       >
                         <option value="PENDING">{t("orders.pending")}</option>
                         <option value="PROCESSING">{t("orders.processing")}</option>
@@ -654,17 +677,6 @@ export default function AdminOrdersPage() {
                         <option value="CANCELLED">{t("orders.cancelled")}</option>
                       </select>
                     </td>
-                    <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-right">
-                      <Link href={`/admin/orders/${order.id}`}>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="bg-blue-500 hover:bg-blue-600 text-white border-blue-500 text-xs sm:text-sm px-2 sm:px-3"
-                        >
-                          {t("common.view")}
-                        </Button>
-                      </Link>
-                    </td>
                   </tr>
                 ))
               )}
@@ -672,10 +684,9 @@ export default function AdminOrdersPage() {
           </table>
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="flex items-center justify-between border-t border-brand-champagne/15 px-6 py-4 dark:border-white/10">
+            <div className="text-sm text-brand-champagne dark:text-white/45">
               {t("table.showing")} {startIndex + 1} {t("table.to")} {Math.min(endIndex, filteredAndSortedOrders.length)} {t("table.of")}{" "}
               {filteredAndSortedOrders.length} {t("table.entries")}
             </div>
@@ -685,7 +696,7 @@ export default function AdminOrdersPage() {
                 size="sm"
                 onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 disabled={currentPage === 1}
-                className="flex items-center gap-1"
+                className="flex items-center gap-1 border-brand-champagne/30"
               >
                 <ChevronLeft className="h-4 w-4" />
                 {t("table.previous")}
@@ -709,8 +720,8 @@ export default function AdminOrdersPage() {
                     onClick={() => setCurrentPage(pageNum)}
                     className={
                       currentPage === pageNum
-                        ? "bg-blue-500 text-white hover:bg-blue-600"
-                        : ""
+                        ? "bg-brand-black text-white hover:bg-pink-900"
+                        : "border-brand-champagne/30"
                     }
                   >
                     {pageNum}
@@ -722,7 +733,7 @@ export default function AdminOrdersPage() {
                 size="sm"
                 onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
                 disabled={currentPage === totalPages}
-                className="flex items-center gap-1"
+                className="flex items-center gap-1 border-brand-champagne/30"
               >
                 {t("table.next")}
                 <ChevronRight className="h-4 w-4" />

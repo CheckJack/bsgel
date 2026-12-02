@@ -92,12 +92,18 @@ export async function migrateBlogContentImages(content: string): Promise<string>
   return updated
 }
 
-function serializePost<T extends { publishedAt: Date | null }>(
+function serializePost<
+  T extends { publishedAt: Date | null; scheduledFor?: Date | null }
+>(
   post: T
-): Omit<T, "publishedAt"> & { publishedAt: string | null } {
+): Omit<T, "publishedAt" | "scheduledFor"> & {
+  publishedAt: string | null
+  scheduledFor: string | null
+} {
   return {
     ...post,
     publishedAt: post.publishedAt ? post.publishedAt.toISOString() : null,
+    scheduledFor: post.scheduledFor ? post.scheduledFor.toISOString() : null,
   }
 }
 
@@ -121,6 +127,22 @@ export async function getPublishedBlogPostBySlug(slug: string) {
   })
 
   if (!post || post.status !== "PUBLISHED" || !post.publishedAt) {
+    return null
+  }
+
+  return normalizeBlogPostMedia(serializePost(post))
+}
+
+/**
+ * Admin preview: load any blog by id regardless of publish status.
+ * Caller must enforce ADMIN auth before using this.
+ */
+export async function getBlogPostByIdForPreview(id: string) {
+  const post = await db.blog.findUnique({
+    where: { id },
+  })
+
+  if (!post) {
     return null
   }
 

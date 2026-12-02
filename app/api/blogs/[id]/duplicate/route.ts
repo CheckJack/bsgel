@@ -57,6 +57,8 @@ export async function POST(
         image: originalBlog.image,
         heroImage: originalBlog.heroImage,
         author: originalBlog.author,
+        heyzineEmbedUrl: originalBlog.heyzineEmbedUrl,
+        faq: originalBlog.faq ?? undefined,
         status: "DRAFT", // Always duplicate as draft
         publishedAt: null, // Reset published date
       },

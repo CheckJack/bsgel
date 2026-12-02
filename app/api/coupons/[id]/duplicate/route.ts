@@ -50,6 +50,7 @@ export async function POST(
         maxDiscountAmount: originalCoupon.maxDiscountAmount,
         minPurchaseIncludesDelivery: originalCoupon.minPurchaseIncludesDelivery,
         freeShipping: originalCoupon.freeShipping,
+        forcePaidShipping: originalCoupon.forcePaidShipping,
         usageLimit: originalCoupon.usageLimit,
         userUsageLimit: originalCoupon.userUsageLimit,
         validFrom: originalCoupon.validFrom,
@@ -59,6 +60,8 @@ export async function POST(
         excludedProducts: originalCoupon.excludedProducts,
         includedCategories: originalCoupon.includedCategories,
         excludedCategories: originalCoupon.excludedCategories,
+        includedShowcasingSections: originalCoupon.includedShowcasingSections,
+        excludedShowcasingSections: originalCoupon.excludedShowcasingSections,
         includedProductLimits: originalCoupon.includedProductLimits ?? undefined,
         usedCount: 0, // Reset usage count
       },

@@ -55,6 +55,14 @@ export const OFFLINE_PAYMENT_EXPIRY_DAYS = Number(
   process.env.OFFLINE_PAYMENT_EXPIRY_DAYS || 5
 );
 
+/**
+ * Only auto-expire offline unpaid orders created at/after this ISO timestamp.
+ * Orders placed before are grandfathered (admin handles manually). Empty = no cutoff.
+ */
+export const OFFLINE_PAYMENT_EXPIRY_SINCE = (
+  process.env.OFFLINE_PAYMENT_EXPIRY_SINCE || ""
+).trim();
+
 /** Re-send cart abandonment at most once per this many days. */
 export const ABANDONMENT_RESEND_DAYS = Number(process.env.ABANDONMENT_RESEND_DAYS || 30);
 

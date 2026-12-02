@@ -87,7 +87,7 @@ export function NewsFeedList({ posts, title }: NewsFeedListProps) {
                   <div className="relative aspect-[16/10] overflow-hidden bg-brand-sweet-bianca sm:aspect-[4/3]">
                     <BlogNewsImage
                       src={post.image}
-                      alt={post.title}
+                      alt={post.imageAlt?.trim() || post.title}
                       fill
                       className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       sizes="(max-width: 640px) 100vw, 200px"

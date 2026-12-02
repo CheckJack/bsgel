@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MoreVertical, TrendingUp, Download, RefreshCw, Settings } from "lucide-react";
+import { MoreVertical, Download, RefreshCw, Settings } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { SettingsModal } from "./settings-modal";
 
@@ -40,6 +41,12 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
   const [isLoading, setIsLoading] = useState(!recentOrders);
   const ordersMenuRef = useRef<HTMLDivElement>(null);
   const earningsMenuRef = useRef<HTMLDivElement>(null);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const revenueFill = isDark ? "#EED9DE" : "#211f1c";
+  const gridColor = isDark ? "rgba(255,255,255,0.08)" : "#e8e4df";
+  const axisColor = isDark ? "rgba(255,255,255,0.35)" : "#857D71";
+  const axisLine = isDark ? "rgba(255,255,255,0.12)" : "#ddd6ce";
 
   useEffect(() => {
     if (recentOrders) {
@@ -198,10 +205,10 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Orders */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">Orders</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">Orders</CardTitle>
             <div className="relative" ref={ordersMenuRef}>
               <button 
                 onClick={() => setOrdersMenuOpen(!ordersMenuOpen)}
@@ -213,7 +220,7 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
                 <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10">
                   <button
                     onClick={() => handleExport("orders")}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                   >
                     <Download className="h-4 w-4" />
                     Export
@@ -221,14 +228,14 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
                   <button
                     onClick={() => handleRefresh("orders")}
                     disabled={isRefreshing}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
                     {isRefreshing ? "Refreshing..." : "Refresh"}
                   </button>
                   <button
                     onClick={() => handleSettings("orders")}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                   >
                     <Settings className="h-4 w-4" />
                     Settings
@@ -296,10 +303,10 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
       </Card>
 
       {/* Earnings */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">Earnings</CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">Earnings</CardTitle>
             <div className="relative" ref={earningsMenuRef}>
               <button 
                 onClick={() => setEarningsMenuOpen(!earningsMenuOpen)}
@@ -311,7 +318,7 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
                 <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10">
                   <button
                     onClick={() => handleExport("earnings")}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                   >
                     <Download className="h-4 w-4" />
                     Export
@@ -319,14 +326,14 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
                   <button
                     onClick={() => handleRefresh("earnings")}
                     disabled={isRefreshing}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
                     {isRefreshing ? "Refreshing..." : "Refresh"}
                   </button>
                   <button
                     onClick={() => handleSettings("earnings")}
-                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 flex items-center gap-2"
                   >
                     <Settings className="h-4 w-4" />
                     Settings
@@ -338,62 +345,55 @@ export function OrdersEarnings({ recentOrders, earningsData: initialEarningsData
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-3 h-3 rounded-full bg-blue-600"></div>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Revenue</span>
+                <div className="mb-1 flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-brand-black dark:bg-brand-sweet-bianca" />
+                  <span className="text-sm text-brand-champagne">Revenue</span>
                 </div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  €{totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
-                  <TrendingUp className="h-4 w-4" />
-                  <span>0.56%</span>
+                <div className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white">
+                  €{totalRevenue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-3 h-3 rounded-full bg-blue-400"></div>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Profit</span>
+                <div className="mb-1 flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-pink-900" />
+                  <span className="text-sm text-brand-champagne">Profit</span>
                 </div>
-                <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                  €{totalProfit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <div className="flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
-                  <TrendingUp className="h-4 w-4" />
-                  <span>0.56%</span>
+                <div className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white">
+                  €{totalProfit.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
             </div>
             <ResponsiveContainer width="100%" height={200}>
               {isLoading ? (
-                <div className="flex items-center justify-center h-full">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-white"></div>
+                <div className="flex h-full items-center justify-center">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-brand-black" />
                 </div>
               ) : (
                 <BarChart data={earningsData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
                 <XAxis
                   dataKey="month"
-                  tick={{ fill: "#666", fontSize: 12 }}
-                  className="text-gray-600 dark:text-gray-400"
-                  axisLine={{ stroke: "#e0e0e0" }}
+                  tick={{ fill: axisColor, fontSize: 12 }}
+                  axisLine={{ stroke: axisLine }}
+                  tickLine={{ stroke: axisLine }}
                 />
                 <YAxis
-                  tick={{ fill: "#666", fontSize: 12 }}
-                  className="text-gray-600 dark:text-gray-400"
-                  axisLine={{ stroke: "#e0e0e0" }}
+                  tick={{ fill: axisColor, fontSize: 12 }}
+                  axisLine={{ stroke: axisLine }}
+                  tickLine={{ stroke: axisLine }}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "white",
-                    border: "1px solid #e0e0e0",
-                    borderRadius: "8px",
+                    backgroundColor: isDark ? "#282521" : "white",
+                    border: isDark ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(133,125,113,0.25)",
+                    borderRadius: "6px",
+                    color: isDark ? "#fff" : "#211f1c",
                   }}
                 />
-                <Bar dataKey="revenue" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="profit" fill="#60a5fa" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="revenue" fill={revenueFill} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="profit" fill="#6B1839" radius={[4, 4, 0, 0]} />
               </BarChart>
               )}
             </ResponsiveContainer>

@@ -83,7 +83,7 @@ export default function AffiliateTiersPage() {
 
   const tierColors: Record<string, string> = {
     BRONZE: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400",
-    SILVER: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
+    SILVER: "bg-[#f4f0eb] text-brand-champagne-dark dark:bg-white/10 dark:text-white/55",
     GOLD: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
     PLATINUM: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
   };
@@ -96,11 +96,21 @@ export default function AffiliateTiersPage() {
   };
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Affiliate Tiers</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
+          <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Affiliate Tiers
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Commission tiers for affiliates
+        </p>
+      </div>
+          <p className="text-brand-champagne dark:text-brand-champagne mt-1">
             Manage affiliate tier system and thresholds
           </p>
         </div>
@@ -117,14 +127,14 @@ export default function AffiliateTiersPage() {
           return (
             <Card key={tier}>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400 flex items-center gap-2">
+                <CardTitle className="text-sm font-medium text-brand-champagne dark:text-white/50 flex items-center gap-2">
                   <Icon className="h-4 w-4" />
                   {tier}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold">{count}</div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
                   Affiliates
                 </p>
               </CardContent>
@@ -134,7 +144,7 @@ export default function AffiliateTiersPage() {
       </div>
 
       {/* Tier Thresholds */}
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardHeader>
           <CardTitle>Tier Thresholds</CardTitle>
         </CardHeader>
@@ -143,7 +153,7 @@ export default function AffiliateTiersPage() {
             {tierConfigs.map((config, index) => (
               <div
                 key={config.tier}
-                className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
+                className="p-4 border border-brand-champagne/15 dark:border-white/10 rounded-lg"
               >
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
@@ -152,7 +162,7 @@ export default function AffiliateTiersPage() {
                     >
                       {config.tier}
                     </span>
-                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                    <span className="text-sm text-brand-champagne dark:text-brand-champagne">
                       {index === 0 ? "Default tier" : `Requires all of:`}
                     </span>
                   </div>
@@ -167,7 +177,7 @@ export default function AffiliateTiersPage() {
                         type="number"
                         value={config.totalReferrals}
                         disabled
-                        className="bg-gray-50 dark:bg-gray-800"
+                        className="bg-[#f7f5f2] dark:bg-[#211f1c]"
                       />
                     </div>
                     <div>
@@ -178,7 +188,7 @@ export default function AffiliateTiersPage() {
                         type="number"
                         value={config.totalPointsEarned}
                         disabled
-                        className="bg-gray-50 dark:bg-gray-800"
+                        className="bg-[#f7f5f2] dark:bg-[#211f1c]"
                       />
                     </div>
                     <div>
@@ -189,7 +199,7 @@ export default function AffiliateTiersPage() {
                         type="number"
                         value={config.activeReferrals}
                         disabled
-                        className="bg-gray-50 dark:bg-gray-800"
+                        className="bg-[#f7f5f2] dark:bg-[#211f1c]"
                       />
                     </div>
                   </div>
@@ -197,8 +207,8 @@ export default function AffiliateTiersPage() {
               </div>
             ))}
           </div>
-          <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-            <p className="text-sm text-blue-800 dark:text-blue-300">
+          <div className="mt-6 p-4 bg-brand-sweet-bianca/50 dark:bg-brand-sweet-bianca/10/30 rounded-lg">
+            <p className="text-sm text-pink-900 dark:text-brand-sweet-bianca">
               <strong>Note:</strong> Tier thresholds are currently hardcoded in the system. 
               Affiliates are automatically promoted when they meet all requirements for a tier.
             </p>

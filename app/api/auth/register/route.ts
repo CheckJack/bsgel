@@ -17,6 +17,7 @@ import {
   rateLimit,
   tooManyRequestsResponse,
 } from "@/lib/rate-limit"
+import { isBlockedBinCertificateDataUrl } from "@/lib/certificate-file"
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -51,6 +52,13 @@ export async function POST(req: Request) {
       certificationId,
       referralCode,
     } = registerSchema.parse(body)
+
+    if (certificate && isBlockedBinCertificateDataUrl(certificate)) {
+      return NextResponse.json(
+        { error: "Binary (.bin) certificate files are not allowed", code: "INVALID_CERTIFICATE_TYPE" },
+        { status: 400 }
+      )
+    }
 
     // Only an authenticated ADMIN may create ADMIN accounts.
     // Public signup (customers / professionals) is always USER — never trust client role.

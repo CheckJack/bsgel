@@ -9,6 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { useLanguage } from "@/contexts/language-context";
 import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
+import {
   Search,
   CheckCircle,
   XCircle,
@@ -365,7 +371,7 @@ export default function AdminSalonsPage() {
 
   const getSortIcon = (field: SortField) => {
     if (sortField !== field) {
-      return <ArrowUpDown className="h-4 w-4 ml-1 text-gray-400" />;
+      return <ArrowUpDown className="h-4 w-4 ml-1 text-brand-champagne" />;
     }
     return sortDirection === "asc" ? (
       <ArrowUp className="h-4 w-4 ml-1" />
@@ -871,7 +877,7 @@ export default function AdminSalonsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand-champagne" />
       </div>
     );
   }
@@ -881,15 +887,25 @@ export default function AdminSalonsPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("admin.salons.title")}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+          <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Salons
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Partner and directory salons
+        </p>
+      </div>
+          <p className="text-sm text-brand-champagne dark:text-brand-champagne mt-1">
             {t("admin.salons.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowCreateModal(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
+            className="bg-brand-black text-white hover:bg-pink-900 text-white"
           >
             <Plus className="h-4 w-4 mr-2" />
             {t("admin.salons.addSalon")}
@@ -962,7 +978,7 @@ export default function AdminSalonsPage() {
                   onChange={(e) => setCreateFormData({ ...createFormData, website: e.target.value })}
                 />
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-brand-champagne dark:text-brand-champagne">
                 Social links (optional). Use full URLs, e.g. https://www.instagram.com/your_salon
               </p>
               <div className="grid md:grid-cols-2 gap-4">
@@ -982,7 +998,7 @@ export default function AdminSalonsPage() {
                 value={createFormData.pinterest}
                 onChange={(e) => setCreateFormData({ ...createFormData, pinterest: e.target.value })}
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2">
+              <p className="text-xs text-brand-champagne dark:text-brand-champagne -mt-2">
                 Latitude and longitude fill automatically when address and postal code are set (Portugal lookup). You can still edit them manually.
               </p>
               <div className="grid md:grid-cols-2 gap-4">
@@ -1023,7 +1039,7 @@ export default function AdminSalonsPage() {
                     }}
                     className="text-sm"
                   />
-                  <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.thumbnail}</p>
+                  <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.thumbnail}</p>
                   {createThumbnail && (
                     <img src={createThumbnail} alt="Thumbnail preview" className="h-24 w-full object-cover rounded border" />
                   )}
@@ -1046,9 +1062,9 @@ export default function AdminSalonsPage() {
                     }}
                     className="text-sm"
                   />
-                  <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.logo}</p>
+                  <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.logo}</p>
                   {createLogo && (
-                    <img src={createLogo} alt="Logo preview" className="h-24 w-full object-contain rounded border bg-gray-50" />
+                    <img src={createLogo} alt="Logo preview" className="h-24 w-full object-contain rounded border bg-[#f7f5f2]" />
                   )}
                 </div>
                 <div className="space-y-2">
@@ -1069,7 +1085,7 @@ export default function AdminSalonsPage() {
                     }}
                     className="text-sm"
                   />
-                  <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.banner}</p>
+                  <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.banner}</p>
                   {createBanner && (
                     <img src={createBanner} alt="Banner preview" className="h-24 w-full object-cover rounded border" />
                   )}
@@ -1099,10 +1115,10 @@ export default function AdminSalonsPage() {
 
       {/* Bulk Actions Bar */}
       {selectedSalons.size > 0 && (
-        <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+        <Card className="bg-brand-sweet-bianca/40 dark:bg-brand-sweet-bianca/10 border-pink-900/20 dark:border-brand-sweet-bianca/25">
           <CardContent className="p-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="text-sm text-gray-700 dark:text-gray-300">
+              <div className="text-sm text-[#211f1c] dark:text-white/80">
                 <span className="font-medium">{selectedSalons.size}</span> salon(s) selected
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1126,7 +1142,7 @@ export default function AdminSalonsPage() {
                 </Button>
                 <Button
                   onClick={() => handleBulkAction("activate")}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                  className="bg-brand-black text-white hover:bg-pink-900 text-white"
                   disabled={isBulkProcessing}
                   size="sm"
                 >
@@ -1134,7 +1150,7 @@ export default function AdminSalonsPage() {
                 </Button>
                 <Button
                   onClick={() => handleBulkAction("deactivate")}
-                  className="bg-gray-600 hover:bg-gray-700 text-white"
+                  className="bg-brand-champagne hover:bg-[#211f1c] text-white"
                   disabled={isBulkProcessing}
                   size="sm"
                 >
@@ -1163,13 +1179,13 @@ export default function AdminSalonsPage() {
       )}
 
       {/* Filters */}
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-4">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col md:flex-row gap-4">
               {/* Search */}
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-brand-champagne h-5 w-5" />
                 <Input
                   placeholder={t("admin.salons.searchPlaceholder")}
                   value={searchQuery}
@@ -1182,7 +1198,7 @@ export default function AdminSalonsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="ALL">{t("admin.salons.allStatuses")}</option>
                 <option value="PENDING_REVIEW">Pending Review ({stats.pending})</option>
@@ -1194,7 +1210,7 @@ export default function AdminSalonsPage() {
               <select
                 value={cityFilter}
                 onChange={(e) => setCityFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="">All Cities</option>
                 {uniqueCities.map((city) => (
@@ -1208,7 +1224,7 @@ export default function AdminSalonsPage() {
               <select
                 value={bioDiamondFilter}
                 onChange={(e) => setBioDiamondFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="all">{t("admin.salons.all")}</option>
                 <option value="yes">Bio Diamond Only</option>
@@ -1219,7 +1235,7 @@ export default function AdminSalonsPage() {
               <select
                 value={activeFilter}
                 onChange={(e) => setActiveFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value="all">All</option>
                 <option value="active">Active Only</option>
@@ -1229,21 +1245,21 @@ export default function AdminSalonsPage() {
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <label className="text-sm text-gray-600 dark:text-gray-400">Show</label>
+                <label className="text-sm text-brand-champagne dark:text-brand-champagne">Show</label>
                 <select
                   value={entriesPerPage}
                   onChange={(e) => {
                     setEntriesPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded-lg bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-                <label className="text-sm text-gray-600 dark:text-gray-400">entries</label>
+                <label className="text-sm text-brand-champagne dark:text-brand-champagne">entries</label>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1266,7 +1282,7 @@ export default function AdminSalonsPage() {
                 <Button
                   onClick={handleExport}
                   disabled={isExporting || filteredSalons.length === 0}
-                  className="bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-2"
+                  className="bg-pink-900 hover:bg-pink-900 text-white flex items-center gap-2"
                   size="sm"
                 >
                   <FileDown className="h-4 w-4" />
@@ -1275,7 +1291,7 @@ export default function AdminSalonsPage() {
               </div>
             </div>
 
-            <div className="text-sm text-gray-600 dark:text-gray-400">
+            <div className="text-sm text-brand-champagne dark:text-brand-champagne">
               Showing {filteredSalons.length > 0 ? startIndex + 1 : 0} to{" "}
               {Math.min(endIndex, filteredSalons.length)} of {filteredSalons.length} salons
             </div>
@@ -1284,76 +1300,76 @@ export default function AdminSalonsPage() {
       </Card>
 
       {/* Salons Table */}
-      <Card>
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+              <thead className="bg-[#f7f5f2] dark:bg-[#211f1c] border-b border-brand-champagne/15 dark:border-white/10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider w-12">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider w-12">
                     <button
                       onClick={toggleSelectAll}
                       className="flex items-center justify-center"
                       aria-label="Select all"
                     >
                       {selectedSalons.size === paginatedSalons.length && paginatedSalons.length > 0 ? (
-                        <CheckSquare className="h-5 w-5 text-blue-600" />
+                        <CheckSquare className="h-5 w-5 text-pink-900 dark:text-brand-sweet-bianca" />
                       ) : (
-                        <Square className="h-5 w-5 text-gray-400" />
+                        <Square className="h-5 w-5 text-brand-champagne" />
                       )}
                     </button>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider">
                     <button
                       onClick={() => handleSort("name")}
-                      className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                      className="flex items-center hover:text-[#211f1c] dark:hover:text-white"
                     >
                       Salon
                       {getSortIcon("name")}
                     </button>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider`}>
                     <button
                       onClick={() => handleSort("city")}
-                      className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                      className="flex items-center hover:text-[#211f1c] dark:hover:text-white"
                     >
                       Location
                       {getSortIcon("city")}
                     </button>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider`}>
                     Contact
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider">
                     <button
                       onClick={() => handleSort("status")}
-                      className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                      className="flex items-center hover:text-[#211f1c] dark:hover:text-white"
                     >
                       Status
                       {getSortIcon("status")}
                     </button>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider`}>
                     Owner
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-6 py-3 text-left text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider`}>
                     <button
                       onClick={() => handleSort("createdAt")}
-                      className="flex items-center hover:text-gray-900 dark:hover:text-gray-100"
+                      className="flex items-center hover:text-[#211f1c] dark:hover:text-white"
                     >
                       Created
                       {getSortIcon("createdAt")}
                     </button>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-4 sm:px-6 py-3 text-right text-xs font-medium text-brand-champagne dark:text-brand-champagne uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-white/[0.03] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {paginatedSalons.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <td colSpan={8} className="px-6 py-12 text-center text-brand-champagne dark:text-brand-champagne">
                       {t("admin.salons.noSalons")}
                     </td>
                   </tr>
@@ -1361,7 +1377,7 @@ export default function AdminSalonsPage() {
                   paginatedSalons.map((salon) => (
                     <tr
                       key={salon.id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                      className="transition-colors"
                     >
                       <td className="px-6 py-4 whitespace-nowrap">
                         <button
@@ -1370,9 +1386,9 @@ export default function AdminSalonsPage() {
                           aria-label={`Select ${salon.name}`}
                         >
                           {selectedSalons.has(salon.id) ? (
-                            <CheckSquare className="h-5 w-5 text-blue-600" />
+                            <CheckSquare className="h-5 w-5 text-pink-900 dark:text-brand-sweet-bianca" />
                           ) : (
-                            <Square className="h-5 w-5 text-gray-400" />
+                            <Square className="h-5 w-5 text-brand-champagne" />
                           )}
                         </button>
                       </td>
@@ -1390,11 +1406,11 @@ export default function AdminSalonsPage() {
                             />
                           )}
                           <div>
-                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                            <div className="text-sm font-medium text-[#211f1c] dark:text-white">
                               {salon.name}
                             </div>
                             {salon.isBioDiamond && (
-                              <span className="text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                              <span className="text-xs text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca flex items-center gap-1">
                                 <Diamond className="h-3 w-3" />
                                 Bio Diamond
                               </span>
@@ -1402,76 +1418,76 @@ export default function AdminSalonsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-900 dark:text-gray-100">{salon.city}</div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400">{salon.address}</div>
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
+                        <div className="text-sm text-[#211f1c] dark:text-white">{salon.city}</div>
+                        <div className="text-xs text-brand-champagne dark:text-brand-champagne">{salon.address}</div>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
+                        <div className="text-sm text-[#211f1c] dark:text-white">
                           {salon.phone || "—"}
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                        <div className="text-xs text-brand-champagne dark:text-brand-champagne">
                           {salon.email || "—"}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {getStatusBadge(salon.status)}
                         {!salon.isActive && (
-                          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">Inactive</div>
+                          <div className="text-xs text-brand-champagne dark:text-brand-champagne mt-1">Inactive</div>
                         )}
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4`}>
+                        <div className="text-sm text-[#211f1c] dark:text-white">
                           {salon.user?.name || salon.user?.email || "—"}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap text-sm text-brand-champagne dark:text-brand-champagne`}>
                         {new Date(salon.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedSalon(salon);
-                              setShowDetailModal(true);
-                            }}
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            View
-                          </Button>
-                          {salon.status === "PENDING_REVIEW" && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-green-600 hover:text-green-700 border-green-300"
-                                onClick={() => {
-                                  setSelectedSalon(salon);
-                                  setReviewAction("approve");
-                                  setShowReviewModal(true);
-                                }}
-                              >
-                                <CheckCircle className="h-4 w-4 mr-1" />
-                                Approve
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-red-600 hover:text-red-700 border-red-300"
-                                onClick={() => {
-                                  setSelectedSalon(salon);
-                                  setReviewAction("reject");
-                                  setShowReviewModal(true);
-                                }}
-                              >
-                                <XCircle className="h-4 w-4 mr-1" />
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                      <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right text-sm font-medium`}>
+                        <AdminRowActions
+                          className="inline-flex justify-end"
+                          menuLabel="Actions"
+                          actions={[
+                            {
+                              id: "view",
+                              label: "View",
+                              icon: <Eye className="h-3.5 w-3.5" />,
+                              onClick: () => {
+                                setSelectedSalon(salon);
+                                setShowDetailModal(true);
+                              },
+                            },
+                            salon.status === "PENDING_REVIEW"
+                              ? {
+                                  id: "approve",
+                                  label: "Approve",
+                                  icon: <CheckCircle className="h-3.5 w-3.5" />,
+                                  className:
+                                    "text-green-600 hover:text-green-700 border-green-300",
+                                  onClick: () => {
+                                    setSelectedSalon(salon);
+                                    setReviewAction("approve");
+                                    setShowReviewModal(true);
+                                  },
+                                }
+                              : null,
+                            salon.status === "PENDING_REVIEW"
+                              ? {
+                                  id: "reject",
+                                  label: "Reject",
+                                  icon: <XCircle className="h-3.5 w-3.5" />,
+                                  className:
+                                    "text-red-600 hover:text-red-700 border-red-300",
+                                  onClick: () => {
+                                    setSelectedSalon(salon);
+                                    setReviewAction("reject");
+                                    setShowReviewModal(true);
+                                  },
+                                }
+                              : null,
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))
@@ -1482,8 +1498,8 @@ export default function AdminSalonsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-              <div className="text-sm text-gray-700 dark:text-gray-300">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10 flex items-center justify-between">
+              <div className="text-sm text-[#211f1c] dark:text-white/80">
                 Showing {startIndex + 1} to {Math.min(endIndex, filteredSalons.length)} of{" "}
                 {filteredSalons.length} salons
               </div>
@@ -1496,7 +1512,7 @@ export default function AdminSalonsPage() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <span className="text-sm text-gray-700 dark:text-gray-300">
+                <span className="text-sm text-[#211f1c] dark:text-white/80">
                   Page {currentPage} of {totalPages}
                 </span>
                 <Button
@@ -1672,7 +1688,7 @@ function SalonDetailModal({
       <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <CardContent className="p-6">
           <div className="flex justify-between items-start mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{salon.name}</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">{salon.name}</h2>
             <Button variant="ghost" size="sm" onClick={onClose}>
               <X className="h-5 w-5" />
             </Button>
@@ -1682,7 +1698,7 @@ function SalonDetailModal({
             {/* Images */}
             {(salon.image || salon.logo || (salon.images && salon.images.length > 0)) && (
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-3">
                   Images
                 </h3>
                 <div className="grid grid-cols-4 gap-4">
@@ -1693,7 +1709,7 @@ function SalonDetailModal({
                         alt="Thumbnail"
                         className="w-full h-32 object-cover rounded-lg"
                       />
-                      <p className="text-xs text-gray-500 mt-1">Thumbnail</p>
+                      <p className="text-xs text-brand-champagne mt-1">Thumbnail</p>
                     </div>
                   )}
                   {salon.logo && (
@@ -1701,9 +1717,9 @@ function SalonDetailModal({
                       <img
                         src={salon.logo}
                         alt="Logo"
-                        className="w-full h-32 object-contain bg-gray-100 rounded-lg"
+                        className="w-full h-32 object-contain bg-[#f7f5f2] rounded-lg"
                       />
-                      <p className="text-xs text-gray-500 mt-1">Logo</p>
+                      <p className="text-xs text-brand-champagne mt-1">Logo</p>
                     </div>
                   )}
                   {salon.images?.map((img, idx) => (
@@ -1713,7 +1729,7 @@ function SalonDetailModal({
                         alt={`Banner ${idx + 1}`}
                         className="w-full h-32 object-cover rounded-lg"
                       />
-                      <p className="text-xs text-gray-500 mt-1">Banner</p>
+                      <p className="text-xs text-brand-champagne mt-1">Banner</p>
                     </div>
                   ))}
                 </div>
@@ -1723,10 +1739,10 @@ function SalonDetailModal({
             {/* Basic Info */}
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Address
                 </h3>
-                <p className="text-sm text-gray-900 dark:text-gray-100">
+                <p className="text-sm text-[#211f1c] dark:text-white">
                   {salon.address}
                   <br />
                   {salon.city}
@@ -1735,10 +1751,10 @@ function SalonDetailModal({
               </div>
               {(salon.latitude || salon.longitude) && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Coordinates
                   </h3>
-                  <p className="text-sm text-gray-900 dark:text-gray-100">
+                  <p className="text-sm text-[#211f1c] dark:text-white">
                     {salon.latitude}, {salon.longitude}
                   </p>
                 </div>
@@ -1749,25 +1765,25 @@ function SalonDetailModal({
             <div className="grid md:grid-cols-2 gap-4">
               {salon.phone && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                     <Phone className="h-4 w-4" />
                     Phone
                   </h3>
-                  <p className="text-sm text-gray-900 dark:text-gray-100">{salon.phone}</p>
+                  <p className="text-sm text-[#211f1c] dark:text-white">{salon.phone}</p>
                 </div>
               )}
               {salon.email && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                     <Mail className="h-4 w-4" />
                     Email
                   </h3>
-                  <p className="text-sm text-gray-900 dark:text-gray-100">{salon.email}</p>
+                  <p className="text-sm text-[#211f1c] dark:text-white">{salon.email}</p>
                 </div>
               )}
               {salon.website && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                     <Globe className="h-4 w-4" />
                     Website
                   </h3>
@@ -1775,7 +1791,7 @@ function SalonDetailModal({
                     href={salon.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                    className="text-sm text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca hover:underline"
                   >
                     {salon.website}
                   </a>
@@ -1783,7 +1799,7 @@ function SalonDetailModal({
               )}
               {salon.instagram && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                     <Instagram className="h-4 w-4" />
                     Instagram
                   </h3>
@@ -1791,7 +1807,7 @@ function SalonDetailModal({
                     href={salon.instagram}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    className="text-sm text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca hover:underline break-all"
                   >
                     {salon.instagram}
                   </a>
@@ -1799,7 +1815,7 @@ function SalonDetailModal({
               )}
               {salon.facebook && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                     <Facebook className="h-4 w-4" />
                     Facebook
                   </h3>
@@ -1807,7 +1823,7 @@ function SalonDetailModal({
                     href={salon.facebook}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    className="text-sm text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca hover:underline break-all"
                   >
                     {salon.facebook}
                   </a>
@@ -1815,14 +1831,14 @@ function SalonDetailModal({
               )}
               {salon.pinterest && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Pinterest
                   </h3>
                   <a
                     href={salon.pinterest}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    className="text-sm text-pink-900 dark:text-brand-sweet-bianca dark:text-brand-sweet-bianca hover:underline break-all"
                   >
                     {salon.pinterest}
                   </a>
@@ -1833,20 +1849,20 @@ function SalonDetailModal({
             {/* Description */}
             {salon.description && (
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Description
                 </h3>
-                <p className="text-sm text-gray-900 dark:text-gray-100">{salon.description}</p>
+                <p className="text-sm text-[#211f1c] dark:text-white">{salon.description}</p>
               </div>
             )}
 
             {/* Working Hours */}
             <div>
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+              <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2 flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 Working Hours
               </h3>
-              <p className="text-sm text-gray-900 dark:text-gray-100">
+              <p className="text-sm text-[#211f1c] dark:text-white">
                 {formatWorkingHours(salon.workingHours)}
               </p>
             </div>
@@ -1854,10 +1870,10 @@ function SalonDetailModal({
             {/* Status & Owner */}
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Status
                 </h3>
-                <p className="text-sm text-gray-900 dark:text-gray-100">
+                <p className="text-sm text-[#211f1c] dark:text-white">
                   {salon.status}
                   {salon.rejectionReason && (
                     <span className="block text-red-600 mt-1">Reason: {salon.rejectionReason}</span>
@@ -1866,10 +1882,10 @@ function SalonDetailModal({
               </div>
               {salon.user && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <h3 className="text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     Owner
                   </h3>
-                  <p className="text-sm text-gray-900 dark:text-gray-100">
+                  <p className="text-sm text-[#211f1c] dark:text-white">
                     {salon.user.name || salon.user.email}
                   </p>
                 </div>
@@ -1959,7 +1975,7 @@ function EditSalonModal({
       <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <CardContent className="p-6">
           <div className="flex justify-between items-start mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Salon</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">Edit Salon</h2>
             <Button variant="ghost" size="sm" onClick={onCancel}>
               <X className="h-5 w-5" />
             </Button>
@@ -1967,7 +1983,7 @@ function EditSalonModal({
 
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Name <span className="text-red-500">*</span>
               </label>
               <Input
@@ -1979,7 +1995,7 @@ function EditSalonModal({
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Address <span className="text-red-500">*</span>
                 </label>
                 <Input
@@ -1989,7 +2005,7 @@ function EditSalonModal({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   City <span className="text-red-500">*</span>
                 </label>
                 <Input
@@ -2002,7 +2018,7 @@ function EditSalonModal({
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Postal Code
                 </label>
                 <Input
@@ -2011,7 +2027,7 @@ function EditSalonModal({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Phone
                 </label>
                 <Input
@@ -2023,7 +2039,7 @@ function EditSalonModal({
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Email
                 </label>
                 <Input
@@ -2033,7 +2049,7 @@ function EditSalonModal({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Website
                 </label>
                 <Input
@@ -2044,12 +2060,12 @@ function EditSalonModal({
               </div>
             </div>
 
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-brand-champagne dark:text-brand-champagne">
               Social links are optional. They appear on the public salon page only when filled.
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="flex items-center gap-2 text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   <Instagram className="h-4 w-4 shrink-0" aria-hidden />
                   Instagram
                 </label>
@@ -2060,7 +2076,7 @@ function EditSalonModal({
                 />
               </div>
               <div>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="flex items-center gap-2 text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   <Facebook className="h-4 w-4 shrink-0" aria-hidden />
                   Facebook
                 </label>
@@ -2072,7 +2088,7 @@ function EditSalonModal({
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Pinterest
               </label>
               <Input
@@ -2082,12 +2098,12 @@ function EditSalonModal({
               />
             </div>
 
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-brand-champagne dark:text-brand-champagne">
               Latitude and longitude fill automatically when address and postal code are set (Portugal lookup). You can still edit them manually.
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Latitude
                 </label>
                 <Input
@@ -2115,7 +2131,7 @@ function EditSalonModal({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                   Longitude
                 </label>
                 <Input
@@ -2145,7 +2161,7 @@ function EditSalonModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Description
               </label>
               <Textarea
@@ -2159,7 +2175,7 @@ function EditSalonModal({
             <div className="space-y-4">
               {/* Thumbnail (main listing image) */}
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80">
                   Thumbnail
                 </label>
                 <input
@@ -2174,13 +2190,13 @@ function EditSalonModal({
                   }}
                   className="text-sm"
                 />
-                <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.thumbnail}</p>
+                <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.thumbnail}</p>
                 {formData.image && (
                   <div className="relative inline-block">
                     <img
                       src={formData.image}
                       alt="Thumbnail"
-                      className="w-32 h-32 object-cover rounded-lg border border-gray-300"
+                      className="w-32 h-32 object-cover rounded-lg border border-brand-champagne/25"
                     />
                     <Button
                       type="button"
@@ -2197,7 +2213,7 @@ function EditSalonModal({
 
               {/* Logo */}
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80">
                   Logo
                 </label>
                 <input
@@ -2212,13 +2228,13 @@ function EditSalonModal({
                   }}
                   className="text-sm"
                 />
-                <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.logo}</p>
+                <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.logo}</p>
                 {formData.logo && (
                   <div className="relative inline-block">
                     <img
                       src={formData.logo}
                       alt="Logo"
-                      className="w-32 h-32 object-contain bg-gray-100 rounded-lg border border-gray-300 p-2"
+                      className="w-32 h-32 object-contain bg-[#f7f5f2] rounded-lg border border-brand-champagne/25 p-2"
                     />
                     <Button
                       type="button"
@@ -2235,7 +2251,7 @@ function EditSalonModal({
 
               {/* Banner images */}
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80">
                   Banner
                 </label>
                 <input
@@ -2251,7 +2267,7 @@ function EditSalonModal({
                   }}
                   className="text-sm"
                 />
-                <p className="text-xs text-gray-500">{SALON_IMAGE_SIZE_HINTS.banner}</p>
+                <p className="text-xs text-brand-champagne">{SALON_IMAGE_SIZE_HINTS.banner}</p>
                 {formData.images && formData.images.length > 0 && (
                   <div className="grid grid-cols-4 gap-4">
                     {formData.images.map((img, idx) => (
@@ -2259,7 +2275,7 @@ function EditSalonModal({
                         <img
                           src={img}
                           alt={`Banner ${idx + 1}`}
-                          className="w-full h-24 object-cover rounded-lg border border-gray-300"
+                          className="w-full h-24 object-cover rounded-lg border border-brand-champagne/25"
                         />
                         <Button
                           type="button"
@@ -2285,18 +2301,18 @@ function EditSalonModal({
                   onChange={(e) =>
                     onFormDataChange({ ...formData, isBioDiamond: e.target.checked })
                   }
-                  className="rounded border-gray-300"
+                  className="rounded border-brand-champagne/25"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">Bio Diamond</span>
+                <span className="text-sm text-[#211f1c] dark:text-white/80">Bio Diamond</span>
               </label>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={formData.isActive !== undefined ? formData.isActive : true}
                   onChange={(e) => onFormDataChange({ ...formData, isActive: e.target.checked })}
-                  className="rounded border-gray-300"
+                  className="rounded border-brand-champagne/25"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">Active</span>
+                <span className="text-sm text-[#211f1c] dark:text-white/80">Active</span>
               </label>
             </div>
 
@@ -2348,10 +2364,10 @@ function DeleteSalonModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
       <Card className="w-full max-w-md">
         <CardContent className="p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+          <h2 className="text-xl font-bold text-[#211f1c] dark:text-white mb-4">
             Delete Salon
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          <p className="text-sm text-brand-champagne dark:text-brand-champagne mb-6">
             Are you sure you want to delete "{salon.name}"? This action cannot be undone.
           </p>
 
@@ -2402,10 +2418,10 @@ function DeleteImageModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
       <Card className="w-full max-w-md">
         <CardContent className="p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+          <h2 className="text-xl font-bold text-[#211f1c] dark:text-white mb-4">
             Delete {imageTypeLabels[imageType]}
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          <p className="text-sm text-brand-champagne dark:text-brand-champagne mb-6">
             Are you sure you want to delete this {imageTypeLabels[imageType].toLowerCase()}?
           </p>
 
@@ -2448,10 +2464,10 @@ function ReviewModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
       <Card className="w-full max-w-md">
         <CardContent className="p-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+          <h2 className="text-xl font-bold text-[#211f1c] dark:text-white mb-4">
             {action === "approve" ? "Approve Salon" : "Reject Salon"}
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          <p className="text-sm text-brand-champagne dark:text-brand-champagne mb-6">
             {action === "approve"
               ? `Are you sure you want to approve "${salon.name}"? This will make it visible on the Find Your Salon page.`
               : `Are you sure you want to reject "${salon.name}"? Please provide a reason.`}
@@ -2459,7 +2475,7 @@ function ReviewModal({
 
           {action === "reject" && (
             <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                 Rejection Reason <span className="text-red-500">*</span>
               </label>
               <Textarea

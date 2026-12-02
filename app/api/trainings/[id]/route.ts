@@ -95,6 +95,7 @@ export async function GET(
       image: program.image,
       isActive: program.isActive,
       openBooking: program.openBooking,
+      curriculumLabel: program.curriculumLabel || "DAYS",
       sessions: formattedSessions,
       totalBookings: program._count.bookings,
       includedProducts: program.products.map((tp) => ({
@@ -136,7 +137,7 @@ export async function PUT(
     }
 
     const body = await req.json()
-    const { title, description, content, days, price, image, isActive, openBooking, productIds, displayOrder } = body
+    const { title, description, content, days, price, image, isActive, openBooking, curriculumLabel, productIds, displayOrder } = body
 
     // Check if program exists
     let existing;
@@ -230,6 +231,10 @@ export async function PUT(
     if (image !== undefined) updateData.image = image || null
     if (isActive !== undefined) updateData.isActive = Boolean(isActive)
     if (openBooking !== undefined) updateData.openBooking = Boolean(openBooking)
+    if (curriculumLabel !== undefined) {
+      updateData.curriculumLabel =
+        curriculumLabel === "CONTENTS" ? "CONTENTS" : "DAYS"
+    }
 
     // Handle product associations
     if (productIds !== undefined) {

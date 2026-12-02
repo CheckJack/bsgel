@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo/og-image";
 
 const SITE_NAME = "Bio Sculpture";
 const TITLE_MAX = 65;
@@ -45,15 +46,21 @@ export function buildProductMetadata(product: {
   images?: string[];
 }): Metadata {
   const title = truncate(`${product.name} | ${SITE_NAME}`, TITLE_MAX);
-  const description = truncate(
+  // Prefix with product name so size variants sharing the same body copy
+  // still get unique meta descriptions (GSC/Ahrefs duplicate-meta check).
+  const body =
     stripHtml(product.description) ||
-      `Compre ${product.name} na Bio Sculpture — produtos profissionais para unhas, salões e técnicas certificadas.`,
+    `Compre na Bio Sculpture — produtos profissionais para unhas, salões e técnicas certificadas.`;
+  const nameNorm = product.name.trim().toLowerCase();
+  const bodyStartsWithName = body.toLowerCase().startsWith(nameNorm);
+  const description = truncate(
+    bodyStartsWithName ? body : `${product.name}. ${body}`,
     DESC_MAX
   );
   const canonicalPath = `/products/${encodeURIComponent(product.slug || product.id)}`;
   const canonical = absoluteUrl(canonicalPath);
-  const ogImage = product.image || product.images?.[0] || undefined;
-  const ogImageAbs = ogImage ? absoluteUrl(ogImage) : undefined;
+  const ogImage = product.image || product.images?.[0] || DEFAULT_OG_IMAGE;
+  const ogImageAbs = absoluteUrl(ogImage);
 
   return {
     title,
@@ -65,13 +72,13 @@ export function buildProductMetadata(product: {
       url: canonical,
       siteName: SITE_NAME,
       type: "website",
-      ...(ogImageAbs ? { images: [{ url: ogImageAbs, alt: product.name }] } : {}),
+      images: [{ url: ogImageAbs, alt: product.name }],
     },
     twitter: {
-      card: ogImageAbs ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title,
       description,
-      ...(ogImageAbs ? { images: [ogImageAbs] } : {}),
+      images: [ogImageAbs],
     },
   };
 }
@@ -124,6 +131,127 @@ export function buildProductJsonLd(product: {
         ? "https://schema.org/OutOfStock"
         : "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
+      // Google Merchant listings — return window matches /terms-and-returns (14 days).
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "PT",
+        returnPolicyCategory:
+          "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 14,
+        returnMethod: "https://schema.org/ReturnByMail",
+        returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
+        refundType: "https://schema.org/FullRefund",
+        url: `${origin}/terms-and-returns`,
+      },
+      // Shipping zones match Admin → Shipping (Continental / Madeira / Açores).
+      // Handling: up to 4 business days after payment (terms of sale).
+      shippingDetails: [
+        {
+          "@type": "OfferShippingDetails",
+          shippingDestination: {
+            "@type": "DefinedRegion",
+            addressCountry: "PT",
+            name: "Portugal Continental",
+            postalCodeRange: [
+              {
+                "@type": "PostalCodeRangeSpecification",
+                postalCodeRangeBegin: "1000-000",
+                postalCodeRangeEnd: "8999-999",
+              },
+            ],
+          },
+          shippingRate: {
+            "@type": "MonetaryAmount",
+            value: "7.35",
+            currency: "EUR",
+          },
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: {
+              "@type": "QuantitativeValue",
+              minValue: 1,
+              maxValue: 4,
+              unitCode: "DAY",
+            },
+            transitTime: {
+              "@type": "QuantitativeValue",
+              minValue: 1,
+              maxValue: 3,
+              unitCode: "DAY",
+            },
+          },
+        },
+        {
+          "@type": "OfferShippingDetails",
+          shippingDestination: {
+            "@type": "DefinedRegion",
+            addressCountry: "PT",
+            name: "Madeira",
+            postalCodeRange: [
+              {
+                "@type": "PostalCodeRangeSpecification",
+                postalCodeRangeBegin: "9000-000",
+                postalCodeRangeEnd: "9400-999",
+              },
+            ],
+          },
+          shippingRate: {
+            "@type": "MonetaryAmount",
+            value: "16.50",
+            currency: "EUR",
+          },
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: {
+              "@type": "QuantitativeValue",
+              minValue: 1,
+              maxValue: 4,
+              unitCode: "DAY",
+            },
+            transitTime: {
+              "@type": "QuantitativeValue",
+              minValue: 2,
+              maxValue: 5,
+              unitCode: "DAY",
+            },
+          },
+        },
+        {
+          "@type": "OfferShippingDetails",
+          shippingDestination: {
+            "@type": "DefinedRegion",
+            addressCountry: "PT",
+            name: "Açores",
+            postalCodeRange: [
+              {
+                "@type": "PostalCodeRangeSpecification",
+                postalCodeRangeBegin: "9500-000",
+                postalCodeRangeEnd: "9990-999",
+              },
+            ],
+          },
+          shippingRate: {
+            "@type": "MonetaryAmount",
+            value: "16.50",
+            currency: "EUR",
+          },
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: {
+              "@type": "QuantitativeValue",
+              minValue: 1,
+              maxValue: 4,
+              unitCode: "DAY",
+            },
+            transitTime: {
+              "@type": "QuantitativeValue",
+              minValue: 2,
+              maxValue: 5,
+              unitCode: "DAY",
+            },
+          },
+        },
+      ],
     },
   };
 

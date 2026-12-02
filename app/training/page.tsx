@@ -6,9 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Calendar, Clock, Loader2, MapPin, Users, ArrowRight } from "lucide-react";
-import mobileTrainingHero from "../../egw2.png";
 import { useLanguage } from "@/contexts/language-context";
 import TestimonialV2 from "@/components/ui/testimonial-v2";
+import { BlogFaq } from "@/components/blog/blog-faq";
+import { buildFaqJsonLd, type FaqItem } from "@/lib/faq";
 import { cn } from "@/lib/utils";
 
 interface TrainingDay {
@@ -182,23 +183,34 @@ export default function TrainingPage() {
     },
   ];
 
+  const faqItems = useMemo(
+    () =>
+      [
+        { question: t("training.faqQ1"), answer: t("training.faqA1") },
+        { question: t("training.faqQ2"), answer: t("training.faqA2") },
+        { question: t("training.faqQ3"), answer: t("training.faqA3") },
+        { question: t("training.faqQ4"), answer: t("training.faqA4") },
+        { question: t("training.faqQ5"), answer: t("training.faqA5") },
+        { question: t("training.faqQ6"), answer: t("training.faqA6") },
+      ] satisfies FaqItem[],
+    [t]
+  );
+  const faqJsonLd = useMemo(() => buildFaqJsonLd(faqItems), [faqItems]);
+
   return (
     <main className="min-h-screen bg-white">
-      {/* 1. Purpose-led hero */}
-      <section className="w-full bg-brand-white min-h-[calc(100dvh-var(--site-header-height,113px))]">
-        <div className="grid h-[calc(100dvh-var(--site-header-height,113px))] min-h-[calc(100dvh-var(--site-header-height,113px))] grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
-          <div className="flex h-full flex-col justify-center px-6 py-12 sm:px-10 md:px-12 lg:px-14 lg:py-16 xl:px-20">
+      {/* 1. Purpose-led hero — image only from lg+ */}
+      <section className="w-full bg-brand-white lg:min-h-[calc(100dvh-var(--site-header-height,113px))]">
+        <div className="grid grid-cols-1 lg:h-[calc(100dvh-var(--site-header-height,113px))] lg:min-h-[calc(100dvh-var(--site-header-height,113px))] lg:grid-cols-2">
+          <div className="flex flex-col justify-center px-6 py-12 sm:px-10 md:px-12 lg:h-full lg:px-14 lg:py-16 xl:px-20">
             <p className="font-header text-[11px] uppercase tracking-[0.16em] text-brand-black/55 sm:text-xs">
               {t("training.heroEyebrow")}
             </p>
-            <h1 className="mt-3 font-display text-[2.35rem] font-normal leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-[3.25rem] xl:text-[3.75rem]">
+            <h1 className="mt-3 whitespace-pre-line font-display text-[2.35rem] font-normal leading-[1.02] tracking-tight text-brand-black sm:text-5xl lg:text-[3.25rem] xl:text-[3.75rem]">
               {t("training.heroTitle")}
             </h1>
             <p className="mt-5 font-header text-sm leading-relaxed text-brand-black/70 sm:mt-6 sm:text-base">
               {t("training.description")}
-            </p>
-            <p className="mt-4 font-header text-sm leading-relaxed text-brand-black/70 sm:text-base">
-              {t("training.upgradeParagraph1")}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
@@ -216,21 +228,13 @@ export default function TrainingPage() {
               </Link>
             </div>
           </div>
-          <div className="relative min-h-[16rem] h-full w-full lg:min-h-0">
-            <Image
-              src={mobileTrainingHero}
-              alt={t("training.title")}
-              fill
-              className="object-cover lg:hidden"
-              priority
-              unoptimized
-            />
+          <div className="relative hidden h-full min-h-0 w-full lg:block">
             <Image
               src="/training-hero-custom.png"
               alt={t("training.title")}
               fill
               sizes="50vw"
-              className="hidden object-cover lg:block"
+              className="object-cover"
               priority
               unoptimized
             />
@@ -404,16 +408,9 @@ export default function TrainingPage() {
             <h2 className="font-display text-3xl font-normal tracking-tight text-brand-black md:text-4xl">
               {t("training.whyBioTitle")}
             </h2>
-            <ul className="mt-6 space-y-4">
-              {[t("training.whyBioBullet1"), t("training.whyBioBullet2"), t("training.whyBioBullet3")].map(
-                (bullet) => (
-                  <li key={bullet} className="flex items-start gap-3 font-header text-sm leading-relaxed text-brand-black/80 sm:text-base">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-champagne" />
-                    {bullet}
-                  </li>
-                )
-              )}
-            </ul>
+            <p className="mt-6 font-header text-sm leading-relaxed text-brand-black/80 sm:text-base">
+              {t("training.whyBioDesc")}
+            </p>
             <details className="mt-6 group">
               <summary className="cursor-pointer font-header text-sm uppercase tracking-[0.12em] text-brand-champagne-dark marker:content-none [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-2">
@@ -497,7 +494,26 @@ export default function TrainingPage() {
         </div>
       </section>
 
-      {/* 7. Testimonials */}
+      {/* 7. FAQ */}
+      <section className="w-full bg-brand-white px-[5%] pb-12 pt-4 md:pb-16">
+        <div className="mx-auto max-w-7xl">
+          <BlogFaq
+            title={t("training.faqTitle")}
+            intro={t("training.faqIntro")}
+            keepOneOpen
+            layout="split"
+            items={faqItems}
+          />
+        </div>
+        {faqJsonLd ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+          />
+        ) : null}
+      </section>
+
+      {/* 8. Testimonials */}
       <TestimonialV2 />
 
       {/* 9. Final CTA */}

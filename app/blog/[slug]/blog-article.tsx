@@ -4,11 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Copy, Facebook, Linkedin, Twitter } from "lucide-react";
 import { BlogRichContent } from "@/components/blog/blog-rich-content";
+import { BlogFaq } from "@/components/blog/blog-faq";
+import { HeyzineEmbed } from "@/components/blog/heyzine-embed";
 import { useLanguage } from "@/contexts/language-context";
 import { CommentSection } from "@/components/blog/comment-section";
 import { NewsSiteHeader } from "@/components/blog/news-site-header";
 import { NewsSidebar } from "@/components/blog/news-sidebar";
 import { BlogNewsImage } from "@/components/blog/blog-news-image";
+import { parseBlogFaq } from "@/lib/blog-faq";
+import { normalizeHeyzineEmbedUrl } from "@/lib/heyzine";
 import {
   formatNewsDate,
   formatNewsTime,
@@ -76,7 +80,7 @@ export function BlogArticle({ post, sidebarPosts }: BlogArticleProps) {
                 {t("bioNews.newsCategory")}
               </span>
 
-              <h1 className="mt-4 font-display text-3xl font-normal leading-[1.08] tracking-tight text-brand-black sm:text-4xl md:text-[2.75rem]">
+              <h1 className="mt-4 font-display text-2xl font-normal leading-[1.12] tracking-tight text-brand-black sm:text-3xl md:text-[2.15rem]">
                 {post.title}
               </h1>
 
@@ -141,11 +145,16 @@ export function BlogArticle({ post, sidebarPosts }: BlogArticleProps) {
             </header>
 
             {heroBannerImage && (
-              <figure className="my-8">
+              <figure className="my-5">
                 <div className="relative aspect-[16/9] overflow-hidden bg-brand-sweet-bianca">
                   <BlogNewsImage
                     src={heroBannerImage}
-                    alt={post.title}
+                    alt={
+                      (post.heroImage
+                        ? post.heroImageAlt
+                        : post.imageAlt
+                      )?.trim() || post.title
+                    }
                     fill
                     className="object-cover"
                     priority
@@ -155,9 +164,29 @@ export function BlogArticle({ post, sidebarPosts }: BlogArticleProps) {
               </figure>
             )}
 
-            <div className="blog-content font-header text-[17px] leading-[1.85] text-brand-black/90">
-              <BlogRichContent content={post.content || ""} />
+            <div className="blog-content font-header text-[17px] leading-[1.6] text-brand-black/90">
+              <BlogRichContent
+                content={post.content || ""}
+                imageAltFallback={post.title}
+              />
             </div>
+
+            <BlogFaq items={parseBlogFaq(post.faq)} />
+
+            {(() => {
+              const heyzine = normalizeHeyzineEmbedUrl(post.heyzineEmbedUrl);
+              if (!heyzine.url) return null;
+              return (
+                <HeyzineEmbed
+                  src={heyzine.url}
+                  title={
+                    language === "pt"
+                      ? "Apresentação Heyzine"
+                      : "Heyzine presentation"
+                  }
+                />
+              );
+            })()}
           </article>
 
           <div className="lg:col-span-4">

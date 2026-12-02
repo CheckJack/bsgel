@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Upload, X } from "lucide-react";
+import { useLanguage } from "@/contexts/language-context";
 
 interface ImagePreview {
   url: string;
@@ -19,6 +20,7 @@ interface Category {
 }
 
 export default function EditCategoryPage() {
+  const { t } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,11 +80,11 @@ export default function EditCategoryPage() {
           setImage({ url: category.image });
         }
       } else {
-        setError("Failed to load category");
+        setError(t("admin.categories.loadFailed"));
       }
     } catch (error) {
       console.error("Failed to fetch category:", error);
-      setError("Failed to load category");
+      setError(t("admin.categories.loadFailed"));
     } finally {
       setIsFetching(false);
     }
@@ -152,7 +154,7 @@ export default function EditCategoryPage() {
     setError("");
 
     if (!formData.name.trim()) {
-      setError("Category name is required");
+      setError(t("admin.categories.nameRequired"));
       return;
     }
 
@@ -170,7 +172,7 @@ export default function EditCategoryPage() {
           await updateCategory(base64String);
         };
         reader.onerror = () => {
-          setError("Failed to read image file");
+          setError(t("admin.categories.imageReadFailed"));
           setIsLoading(false);
         };
         reader.readAsDataURL(image.file);
@@ -180,7 +182,7 @@ export default function EditCategoryPage() {
       }
     } catch (error) {
       console.error("Failed to update category:", error);
-      setError("Failed to update category. Please try again.");
+      setError(t("admin.categories.updateFailedRetry"));
       setIsLoading(false);
     }
   };
@@ -207,12 +209,12 @@ export default function EditCategoryPage() {
         router.push("/admin/categories");
       } else {
         const data = await res.json();
-        setError(data.error || "Failed to update category");
+        setError(data.error || t("admin.categories.updateFailed"));
         setIsLoading(false);
       }
     } catch (error) {
       console.error("Failed to update category:", error);
-      setError("Failed to update category. Please try again.");
+      setError(t("admin.categories.updateFailedRetry"));
       setIsLoading(false);
     }
   };
@@ -220,24 +222,37 @@ export default function EditCategoryPage() {
   if (isFetching) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div>
-      {/* Header with Title and Breadcrumb */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Edit category</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Category{" "}
-          <span className="mx-2">&gt;</span> Edit category
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.categories.editCategory")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("sidebar.dashboard")} · {t("admin.categories.breadcrumbCategory")}
+          </p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.push("/admin/categories")}
+          disabled={isLoading}
+        >
+          {t("common.cancel")}
+        </Button>
       </div>
 
       {/* Form Card */}
-      <Card className="bg-white dark:bg-gray-800">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -250,9 +265,9 @@ export default function EditCategoryPage() {
             <div>
               <label
                 htmlFor="name"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Category name <span className="text-red-500">*</span>
+                {t("admin.categories.nameLabel")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="name"
@@ -260,8 +275,8 @@ export default function EditCategoryPage() {
                 value={formData.name}
                 onChange={handleNameChange}
                 required
-                placeholder="Category name"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                placeholder={t("admin.categories.namePlaceholder")}
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne/70 dark:placeholder:text-white/35"
               />
             </div>
 
@@ -269,20 +284,20 @@ export default function EditCategoryPage() {
             <div>
               <label
                 htmlFor="slug"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Slug
+                {t("admin.categories.slug")}
               </label>
               <input
                 id="slug"
                 type="text"
                 value={formData.slug || generateSlug(formData.name)}
                 onChange={handleSlugChange}
-                placeholder="Auto-generated from name"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400 font-mono text-sm"
+                placeholder={t("admin.categories.slugPlaceholder")}
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne/70 dark:placeholder:text-white/35 font-mono text-sm"
               />
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                The slug is auto-generated from the name. You can edit it manually if needed.
+              <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.categories.slugHint")}
               </p>
             </div>
 
@@ -290,9 +305,9 @@ export default function EditCategoryPage() {
             <div>
               <label
                 htmlFor="description"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Description
+                {t("common.description")}
               </label>
               <textarea
                 id="description"
@@ -300,9 +315,9 @@ export default function EditCategoryPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
                 }
-                placeholder="Category description"
+                placeholder={t("admin.categories.descriptionPlaceholder")}
                 rows={4}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne/70 dark:placeholder:text-white/35"
               />
             </div>
 
@@ -310,9 +325,9 @@ export default function EditCategoryPage() {
             <div>
               <label
                 htmlFor="icon"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Icon (emoji)
+                {t("admin.categories.iconEmoji")}
               </label>
               <input
                 id="icon"
@@ -323,10 +338,10 @@ export default function EditCategoryPage() {
                 }
                 placeholder="📦"
                 maxLength={2}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400 text-2xl"
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne/70 dark:placeholder:text-white/35 text-2xl"
               />
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Enter an emoji to represent this category (optional).
+              <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.categories.iconHint")}
               </p>
             </div>
 
@@ -334,9 +349,9 @@ export default function EditCategoryPage() {
             <div>
               <label
                 htmlFor="parentId"
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
               >
-                Parent Category (Optional)
+                {t("admin.categories.parentCategoryOptional")}
               </label>
               <select
                 id="parentId"
@@ -344,30 +359,30 @@ export default function EditCategoryPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, parentId: e.target.value })
                 }
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent"
               >
-                <option value="">None (Main Category)</option>
+                <option value="">{t("admin.categories.noneMainCategory")}</option>
                 {parentCategories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Select a parent category to make this a subcategory. Leave empty to make it a main category.
+              <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                {t("admin.categories.parentHintEdit")}
               </p>
             </div>
 
             {/* Upload images field */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Upload image
+              <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                {t("admin.categories.uploadImage")}
               </label>
               {image ? (
-                <div className="relative w-full h-48 rounded-lg border-2 border-gray-300 dark:border-gray-600 overflow-hidden bg-gray-50 dark:bg-gray-700">
+                <div className="relative w-full h-48 rounded-lg border-2 border-brand-champagne/25 dark:border-white/10 overflow-hidden bg-[#f7f5f2] dark:bg-white/[0.04]">
                   <Image
                     src={image.url}
-                    alt="Category preview"
+                    alt={t("admin.categories.imageAlt")}
                     fill
                     className="object-cover"
                   />
@@ -383,7 +398,7 @@ export default function EditCategoryPage() {
                 <div
                   onDrop={handleDrop}
                   onDragOver={handleDragOver}
-                  className="relative w-full h-48 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition-colors bg-gray-50 dark:bg-gray-700"
+                  className="relative w-full h-48 rounded-lg border-2 border-dashed border-brand-champagne/25 dark:border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-pink-900 dark:hover:border-brand-sweet-bianca transition-colors bg-[#f7f5f2] dark:bg-white/[0.04]"
                 >
                   <input
                     ref={fileInputRef}
@@ -392,10 +407,10 @@ export default function EditCategoryPage() {
                     onChange={handleImageUpload}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
-                  <Upload className="h-10 w-10 text-blue-500 mb-3" />
-                  <p className="text-sm text-gray-600 dark:text-gray-400 text-center px-4">
-                    Drop your image here or select{" "}
-                    <span className="text-blue-500 cursor-pointer">click to browse</span>
+                  <Upload className="h-10 w-10 text-pink-900 dark:text-brand-sweet-bianca mb-3" />
+                  <p className="text-sm text-brand-champagne-dark/80 dark:text-white/50 text-center px-4">
+                    {t("admin.categories.dropImage")}{" "}
+                    <span className="text-pink-900 dark:text-brand-sweet-bianca cursor-pointer">{t("admin.categories.clickToBrowse")}</span>
                   </p>
                 </div>
               )}
@@ -409,14 +424,14 @@ export default function EditCategoryPage() {
                 onClick={() => router.push("/admin/categories")}
                 disabled={isLoading}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-blue-600 hover:bg-blue-700 px-8"
+                className="bg-brand-black text-white hover:bg-pink-900 px-8"
               >
-                {isLoading ? "Saving..." : "Save changes"}
+                {isLoading ? t("common.saving") : t("admin.categories.saveChanges")}
               </Button>
             </div>
           </form>
@@ -425,4 +440,3 @@ export default function EditCategoryPage() {
     </div>
   );
 }
-

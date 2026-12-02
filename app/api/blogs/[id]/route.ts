@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import {
-  applyPublishState,
+  applyPublishAndSchedule,
   isValidBlogStatus,
   normalizeBlogStatus,
   normalizeSlug,
   toAdminBlogStatus,
 } from "@/lib/blog"
 import { normalizeBlogPostMedia } from "@/lib/blog-public"
+import { normalizeBlogFaq } from "@/lib/blog-faq"
+import { normalizeHeyzineEmbedUrl } from "@/lib/heyzine"
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions)
@@ -69,8 +72,23 @@ export async function PATCH(
     }
 
     const body = await req.json()
-    const { title, slug, excerpt, content, image, heroImage, author, status } =
-      body
+    const {
+      title,
+      slug,
+      excerpt,
+      content,
+      image,
+      imageAlt,
+      heroImage,
+      heroImageAlt,
+      author,
+      heyzineEmbedUrl,
+      faq,
+      seoTitle,
+      seoDescription,
+      scheduledFor,
+      status,
+    } = body
 
     const existingBlog = await db.blog.findUnique({
       where: { id },
@@ -81,6 +99,18 @@ export async function PATCH(
     }
 
     const updateData: Record<string, unknown> = {}
+
+    if (heyzineEmbedUrl !== undefined) {
+      const heyzine = normalizeHeyzineEmbedUrl(heyzineEmbedUrl)
+      if (heyzine.error) {
+        return NextResponse.json({ error: heyzine.error }, { status: 400 })
+      }
+      updateData.heyzineEmbedUrl = heyzine.url
+    }
+
+    if (faq !== undefined) {
+      updateData.faq = normalizeBlogFaq(faq) ?? Prisma.JsonNull
+    }
 
     if (title !== undefined) {
       if (!title?.trim()) {
@@ -117,24 +147,53 @@ export async function PATCH(
     if (excerpt !== undefined) updateData.excerpt = excerpt?.trim() || null
     if (content !== undefined) updateData.content = content || ""
     if (image !== undefined) updateData.image = image || null
+    if (imageAlt !== undefined) {
+      updateData.imageAlt = imageAlt != null ? String(imageAlt).trim() || null : null
+    }
     if (heroImage !== undefined) updateData.heroImage = heroImage || null
+    if (heroImageAlt !== undefined) {
+      updateData.heroImageAlt =
+        heroImageAlt != null ? String(heroImageAlt).trim() || null : null
+    }
     if (author !== undefined) updateData.author = author?.trim() || null
+    if (seoTitle !== undefined) {
+      updateData.seoTitle = seoTitle != null ? String(seoTitle).trim() || null : null
+    }
+    if (seoDescription !== undefined) {
+      updateData.seoDescription =
+        seoDescription != null ? String(seoDescription).trim() || null : null
+    }
 
-    if (status !== undefined) {
-      if (!isValidBlogStatus(status)) {
+    if (status !== undefined || scheduledFor !== undefined) {
+      const nextStatus =
+        status !== undefined
+          ? status
+          : existingBlog.status === "PUBLISHED"
+            ? "PUBLISHED"
+            : "DRAFT"
+
+      if (status !== undefined && !isValidBlogStatus(status)) {
         return NextResponse.json(
           { error: "Status must be DRAFT or PUBLISHED" },
           { status: 400 }
         )
       }
 
-      const publishState = applyPublishState(
-        normalizeBlogStatus(status),
-        existingBlog.publishedAt
-      )
+      const publishState = applyPublishAndSchedule({
+        requestedStatus: normalizeBlogStatus(nextStatus),
+        scheduledForRaw:
+          scheduledFor !== undefined
+            ? scheduledFor
+            : existingBlog.scheduledFor?.toISOString() ?? null,
+        existingPublishedAt: existingBlog.publishedAt,
+      })
+      if (publishState.error) {
+        return NextResponse.json({ error: publishState.error }, { status: 400 })
+      }
 
       updateData.status = publishState.status
       updateData.publishedAt = publishState.publishedAt
+      updateData.scheduledFor = publishState.scheduledFor
       updateData.assignedReviewerId = null
       updateData.reviewedBy = null
       updateData.reviewedAt = null

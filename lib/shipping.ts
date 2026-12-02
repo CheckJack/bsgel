@@ -22,10 +22,20 @@ function normalizeLegacyBoundary(value: number): number {
   return value
 }
 
+export type CalculateShippingOptions = {
+  /**
+   * When true, never apply the zone free-shipping threshold — always charge zone.shippingCost.
+   * Used by coupons with forcePaidShipping. Default false (normal storefront behaviour).
+   */
+  ignoreFreeShippingThreshold?: boolean
+}
+
 export async function calculateShipping(
   subtotalAfterDiscount: number,
-  postalCode: string
+  postalCode: string,
+  opts?: CalculateShippingOptions
 ): Promise<ShippingCalculationResult> {
+  const ignoreThreshold = Boolean(opts?.ignoreFreeShippingThreshold)
   const normalizedPostal = normalizePostalCodeForRange(postalCode)
 
   if (normalizedPostal === null) {
@@ -62,7 +72,10 @@ export async function calculateShipping(
           legacyZone.freeShippingThreshold !== undefined
             ? Number(legacyZone.freeShippingThreshold)
             : null
-        const legacyFree = legacyThreshold !== null && subtotalAfterDiscount >= legacyThreshold
+        const legacyFree =
+          !ignoreThreshold &&
+          legacyThreshold !== null &&
+          subtotalAfterDiscount >= legacyThreshold
         return {
           shippingAmount: legacyFree ? 0 : Number(legacyZone.shippingCost),
           shippingZone: legacyZone.name,
@@ -86,7 +99,10 @@ export async function calculateShipping(
     zone.freeShippingThreshold !== null && zone.freeShippingThreshold !== undefined
       ? Number(zone.freeShippingThreshold)
       : null
-  const isFreeShipping = zoneThreshold !== null && subtotalAfterDiscount >= zoneThreshold
+  const isFreeShipping =
+    !ignoreThreshold &&
+    zoneThreshold !== null &&
+    subtotalAfterDiscount >= zoneThreshold
 
   return {
     shippingAmount: isFreeShipping ? 0 : Number(zone.shippingCost),

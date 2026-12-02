@@ -100,11 +100,7 @@ export function AboutMegaMenu({ isOpen, onClose, onMouseEnter }: AboutMegaMenuPr
   const aboutPages: AboutPage[] = [
     {
       name: t("nav.aboutMenu.biosculpture"),
-      href: "/about/biosculpture",
-      children: [
-        { name: t("nav.aboutMenu.sustainability"), href: "/about/biosculpture/sustainability" },
-        { name: t("nav.aboutMenu.awards"), href: "/about/biosculpture/awards" },
-      ],
+      href: "/about",
     },
     {
       name: t("nav.aboutMenu.contact"),

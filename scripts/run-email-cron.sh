@@ -25,3 +25,10 @@ curl -sS -X POST \
   -H "Content-Type: application/json" \
   "${BASE}/api/cron/emails" | tee /dev/stderr
 echo
+
+# Auto-publish scheduled Bio News posts
+curl -sS -X POST \
+  -H "Authorization: Bearer ${SECRET}" \
+  -H "Content-Type: application/json" \
+  "${BASE}/api/cron/blogs" | tee /dev/stderr
+echo

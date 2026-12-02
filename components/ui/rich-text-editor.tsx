@@ -34,16 +34,22 @@ import {
   AlignJustify,
   Palette,
   LayoutGrid,
+  GraduationCap,
 } from "lucide-react";
 import { Button } from "./button";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { TextSelection } from "prosemirror-state";
 import { uploadBlogImage } from "@/lib/blog-images";
 import { BlogProductGridExtension } from "@/components/blog/tiptap/blog-product-grid-extension";
 import { BlogProductGridDialog } from "@/components/admin/blog-product-grid-dialog";
+import { BlogTrainingGridExtension } from "@/components/blog/tiptap/blog-training-grid-extension";
+import { BlogTrainingGridDialog } from "@/components/admin/blog-training-grid-dialog";
+import { useLanguage } from "@/contexts/language-context";
 
 export const RICH_TEXT_INLINE_IMAGE_HINT =
   "Recommended size: 1200 × 675 px (16:9). Images scale to fit the content width.";
+
+export type RichTextToolbar = "full" | "notes" | "minimal";
 
 interface RichTextEditorProps {
   content: string;
@@ -51,6 +57,16 @@ interface RichTextEditorProps {
   placeholder?: string;
   editable?: boolean;
   imageUploadHint?: string;
+  /** Smaller chrome for floating panels */
+  compact?: boolean;
+  className?: string;
+  /**
+   * Toolbar preset. Default `full` keeps blog product/training tools.
+   * `notes` drops blog-only inserts; `minimal` is essentials for float panels.
+   */
+  toolbar?: RichTextToolbar;
+  /** Optional control rendered at the end of the toolbar (e.g. notes attach). */
+  toolbarEnd?: ReactNode;
 }
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -63,15 +79,30 @@ export function RichTextEditor({
   placeholder = "Start typing your content here...",
   editable = true,
   imageUploadHint = RICH_TEXT_INLINE_IMAGE_HINT,
+  compact = false,
+  className,
+  toolbar = "full",
+  toolbarEnd,
 }: RichTextEditorProps) {
+  const showStrike = toolbar !== "minimal";
+  const showCode = toolbar !== "minimal";
+  const showHeadings = toolbar !== "minimal";
+  const showQuote = toolbar !== "minimal";
+  const showAlign = toolbar !== "minimal";
+  const showImage = toolbar !== "minimal";
+  const showBlogInserts = toolbar === "full";
+  const showRedo = toolbar !== "minimal";
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [showImageDialog, setShowImageDialog] = useState(false);
   const [imagePreview, setImagePreview] = useState<{ url: string; file: File } | null>(null);
+  const [imageAltText, setImageAltText] = useState("");
   const [isInsertingImage, setIsInsertingImage] = useState(false);
   const [showProductGridDialog, setShowProductGridDialog] = useState(false);
+  const [showTrainingGridDialog, setShowTrainingGridDialog] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isInternalUpdateRef = useRef(false);
+  const { t } = useLanguage();
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -106,6 +137,7 @@ export function RichTextEditor({
         multicolor: true,
       }),
       BlogProductGridExtension,
+      BlogTrainingGridExtension,
     ],
     content,
     editable,
@@ -115,8 +147,9 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
-        class:
-          "prose prose-sm sm:prose lg:prose-lg xl:prose-2xl dark:prose-invert max-w-none focus:outline-none min-h-[400px] p-4",
+        class: compact
+          ? "prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[120px] p-2 text-sm"
+          : "prose prose-sm sm:prose lg:prose-lg xl:prose-2xl dark:prose-invert max-w-none focus:outline-none min-h-[400px] p-4",
       },
       handleKeyDown: (view, event) => {
         const { state } = view;
@@ -478,7 +511,15 @@ export function RichTextEditor({
     }
   };
 
+  const defaultAltFromFile = (file: File) =>
+    file.name
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
   const clearImagePreview = () => {
+    setImageAltText("");
     setImagePreview((prev) => {
       if (prev?.url.startsWith("blob:")) {
         URL.revokeObjectURL(prev.url);
@@ -495,6 +536,7 @@ export function RichTextEditor({
 
   const handleImageFile = (file: File) => {
     if (!file.type.startsWith("image/")) return;
+    setImageAltText((prev) => prev.trim() || defaultAltFromFile(file));
     setImagePreview((prev) => {
       if (prev?.url.startsWith("blob:")) {
         URL.revokeObjectURL(prev.url);
@@ -509,7 +551,9 @@ export function RichTextEditor({
     setIsInsertingImage(true);
     try {
       const imageUrl = await fileToDataUrl(imagePreview.file);
-      editor.chain().focus().setImage({ src: imageUrl }).run();
+      const alt =
+        imageAltText.trim() || defaultAltFromFile(imagePreview.file) || "Image";
+      editor.chain().focus().setImage({ src: imageUrl, alt }).run();
       closeImageDialog();
     } catch (error) {
       console.error("Failed to insert image:", error);
@@ -520,32 +564,64 @@ export function RichTextEditor({
 
   // Prevent hydration mismatch by only rendering after mount
   const [isMounted, setIsMounted] = useState(false);
+  // TipTap state changes don't re-render React by default — bump to refresh toolbar active styles
+  const [, setEditorTick] = useState(0);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (!editor) return;
+    const refresh = () => setEditorTick((n) => n + 1);
+    editor.on("selectionUpdate", refresh);
+    editor.on("transaction", refresh);
+    return () => {
+      editor.off("selectionUpdate", refresh);
+      editor.off("transaction", refresh);
+    };
+  }, [editor]);
+
   // Show loading state during SSR or before editor is ready
   if (!isMounted || !editor) {
     return (
-      <div className="border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 min-h-[400px] p-4 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-white"></div>
+      <div
+        className={
+          compact
+            ? "flex min-h-[120px] items-center justify-center border border-brand-champagne/25 bg-white p-3 dark:border-white/10 dark:bg-[#211f1c]"
+            : "flex min-h-[400px] items-center justify-center rounded-lg border border-brand-champagne/25 bg-white p-4 dark:border-white/10 dark:bg-[#211f1c]"
+        }
+      >
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-gray-900 dark:border-white" />
       </div>
     );
   }
 
   return (
-    <div className="border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 relative">
+    <div
+      className={
+        className ||
+        (compact
+          ? "relative flex min-h-0 flex-1 flex-col overflow-hidden border-0 bg-white dark:bg-[#211f1c]"
+          : "relative rounded-lg border border-brand-champagne/25 bg-white dark:border-white/10 dark:bg-[#211f1c]")
+      }
+    >
       {editable && (
-        <div className="relative z-20 border-b border-gray-300 dark:border-gray-600 p-2 flex flex-wrap gap-1 overflow-visible">
+        <div
+          className={
+            compact
+              ? "relative z-20 flex shrink-0 flex-wrap gap-0.5 overflow-visible border-b border-brand-champagne/20 p-1 dark:border-white/10"
+              : "relative z-20 flex flex-wrap gap-1 overflow-visible border-b border-brand-champagne/20 p-2 dark:border-white/10"
+          }
+        >
           {/* Text Formatting */}
-          <div className="flex gap-1 border-r border-gray-300 dark:border-gray-600 pr-2 mr-2">
+          <div className="flex gap-1 border-r border-brand-champagne/20 dark:border-white/10 pr-2 mr-2">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => editor.chain().focus().toggleBold().run()}
-              className={editor.isActive("bold") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("bold") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <Bold className="h-4 w-4" />
             </Button>
@@ -554,7 +630,7 @@ export function RichTextEditor({
               variant="ghost"
               size="sm"
               onClick={() => editor.chain().focus().toggleItalic().run()}
-              className={editor.isActive("italic") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("italic") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <Italic className="h-4 w-4" />
             </Button>
@@ -563,69 +639,75 @@ export function RichTextEditor({
               variant="ghost"
               size="sm"
               onClick={() => editor.chain().focus().toggleUnderline().run()}
-              className={editor.isActive("underline") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("underline") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <UnderlineIcon className="h-4 w-4" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleStrike().run()}
-              className={editor.isActive("strike") ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Strikethrough className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleCode().run()}
-              className={editor.isActive("code") ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Code className="h-4 w-4" />
-            </Button>
+            {showStrike ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleStrike().run()}
+                className={editor.isActive("strike") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Strikethrough className="h-4 w-4" />
+              </Button>
+            ) : null}
+            {showCode ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleCode().run()}
+                className={editor.isActive("code") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Code className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
 
           {/* Headings */}
-          <div className="flex gap-1 border-r border-gray-300 dark:border-gray-600 pr-2 mr-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-              className={editor.isActive("heading", { level: 1 }) ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Heading1 className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-              className={editor.isActive("heading", { level: 2 }) ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Heading2 className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-              className={editor.isActive("heading", { level: 3 }) ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Heading3 className="h-4 w-4" />
-            </Button>
-          </div>
+          {showHeadings ? (
+            <div className="flex gap-1 border-r border-brand-champagne/20 dark:border-white/10 pr-2 mr-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+                className={editor.isActive("heading", { level: 1 }) ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Heading1 className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+                className={editor.isActive("heading", { level: 2 }) ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Heading2 className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+                className={editor.isActive("heading", { level: 3 }) ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Heading3 className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : null}
 
           {/* Lists */}
-          <div className="flex gap-1 border-r border-gray-300 dark:border-gray-600 pr-2 mr-2">
+          <div className="flex gap-1 border-r border-brand-champagne/20 dark:border-white/10 pr-2 mr-2">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => editor.chain().focus().toggleBulletList().run()}
-              className={editor.isActive("bulletList") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("bulletList") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <List className="h-4 w-4" />
             </Button>
@@ -634,59 +716,63 @@ export function RichTextEditor({
               variant="ghost"
               size="sm"
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
-              className={editor.isActive("orderedList") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("orderedList") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <ListOrdered className="h-4 w-4" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().toggleBlockquote().run()}
-              className={editor.isActive("blockquote") ? "bg-gray-200 dark:bg-gray-700" : ""}
-            >
-              <Quote className="h-4 w-4" />
-            </Button>
+            {showQuote ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().toggleBlockquote().run()}
+                className={editor.isActive("blockquote") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+              >
+                <Quote className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
 
           {/* Alignment */}
-          <div className="flex gap-1 border-r border-gray-300 dark:border-gray-600 pr-2 mr-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().setTextAlign("left").run()}
-            >
-              <AlignLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().setTextAlign("center").run()}
-            >
-              <AlignCenter className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().setTextAlign("right").run()}
-            >
-              <AlignRight className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().setTextAlign("justify").run()}
-            >
-              <AlignJustify className="h-4 w-4" />
-            </Button>
-          </div>
+          {showAlign ? (
+            <div className="flex gap-1 border-r border-brand-champagne/20 dark:border-white/10 pr-2 mr-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().setTextAlign("left").run()}
+              >
+                <AlignLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().setTextAlign("center").run()}
+              >
+                <AlignCenter className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().setTextAlign("right").run()}
+              >
+                <AlignRight className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().setTextAlign("justify").run()}
+              >
+                <AlignJustify className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : null}
 
           {/* Links & Images */}
-          <div className="flex gap-1 border-r border-gray-300 dark:border-gray-600 pr-2 mr-2">
+          <div className="flex gap-1 border-r border-brand-champagne/20 dark:border-white/10 pr-2 mr-2">
             <Button
               type="button"
               variant="ghost"
@@ -697,135 +783,170 @@ export function RichTextEditor({
                 setShowLinkDialog(true);
                 setShowImageDialog(false);
               }}
-              className={editor.isActive("link") ? "bg-gray-200 dark:bg-gray-700" : ""}
+              className={editor.isActive("link") ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
             >
               <LinkIcon className="h-4 w-4" />
             </Button>
-            <div className="relative">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  clearImagePreview();
-                  setShowLinkDialog(false);
-                  setShowImageDialog((open) => !open);
-                }}
-                className={showImageDialog ? "bg-gray-200 dark:bg-gray-700" : ""}
-              >
-                <ImageIcon className="h-4 w-4" />
-              </Button>
+            {showImage ? (
+              <div className="relative">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    clearImagePreview();
+                    setShowLinkDialog(false);
+                    setShowImageDialog((open) => !open);
+                  }}
+                  className={showImageDialog ? "bg-brand-sweet-bianca dark:bg-white/15" : ""}
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </Button>
 
-              {showImageDialog && (
-                <div className="absolute z-50 top-full left-0 mt-2 w-[min(calc(100vw-2rem),320px)] p-4 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg">
-                  <div className="flex flex-col gap-3">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Insert image</p>
-                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{imageUploadHint}</p>
-                    </div>
-
-                    <input
-                      ref={imageInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) handleImageFile(file);
-                        event.target.value = "";
-                      }}
-                    />
-
-                    {imagePreview ? (
-                      <div className="relative overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={imagePreview.url}
-                          alt="Selected upload preview"
-                          className="max-h-40 w-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={clearImagePreview}
-                          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600"
-                          aria-label="Remove selected image"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
+                {showImageDialog && (
+                  <div className="absolute z-50 top-full left-0 mt-2 w-[min(calc(100vw-2rem),320px)] p-4 bg-white dark:bg-[#282521] border border-brand-champagne/25 dark:border-white/10 rounded-lg shadow-lg">
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-[#211f1c] dark:text-white">Insert image</p>
+                        <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">{imageUploadHint}</p>
                       </div>
-                    ) : (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => imageInputRef.current?.click()}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            imageInputRef.current?.click();
-                          }
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const file = event.dataTransfer.files[0];
+
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
                           if (file) handleImageFile(file);
+                          event.target.value = "";
                         }}
-                        onDragOver={(event) => event.preventDefault()}
-                        className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-4 py-8 transition-colors hover:border-brand-champagne dark:border-gray-600 dark:bg-gray-700"
-                      >
-                        <Upload className="mb-2 h-7 w-7 text-gray-400 dark:text-gray-500" />
-                        <p className="text-center text-xs text-gray-600 dark:text-gray-300">
-                          Drop an image here or click to browse
-                        </p>
-                      </div>
-                    )}
+                      />
 
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={addImage}
-                        disabled={!imagePreview || isInsertingImage}
-                      >
-                        {isInsertingImage ? "Inserting..." : "Insert image"}
-                      </Button>
-                      {imagePreview && (
+                      {imagePreview ? (
+                        <div className="space-y-2">
+                          <div className="relative overflow-hidden rounded-lg border border-brand-champagne/20 dark:border-white/10">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imagePreview.url}
+                              alt="Selected upload preview"
+                              className="max-h-40 w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={clearImagePreview}
+                              className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600"
+                              aria-label="Remove selected image"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <label className="block">
+                            <span className="mb-1 block text-xs font-medium text-[#211f1c] dark:text-white/80">
+                              Alt text (accessibility)
+                            </span>
+                            <input
+                              type="text"
+                              value={imageAltText}
+                              onChange={(e) => setImageAltText(e.target.value)}
+                              placeholder="Describe the image"
+                              className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] outline-none focus:border-brand-champagne focus:ring-1 focus:ring-brand-champagne dark:border-white/10 dark:bg-white/5 dark:text-white"
+                            />
+                          </label>
+                        </div>
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => imageInputRef.current?.click()}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              imageInputRef.current?.click();
+                            }
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault();
+                            const file = event.dataTransfer.files[0];
+                            if (file) handleImageFile(file);
+                          }}
+                          onDragOver={(event) => event.preventDefault()}
+                          className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-brand-champagne/30 bg-[#f7f5f2] px-4 py-8 transition-colors hover:border-brand-champagne dark:border-white/15 dark:bg-white/[0.04]"
+                        >
+                          <Upload className="mb-2 h-7 w-7 text-brand-champagne dark:text-white/40" />
+                          <p className="text-center text-xs text-brand-champagne dark:text-white/55">
+                            Drop an image here or click to browse
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={addImage}
+                          disabled={!imagePreview || isInsertingImage}
+                        >
+                          {isInsertingImage ? "Inserting..." : "Insert image"}
+                        </Button>
+                        {imagePreview && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => imageInputRef.current?.click()}
+                            disabled={isInsertingImage}
+                          >
+                            Replace
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => imageInputRef.current?.click()}
+                          onClick={closeImageDialog}
                           disabled={isInsertingImage}
                         >
-                          Replace
+                          Cancel
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={closeImageDialog}
-                        disabled={isInsertingImage}
-                      >
-                        Cancel
-                      </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              title="Insert product grid"
-              onClick={() => {
-                setShowLinkDialog(false);
-                setShowImageDialog(false);
-                setShowProductGridDialog(true);
-              }}
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
+                )}
+              </div>
+            ) : null}
+            {showBlogInserts ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  title="Insert product grid"
+                  onClick={() => {
+                    setShowLinkDialog(false);
+                    setShowImageDialog(false);
+                    setShowTrainingGridDialog(false);
+                    setShowProductGridDialog(true);
+                  }}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  title={t("admin.blogTrainingGrid.toolbarTitle")}
+                  onClick={() => {
+                    setShowLinkDialog(false);
+                    setShowImageDialog(false);
+                    setShowProductGridDialog(false);
+                    setShowTrainingGridDialog(true);
+                  }}
+                >
+                  <GraduationCap className="h-4 w-4" />
+                </Button>
+              </>
+            ) : null}
           </div>
 
           {/* Undo/Redo */}
@@ -839,21 +960,34 @@ export function RichTextEditor({
             >
               <Undo className="h-4 w-4" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editor.chain().focus().redo().run()}
-              disabled={!editor.can().redo()}
-            >
-              <Redo className="h-4 w-4" />
-            </Button>
+            {showRedo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => editor.chain().focus().redo().run()}
+                disabled={!editor.can().redo()}
+              >
+                <Redo className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
+          {toolbarEnd ? (
+            <div className="ml-auto flex items-center gap-1 border-l border-brand-champagne/20 pl-2 dark:border-white/10">
+              {toolbarEnd}
+            </div>
+          ) : null}
         </div>
       )}
 
       {/* Editor Content */}
-      <div className="overflow-auto max-h-[600px]">
+      <div
+        className={
+          compact
+            ? "min-h-0 flex-1 overflow-auto"
+            : "max-h-[600px] overflow-auto"
+        }
+      >
         <EditorContent editor={editor} />
       </div>
 
@@ -870,16 +1004,29 @@ export function RichTextEditor({
         }}
       />
 
+      <BlogTrainingGridDialog
+        open={showTrainingGridDialog}
+        onClose={() => setShowTrainingGridDialog(false)}
+        onConfirm={(trainingIds, columns) => {
+          editor
+            ?.chain()
+            .focus()
+            .insertBlogTrainingGrid({ trainingIds, columns })
+            .run();
+          setShowTrainingGridDialog(false);
+        }}
+      />
+
       {/* Link Dialog */}
       {showLinkDialog && (
-        <div className="absolute z-50 top-full left-0 mt-2 p-4 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg min-w-[300px]">
+        <div className="absolute z-50 top-full left-0 mt-2 p-4 bg-white dark:bg-[#282521] border border-brand-champagne/25 dark:border-white/10 rounded-lg shadow-lg min-w-[300px]">
           <div className="flex flex-col gap-2">
             <input
               type="url"
               placeholder="Enter URL"
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
-              className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              className="px-3 py-2 border border-brand-champagne/25 dark:border-white/10 rounded bg-white dark:bg-white/5 text-[#211f1c] dark:text-white"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();

@@ -148,7 +148,7 @@ export function PaymentMethodSection({
                           <CardNumberElement
                             options={{
                               showIcon: true,
-                              placeholder: "ACCT-000015",
+                              placeholder: t("checkout.cardNumberPlaceholder"),
                               style: fieldStyle,
                             }}
                             onReady={() => setCardReady(true)}
@@ -163,7 +163,7 @@ export function PaymentMethodSection({
                           <StripeField>
                             <CardExpiryElement
                               options={{
-                                placeholder: "MM / AA",
+                                placeholder: t("checkout.cardExpiryPlaceholder"),
                                 style: fieldStyle,
                               }}
                             />

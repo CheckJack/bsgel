@@ -7,6 +7,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useLanguage } from "@/contexts/language-context";
 import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
+import {
   Search,
   Plus,
   ArrowUp,
@@ -196,29 +202,32 @@ export default function AdminTrainingsPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("admin.trainings.title")}</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Trainings{" "}
-          <span className="mx-2">&gt;</span> Programs
-        </div>
+      <div className="mb-6 border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          {t("admin.trainings.title")}
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Training programs
+        </p>
       </div>
 
       {/* Search and Add Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
             {/* Search Bar */}
             <div className="flex-1">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                 <input
                   type="text"
                   placeholder={t("admin.trainings.searchPrograms")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne dark:placeholder:text-brand-champagne"
                 />
               </div>
             </div>
@@ -226,7 +235,7 @@ export default function AdminTrainingsPage() {
             {/* Add New Button */}
             <div className="flex gap-2">
               <Link href="/admin/trainings/new">
-                <Button className="bg-blue-600 hover:bg-blue-700">
+                <Button className="bg-brand-black text-white hover:bg-pink-900">
                   <Plus className="h-4 w-4 mr-2" />
                   Add Program
                 </Button>
@@ -249,31 +258,31 @@ export default function AdminTrainingsPage() {
       </Card>
 
       {/* Programs Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden">
         <CardContent className="p-0">
           {isLoading && programs.length === 0 ? (
             <div className="flex items-center justify-center min-h-[400px]">
-              <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+              <Loader2 className="h-8 w-8 animate-spin text-brand-champagne" />
             </div>
           ) : programs.length === 0 ? (
             <div className="text-center py-12 px-6">
               <div className="max-w-md mx-auto">
                 <div className="mb-4">
-                  <div className="mx-auto w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                    <Search className="h-8 w-8 text-gray-400" />
+                  <div className="mx-auto w-16 h-16 bg-[#f7f5f2] dark:bg-white/10 rounded-full flex items-center justify-center">
+                    <Search className="h-8 w-8 text-brand-champagne" />
                   </div>
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                <h3 className="text-lg font-semibold text-[#211f1c] dark:text-white mb-2">
                   No training programs found
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+                <p className="text-sm text-brand-champagne dark:text-brand-champagne mb-6">
                   {debouncedSearchQuery
                     ? t("admin.trainings.adjustSearch")
                     : t("admin.trainings.emptyPrograms")}
                 </p>
                 {!debouncedSearchQuery && (
                   <Link href="/admin/trainings/new">
-                    <Button className="bg-blue-600 hover:bg-blue-700">
+                    <Button className="bg-brand-black text-white hover:bg-pink-900">
                       <Plus className="h-4 w-4 mr-2" />
                       Create Program
                     </Button>
@@ -285,39 +294,38 @@ export default function AdminTrainingsPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <tr className="border-b border-brand-champagne/15 dark:border-white/10 bg-[#f7f5f2]/80 dark:bg-white/[0.03]">
+                    <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider`}>
                       Order
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider">
                       Program
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider`}>
                       Details
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider`}>
                       Sessions
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider`}>
                       Created
                     </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-brand-champagne dark:text-white/55 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                   {programs.map((program) => (
                     <tr
                       key={program.id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                     >
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm text-gray-600 w-6 text-center">
+                          <span className="text-sm text-brand-champagne w-6 text-center">
                             {program.displayOrder}
                           </span>
                           <Button
@@ -352,16 +360,16 @@ export default function AdminTrainingsPage() {
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-xs">
+                            <p className="text-sm font-medium text-[#211f1c] dark:text-white truncate max-w-xs">
                               {program.title}
                             </p>
                             {program.openBooking && (
-                              <span className="mt-1 inline-flex rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+                              <span className="mt-1 inline-flex rounded-full bg-brand-sweet-bianca/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca">
                                 {t("admin.trainings.openBookingBadge")}
                               </span>
                             )}
                             {program.description && (
-                              <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs mt-1">
+                              <p className="text-xs text-brand-champagne dark:text-brand-champagne truncate max-w-xs mt-1">
                                 {program.description}
                               </p>
                             )}
@@ -370,17 +378,17 @@ export default function AdminTrainingsPage() {
                       </td>
 
                       {/* Details Column */}
-                      <td className="px-6 py-4">
+                      <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
                         <div className="flex flex-col gap-1 text-sm">
-                          <div className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
+                          <div className="flex items-center gap-1 text-[#514c45] dark:text-white/70">
                             <Clock className="h-4 w-4" />
                             <span>{program.duration} hours</span>
                           </div>
-                          <div className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
+                          <div className="flex items-center gap-1 text-[#514c45] dark:text-white/70">
                             <span>€{program.price.toFixed(2)}</span>
                           </div>
                           {program.includedProducts && program.includedProducts.length > 0 && (
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            <div className="text-xs text-brand-champagne dark:text-brand-champagne mt-1">
                               {program.includedProducts.length} product{program.includedProducts.length !== 1 ? "s" : ""} included
                             </div>
                           )}
@@ -388,10 +396,10 @@ export default function AdminTrainingsPage() {
                       </td>
 
                       {/* Sessions Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
+                        <div className="text-sm text-[#211f1c] dark:text-white">
                           <div>{program.upcomingSessions} upcoming</div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                          <div className="text-xs text-brand-champagne dark:text-brand-champagne">
                             {program.totalBookings} bookings
                           </div>
                         </div>
@@ -405,11 +413,11 @@ export default function AdminTrainingsPage() {
                               handleToggleStatus(program.id, program.isActive)
                             }
                             disabled={togglingStatus === program.id}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                              program.isActive
-                                ? "bg-green-500"
-                                : "bg-gray-300 dark:bg-gray-600"
-                            } ${togglingStatus === program.id ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:ring-offset-2 ${
+ program.isActive
+ ? "bg-green-500"
+ : "bg-brand-champagne/40 dark:bg-white/20"
+ } ${togglingStatus === program.id ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                             title={
                               program.isActive
                                 ? t("admin.trainings.clickDeactivate")
@@ -418,16 +426,16 @@ export default function AdminTrainingsPage() {
                           >
                             <span
                               className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                program.isActive ? "translate-x-6" : "translate-x-1"
-                              }`}
+ program.isActive ? "translate-x-6" : "translate-x-1"
+ }`}
                             />
                           </button>
                           <span
                             className={`text-xs font-medium ${
-                              program.isActive
-                                ? "text-green-800 dark:text-green-200"
-                                : "text-gray-600 dark:text-gray-400"
-                            }`}
+ program.isActive
+ ? "text-green-800 dark:text-green-200"
+ : "text-brand-champagne dark:text-brand-champagne"
+ }`}
                           >
                             {program.isActive ? t("admin.trainings.active") : t("admin.trainings.inactive")}
                           </span>
@@ -435,36 +443,40 @@ export default function AdminTrainingsPage() {
                       </td>
 
                       {/* Created Date Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
+                      <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
+                        <span className="text-sm text-[#211f1c] dark:text-white">
                           {formatDate(program.createdAt)}
                         </span>
                       </td>
 
                       {/* Actions Column */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <Link href={`/admin/trainings/${program.id}`}>
-                            <Button variant="outline" size="sm" className="text-xs">
-                              <Edit className="h-3 w-3 mr-1" />
-                              Edit
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                            onClick={() => handleDelete(program.id, program.title)}
-                            disabled={deletingId === program.id}
-                          >
-                            {deletingId === program.id ? (
-                              <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3 w-3 mr-1" />
-                            )}
-                            Delete
-                          </Button>
-                        </div>
+                      <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}>
+                        <AdminRowActions
+                          menuLabel="Actions"
+                          actions={[
+                            {
+                              id: "edit",
+                              label: "Edit",
+                              icon: <Edit className="h-3.5 w-3.5" />,
+                              href: `/admin/trainings/${program.id}`,
+                            },
+                            {
+                              id: "delete",
+                              label: deletingId === program.id ? "Deleting..." : "Delete",
+                              icon:
+                                deletingId === program.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                ),
+                              variant: "destructive",
+                              className:
+                                "text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20",
+                              disabled: deletingId === program.id,
+                              onClick: () => handleDelete(program.id, program.title),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

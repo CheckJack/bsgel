@@ -220,10 +220,10 @@ export function BlogProductGridDialog({
                   type="button"
                   onClick={() => setProductCount(count)}
                   className={`rounded-lg border px-4 py-6 text-center transition-colors ${
-                    productCount === count
-                      ? "border-pink-900 bg-pink-50 text-pink-900 dark:bg-pink-950/30"
-                      : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
-                  }`}
+ productCount === count
+ ? "border-pink-900 bg-pink-50 text-pink-900 dark:bg-pink-950/30"
+ : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+ }`}
                 >
                   <span className="block text-2xl font-semibold">{count}</span>
                   <span className="mt-1 block text-xs uppercase tracking-wide text-gray-500">
@@ -253,10 +253,10 @@ export function BlogProductGridDialog({
                         setSearchResults([]);
                       }}
                       className={`rounded-lg border p-3 text-left transition-colors ${
-                        isActive
-                          ? "border-pink-900 ring-1 ring-pink-900"
-                          : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
-                      }`}
+ isActive
+ ? "border-pink-900 ring-1 ring-pink-900"
+ : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+ }`}
                     >
                       <p className="text-[10px] font-medium uppercase tracking-wide text-gray-500">
                         Slot {index + 1}
@@ -322,7 +322,7 @@ export function BlogProductGridDialog({
                             type="button"
                             disabled={alreadySelected && slots[activeSlot]?.productId !== product.id}
                             onClick={() => handleSelectProduct(product)}
-                            className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-gray-800"
+                            className="flex w-full items-center gap-3 px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-gray-800"
                           >
                             {product.image ? (
                               <div className="flex size-14 shrink-0 items-center justify-center rounded bg-gray-50 p-1 dark:bg-gray-800">

@@ -6,6 +6,12 @@ import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 import { formatPrice } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import { Search, ChevronLeft, ChevronRight, Pencil, Trash2, Eye, EyeOff, X, Eye as ViewIcon, CheckCircle2, XCircle, Check } from "lucide-react";
@@ -149,7 +155,7 @@ export default function AdminUsersPage() {
   // Generate random avatar color based on user id
   const getAvatarColor = (id: string) => {
     const colors = [
-      "bg-blue-500",
+      "bg-pink-900",
       "bg-green-500",
       "bg-purple-500",
       "bg-pink-500",
@@ -311,17 +317,27 @@ export default function AdminUsersPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{t("users.backendUsers")}</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Users
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Admin and staff accounts
+        </p>
+      </div>
+        <div className="text-sm text-brand-champagne dark:text-brand-champagne">
           {t("sidebar.dashboard")} <span className="mx-2">&gt;</span> {t("sidebar.users")}{" "}
           <span className="mx-2">&gt;</span> {t("users.backendUsers")}
         </div>
@@ -335,13 +351,13 @@ export default function AdminUsersPage() {
       )}
 
       {/* Search and Add Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
             {/* Search Bar */}
             <div className="flex-1 max-w-md">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                 <Input
                   type="text"
                   placeholder={t("common.search")}
@@ -355,7 +371,7 @@ export default function AdminUsersPage() {
             {/* Add New Button */}
             <div className="flex-shrink-0">
               <Link href="/admin/users/new">
-                <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
+                <Button className="bg-brand-black text-white hover:bg-pink-900 w-full sm:w-auto">
                   + {t("users.newUser")}
                 </Button>
               </Link>
@@ -365,38 +381,44 @@ export default function AdminUsersPage() {
       </Card>
 
       {/* Users Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                <tr className="border-b border-brand-champagne/15 bg-[#f7f5f2]/80 dark:border-white/10 dark:bg-white/[0.03]">
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                     {t("users.userName")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                     {t("common.status")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
                     {t("common.email")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
                     {t("users.permissions")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th
+                    className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80`}
+                  >
                     {t("users.createdAt")}
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                     {t("common.actions")}
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {paginatedUsers.length === 0 ? (
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
+                      className="px-6 py-12 text-center text-brand-champagne dark:text-brand-champagne"
                     >
                       <div className="flex flex-col items-center gap-2">
                         <p className="text-base font-medium">{t("users.noUsers")}</p>
@@ -414,23 +436,23 @@ export default function AdminUsersPage() {
                     return (
                       <tr
                         key={user.id}
-                        className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        className="transition-colors"
                       >
                         {/* User Column */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3 min-w-0">
                             <div
                               className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 ${getAvatarColor(
-                                user.id
-                              )} flex items-center justify-center text-white font-semibold text-sm`}
+ user.id
+ )} flex items-center justify-center text-white font-semibold text-sm`}
                             >
                               {getInitials(user.name, user.email)}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                              <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
                                 {user.name || user.email.split("@")[0]}
                               </p>
-                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                              <p className="text-xs text-brand-champagne dark:text-brand-champagne mt-0.5">
                                 {t("users.backendWorker")}
                               </p>
                             </div>
@@ -470,10 +492,10 @@ export default function AdminUsersPage() {
                               // No certification - show active/inactive status
                               return (
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                  user.isActive !== false
-                                    ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                                    : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                                }`}>
+ user.isActive !== false
+ ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+ : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+ }`}>
                                   {user.isActive !== false ? t("users.active") : t("users.inactive")}
                                 </span>
                               );
@@ -482,56 +504,59 @@ export default function AdminUsersPage() {
                         </td>
 
                         {/* Email Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white">
                             {user.email}
                           </span>
                         </td>
 
                         {/* Permissions Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white">
                             {t("users.permissionCount", { count: permissionCount.toString(), total: totalPermissions.toString() })}
                           </span>
                         </td>
 
                         {/* Created Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white">
                             {new Date(user.createdAt).toLocaleDateString()}
                           </span>
                         </td>
 
                         {/* Actions Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleViewDetails(user)}
-                              className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                              title={t("users.viewDetails")}
-                            >
-                              <ViewIcon className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleEdit(user)}
-                              className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
-                              title={t("common.edit")}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteClick(user)}
-                              disabled={isCurrentUser}
-                              className={`p-2 rounded-lg transition-colors ${
-                                isCurrentUser
-                                  ? "text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50"
-                                  : "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-                              }`}
-                              title={isCurrentUser ? t("form.cannotDeleteOwnAccount") : t("common.delete")}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
+                        <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}>
+                          <AdminRowActions
+                            menuLabel={t("common.actions")}
+                            actions={[
+                              {
+                                id: "view",
+                                label: t("users.viewDetails"),
+                                icon: <ViewIcon className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                onClick: () => handleViewDetails(user),
+                              },
+                              {
+                                id: "edit",
+                                label: t("common.edit"),
+                                icon: <Pencil className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                onClick: () => handleEdit(user),
+                              },
+                              {
+                                id: "delete",
+                                label: t("common.delete"),
+                                icon: <Trash2 className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                variant: "destructive",
+                                disabled: isCurrentUser,
+                                title: isCurrentUser
+                                  ? t("form.cannotDeleteOwnAccount")
+                                  : t("common.delete"),
+                                onClick: () => handleDeleteClick(user),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -543,16 +568,16 @@ export default function AdminUsersPage() {
 
           {/* Pagination */}
           {filteredUsers.length > 0 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
+                <div className="text-sm text-brand-champagne dark:text-brand-champagne">
                   {t("table.showing")} {paginationStart}-{paginationEnd} {t("table.of")} {filteredUsers.length} {t("table.entries")}
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
                     onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -567,21 +592,21 @@ export default function AdminUsersPage() {
                     .map((page, idx, arr) => (
                       <div key={page} className="flex items-center gap-1">
                         {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                          <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-pink-900 text-white"
+ : "border border-brand-champagne/25 dark:border-white/10 text-[#211f1c] dark:text-white/80 "
+ }`}
                         >
                           {page}
                         </button>
                         {idx < arr.length - 1 &&
                           arr[idx + 1] !== page + 1 && (
-                            <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                            <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                           )}
                       </div>
                     ))}
@@ -591,7 +616,7 @@ export default function AdminUsersPage() {
                       setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                     }
                     disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -605,10 +630,10 @@ export default function AdminUsersPage() {
       {/* Edit User Modal */}
       {showEditModal && selectedUser && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
                   {t("users.editUser")}
                 </h2>
                 <button
@@ -632,7 +657,7 @@ export default function AdminUsersPage() {
                       createCoupon: "deny",
                     });
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -654,7 +679,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label
                     htmlFor="edit-name"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
                     {t("users.name")} *
                   </label>
@@ -674,7 +699,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label
                     htmlFor="edit-email"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
                     {t("users.email")} *
                   </label>
@@ -694,7 +719,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label
                     htmlFor="edit-password"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                    className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                   >
                     {t("users.newPassword")} ({t("users.leaveBlankToKeep")})
                   </label>
@@ -712,7 +737,7 @@ export default function AdminUsersPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                     >
                       {showPassword ? (
                         <EyeOff className="h-5 w-5" />
@@ -727,7 +752,7 @@ export default function AdminUsersPage() {
                   <div>
                     <label
                       htmlFor="edit-confirmPassword"
-                      className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+                      className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2"
                     >
                       {t("users.confirmNewPassword")}
                     </label>
@@ -750,7 +775,7 @@ export default function AdminUsersPage() {
                         onClick={() =>
                           setShowConfirmPassword(!showConfirmPassword)
                         }
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-brand-champagne dark:text-white/40 hover:text-brand-champagne dark:hover:text-white"
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="h-5 w-5" />
@@ -764,7 +789,7 @@ export default function AdminUsersPage() {
 
                 {/* Status Toggle */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     {t("common.status")}
                   </label>
                   <div className="flex gap-2">
@@ -772,10 +797,10 @@ export default function AdminUsersPage() {
                       type="button"
                       onClick={() => setEditFormData({ ...editFormData, isActive: true })}
                       className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                        editFormData.isActive
-                          ? "bg-green-600 text-white"
-                          : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                      }`}
+ editFormData.isActive
+ ? "bg-green-600 text-white"
+ : "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 border border-brand-champagne/25 dark:border-white/10 "
+ }`}
                     >
                       {editFormData.isActive && <Check className="h-4 w-4" />}
                       {t("users.active")}
@@ -784,10 +809,10 @@ export default function AdminUsersPage() {
                       type="button"
                       onClick={() => setEditFormData({ ...editFormData, isActive: false })}
                       className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                        !editFormData.isActive
-                          ? "bg-red-600 text-white"
-                          : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                      }`}
+ !editFormData.isActive
+ ? "bg-red-600 text-white"
+ : "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 border border-brand-champagne/25 dark:border-white/10 "
+ }`}
                     >
                       {!editFormData.isActive && <Check className="h-4 w-4" />}
                       {t("users.inactive")}
@@ -797,13 +822,13 @@ export default function AdminUsersPage() {
 
                 {/* Permissions Section */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-3">
                     {t("users.permissions")}
                   </label>
                   <div className="space-y-3">
                     {(["addProduct", "updateProduct", "deleteProduct", "applyDiscount", "createCoupon"] as const).map((permission) => (
                       <div key={permission}>
-                        <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">
+                        <label className="block text-xs font-medium text-brand-champagne dark:text-brand-champagne mb-1.5">
                           {t(`users.${permission}`)}
                         </label>
                         <div className="flex gap-2">
@@ -811,10 +836,10 @@ export default function AdminUsersPage() {
                             type="button"
                             onClick={() => handlePermissionChange(permission, "allow")}
                             className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
-                              editPermissions[permission] === "allow"
-                                ? "bg-green-600 text-white"
-                                : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                            }`}
+ editPermissions[permission] === "allow"
+ ? "bg-green-600 text-white"
+ : "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 border border-brand-champagne/25 dark:border-white/10 "
+ }`}
                           >
                             {editPermissions[permission] === "allow" && <Check className="h-3 w-3" />}
                             {t("users.allow")}
@@ -823,10 +848,10 @@ export default function AdminUsersPage() {
                             type="button"
                             onClick={() => handlePermissionChange(permission, "deny")}
                             className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
-                              editPermissions[permission] === "deny"
-                                ? "bg-red-600 text-white"
-                                : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
-                            }`}
+ editPermissions[permission] === "deny"
+ ? "bg-red-600 text-white"
+ : "border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] text-[#211f1c] dark:text-white/80 border border-brand-champagne/25 dark:border-white/10 "
+ }`}
                           >
                             {editPermissions[permission] === "deny" && <Check className="h-3 w-3" />}
                             {t("users.deny")}
@@ -860,14 +885,14 @@ export default function AdminUsersPage() {
                         createCoupon: "deny",
                       });
                     }}
-                    className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                    className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   >
                     {t("common.cancel")}
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 bg-brand-black text-white hover:bg-pink-900 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
                       <>
@@ -888,10 +913,10 @@ export default function AdminUsersPage() {
       {/* Delete Confirmation Modal */}
       {showDeleteModal && userToDelete && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-md">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-md">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
                   {t("users.deleteUser")}
                 </h2>
                 <button
@@ -900,7 +925,7 @@ export default function AdminUsersPage() {
                     setUserToDelete(null);
                     setError("");
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -919,14 +944,14 @@ export default function AdminUsersPage() {
               )}
 
               <div className="mb-6">
-                <p className="text-gray-700 dark:text-gray-300 mb-4">
+                <p className="text-[#211f1c] dark:text-white/80 mb-4">
                   {t("users.deleteConfirm")}
                 </p>
-                <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg">
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                <div className="bg-[#f7f5f2] dark:bg-white/[0.03] p-4 rounded-lg">
+                  <p className="font-semibold text-[#211f1c] dark:text-white">
                     {userToDelete.name || userToDelete.email.split("@")[0]}
                   </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                  <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                     {userToDelete.email}
                   </p>
                 </div>
@@ -940,7 +965,7 @@ export default function AdminUsersPage() {
                     setUserToDelete(null);
                     setError("");
                   }}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                  className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                   disabled={isDeleting}
                 >
                   {t("common.cancel")}
@@ -969,10 +994,10 @@ export default function AdminUsersPage() {
       {/* User Details Modal */}
       {showDetailsModal && selectedUser && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <Card className="bg-white dark:bg-gray-800 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <CardContent className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                <h2 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
                   {t("users.userDetails")}
                 </h2>
                 <button
@@ -980,7 +1005,7 @@ export default function AdminUsersPage() {
                     setShowDetailsModal(false);
                     setSelectedUser(null);
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="text-brand-champagne hover:text-brand-champagne dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -988,19 +1013,19 @@ export default function AdminUsersPage() {
 
               <div className="space-y-6">
                 {/* User Info */}
-                <div className="flex items-center gap-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <div className="flex items-center gap-4 pb-4 border-b border-brand-champagne/15 dark:border-white/10">
                   <div
                     className={`relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 ${getAvatarColor(
-                      selectedUser.id
-                    )} flex items-center justify-center text-white font-semibold text-lg`}
+ selectedUser.id
+ )} flex items-center justify-center text-white font-semibold text-lg`}
                   >
                     {getInitials(selectedUser.name, selectedUser.email)}
                   </div>
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                    <h3 className="text-lg font-semibold text-[#211f1c] dark:text-white">
                       {selectedUser.name || selectedUser.email.split("@")[0]}
                     </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                    <p className="text-sm text-brand-champagne dark:text-brand-champagne">
                       {selectedUser.email}
                     </p>
                   </div>
@@ -1008,7 +1033,7 @@ export default function AdminUsersPage() {
 
                 {/* Status */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     {t("common.status")}
                   </label>
                   {(() => {
@@ -1035,10 +1060,10 @@ export default function AdminUsersPage() {
                     } else {
                       return (
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                          selectedUser.isActive !== false
-                            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                            : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                        }`}>
+ selectedUser.isActive !== false
+ ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+ : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+ }`}>
                           {selectedUser.isActive !== false ? (
                             <>
                               <CheckCircle2 className="h-4 w-4 mr-1" />
@@ -1058,22 +1083,22 @@ export default function AdminUsersPage() {
 
                 {/* Permissions */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                     {t("users.permissions")}
                   </label>
-                  <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg space-y-2">
+                  <div className="bg-[#f7f5f2] dark:bg-white/[0.03] p-4 rounded-lg space-y-2">
                     {(["addProduct", "updateProduct", "deleteProduct", "applyDiscount", "createCoupon"] as const).map((permission) => {
                       const permValue = (selectedUser.permissions as Permission)?.[permission] || "deny";
                       return (
                         <div key={permission} className="flex items-center justify-between">
-                          <span className="text-sm text-gray-700 dark:text-gray-300">
+                          <span className="text-sm text-[#211f1c] dark:text-white/80">
                             {t(`users.${permission}`)}
                           </span>
                           <span className={`text-xs font-medium px-2 py-1 rounded ${
-                            permValue === "allow"
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                          }`}>
+ permValue === "allow"
+ ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+ : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+ }`}>
                             {permValue === "allow" ? t("users.allowed") : t("users.denied")}
                           </span>
                         </div>
@@ -1085,19 +1110,19 @@ export default function AdminUsersPage() {
                 {/* Dates */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-1">
                       {t("users.createdAt")}
                     </label>
-                    <p className="text-sm text-gray-900 dark:text-gray-100">
+                    <p className="text-sm text-[#211f1c] dark:text-white">
                       {new Date(selectedUser.createdAt).toLocaleString()}
                     </p>
                   </div>
                   {selectedUser.lastLoginAt && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-1">
                         {t("users.lastLogin")}
                       </label>
-                      <p className="text-sm text-gray-900 dark:text-gray-100">
+                      <p className="text-sm text-[#211f1c] dark:text-white">
                         {new Date(selectedUser.lastLoginAt).toLocaleString()}
                       </p>
                     </div>
@@ -1105,34 +1130,34 @@ export default function AdminUsersPage() {
                 </div>
 
                 {/* Stats */}
-                <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <div className="grid grid-cols-2 gap-4 pt-4 border-t border-brand-champagne/15 dark:border-white/10">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-1">
                       {t("users.orderCount")}
                     </label>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="text-lg font-semibold text-[#211f1c] dark:text-white">
                       {selectedUser.orderCount}
                     </p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-1">
                       {t("users.totalSpent")}
                     </label>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="text-lg font-semibold text-[#211f1c] dark:text-white">
                       {formatPrice(selectedUser.totalSpent)}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex gap-3 mt-6 pt-6 border-t border-brand-champagne/15 dark:border-white/10">
                 <Button
                   type="button"
                   onClick={() => {
                     setShowDetailsModal(false);
                     handleEdit(selectedUser);
                   }}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                  className="flex-1 bg-brand-black text-white hover:bg-pink-900 text-white"
                 >
                   {t("users.editUser")}
                 </Button>
@@ -1142,7 +1167,7 @@ export default function AdminUsersPage() {
                     setShowDetailsModal(false);
                     setSelectedUser(null);
                   }}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200"
+                  className="flex-1 bg-[#f4f0eb] hover:bg-brand-champagne/30 text-[#211f1c] dark:bg-white/10 dark:hover:bg-brand-champagne dark:text-white"
                 >
                   {t("common.close")}
                 </Button>

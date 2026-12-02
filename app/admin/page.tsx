@@ -1,14 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { KPICard } from "@/components/admin/kpi-card";
 import { ChartCard } from "@/components/admin/chart-card";
 import { RecentOrderChart } from "@/components/admin/recent-order-chart";
 import { NewComments } from "@/components/admin/new-comments";
 import { OrdersEarnings } from "@/components/admin/orders-earnings";
 import { TopProductsCountries } from "@/components/admin/top-products-countries";
-import { CheckCircle2, DollarSign, FileText, Users } from "lucide-react";
+import { AdminTodosWidget } from "@/components/admin/admin-todos-widget";
+import { Package, ShoppingCart, Clock3, Wallet } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
+
+function monthOverMonthPercent(values: number[]): number | null {
+  if (values.length < 2) return null;
+  const current = values[values.length - 1] ?? 0;
+  const previous = values[values.length - 2] ?? 0;
+  if (previous === 0) return current === 0 ? 0 : null;
+  return ((current - previous) / previous) * 100;
+}
 
 export default function AdminDashboardPage() {
   const { t } = useLanguage();
@@ -22,7 +31,6 @@ export default function AdminDashboardPage() {
   const [earningsTimeSeries, setEarningsTimeSeries] = useState<any[]>([]);
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
   const [topProducts, setTopProducts] = useState<any[]>([]);
-  const [topCountries, setTopCountries] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [chartData, setChartData] = useState<any[]>([]);
@@ -38,8 +46,6 @@ export default function AdminDashboardPage() {
 
       if (res.ok) {
         const data = await res.json();
-        
-        console.log("✅ Stats fetched:", data);
         setStats({
           totalProducts: data.totalProducts,
           totalOrders: data.totalOrders,
@@ -50,11 +56,9 @@ export default function AdminDashboardPage() {
         setEarningsTimeSeries(data.earningsTimeSeries || []);
         setRecentOrders(data.recentOrders || []);
         setTopProducts(data.topProducts || []);
-        setTopCountries(data.topCountries || []);
       } else {
         const errorData = await res.json().catch(() => ({ error: "Unknown error" }));
-        console.error("❌ Failed to fetch stats:", res.status, errorData);
-        // Set defaults if API call failed
+        console.error("Failed to fetch stats:", res.status, errorData);
         setStats({
           totalProducts: 0,
           totalOrders: 0,
@@ -63,7 +67,7 @@ export default function AdminDashboardPage() {
         });
       }
     } catch (error) {
-      console.error("❌ Error fetching stats:", error);
+      console.error("Error fetching stats:", error);
       setStats({
         totalProducts: 0,
         totalOrders: 0,
@@ -77,80 +81,97 @@ export default function AdminDashboardPage() {
 
   const handleRefresh = async () => {
     setIsLoading(true);
-    setRefreshTrigger(prev => prev + 1);
+    setRefreshTrigger((prev) => prev + 1);
     await fetchStats();
   };
 
+  const ordersSeries = useMemo(
+    () => ordersTimeSeries.map((point) => Number(point.orders || 0)),
+    [ordersTimeSeries]
+  );
+  const revenueSeries = useMemo(
+    () => earningsTimeSeries.map((point) => Number(point.revenue || 0)),
+    [earningsTimeSeries]
+  );
+
+  const ordersTrend = useMemo(() => monthOverMonthPercent(ordersSeries), [ordersSeries]);
+  const revenueTrend = useMemo(() => monthOverMonthPercent(revenueSeries), [revenueSeries]);
+
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-pink-900" />
+          <span className="text-xs uppercase tracking-[0.16em] text-brand-champagne">
+            {t("dashboard.title")}
+          </span>
+        </div>
       </div>
     );
   }
 
-  // Generate graph data from stats (placeholder for now - could be enhanced with historical data)
-  const salesData = Array(12).fill(Math.floor(stats.totalOrders / 12) || 0);
-  const incomeData = Array(12).fill(Math.floor(stats.totalRevenue / 12) || 0);
-  const ordersData = Array(12).fill(Math.floor(stats.totalOrders / 12) || 0);
-  const visitorData = Array(12).fill(Math.floor(stats.totalProducts / 12) || 0);
-
   return (
     <div>
-      <div className="mb-6 sm:mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">{t("dashboard.title")}</h1>
-        <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mt-1">{t("dashboard.welcome")}</p>
+      <div className="mb-6 flex flex-col gap-1 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:mb-8">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          {t("dashboard.title")}
+        </h1>
+        <p className="text-sm text-brand-champagne-dark/80 dark:text-white/50 sm:text-base">
+          {t("dashboard.welcome")}
+        </p>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
         <KPICard
-          title={t("dashboard.totalSales")}
+          title={t("dashboard.totalOrders")}
           value={stats.totalOrders.toLocaleString()}
-          trend={1.56}
-          icon={<CheckCircle2 className="h-7 w-7" />}
-          iconColor="#10b981"
-          graphColor="#10b981"
-          graphData={salesData}
+          trend={ordersTrend}
+          trendLabel={t("dashboard.vsLastMonth")}
+          icon={<ShoppingCart className="h-5 w-5" />}
+          accent="pink"
+          graphData={ordersSeries.length ? ordersSeries : [0, 0]}
         />
         <KPICard
           title={t("dashboard.totalIncome")}
-          value={`€${stats.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-          trend={-1.56}
-          icon={<DollarSign className="h-7 w-7" />}
-          iconColor="#f97316"
-          graphColor="#f97316"
-          graphData={incomeData}
+          value={`€${stats.totalRevenue.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          trend={revenueTrend}
+          trendLabel={t("dashboard.vsLastMonth")}
+          icon={<Wallet className="h-5 w-5" />}
+          accent="black"
+          graphData={revenueSeries.length ? revenueSeries : [0, 0]}
         />
         <KPICard
-          title={t("dashboard.ordersPaid")}
-          value={stats.totalOrders.toLocaleString()}
-          trend={0}
-          icon={<FileText className="h-7 w-7" />}
-          iconColor="#94a3b8"
-          graphColor="#94a3b8"
-          graphData={ordersData}
+          title={t("dashboard.pendingOrders")}
+          value={stats.pendingOrders.toLocaleString()}
+          trend={null}
+          icon={<Clock3 className="h-5 w-5" />}
+          accent="champagne"
+          graphData={[stats.pendingOrders, stats.pendingOrders]}
         />
         <KPICard
           title={t("dashboard.totalProducts")}
           value={stats.totalProducts.toLocaleString()}
-          trend={1.56}
-          icon={<Users className="h-7 w-7" />}
-          iconColor="#3b82f6"
-          graphColor="#3b82f6"
-          graphData={visitorData}
+          trend={null}
+          icon={<Package className="h-5 w-5" />}
+          accent="bianca"
+          graphData={[stats.totalProducts, stats.totalProducts]}
         />
       </div>
 
-      {/* Recent Order Chart - Full Width */}
       <div className="mb-6">
-        <ChartCard 
+        <ChartCard
           title={t("dashboard.recentOrder")}
           onRefresh={handleRefresh}
           exportData={chartData}
           exportFileName="recent_orders"
         >
-          <RecentOrderChart 
+          <RecentOrderChart
             onDataReady={setChartData}
             refreshTrigger={refreshTrigger}
             data={ordersTimeSeries}
@@ -158,25 +179,22 @@ export default function AdminDashboardPage() {
         </ChartCard>
       </div>
 
-      {/* Orders & Earnings */}
       <div className="mb-6">
-        <OrdersEarnings 
+        <OrdersEarnings
           recentOrders={recentOrders}
           earningsData={earningsTimeSeries}
           totalRevenue={stats.totalRevenue}
         />
       </div>
 
-      {/* Top Products & Countries */}
       <div className="mb-6">
-        <TopProductsCountries 
-          topProducts={topProducts}
-          topCountries={topCountries}
-          totalSales={stats.totalRevenue}
-        />
+        <AdminTodosWidget />
       </div>
 
-      {/* New Comments - Full Width */}
+      <div className="mb-6">
+        <TopProductsCountries topProducts={topProducts} />
+      </div>
+
       <div>
         <NewComments />
       </div>

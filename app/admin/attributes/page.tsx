@@ -7,6 +7,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { Search, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface Attribute {
   id: string;
@@ -102,7 +108,7 @@ export default function AdminAttributesPage() {
   };
 
   const handleDelete = async (id: string, category: string) => {
-    if (!confirm(`Are you sure you want to delete the attribute "${category}"? This action cannot be undone.`)) {
+    if (!confirm(t("admin.attributes.deleteConfirmNamed", { name: category }))) {
       return;
     }
 
@@ -143,11 +149,11 @@ export default function AdminAttributesPage() {
   // Get sort icon
   const getSortIcon = (field: SortField) => {
     if (sortField !== field) {
-      return <ArrowUpDown className="h-4 w-4 ml-1 text-gray-400" />;
+      return <ArrowUpDown className="h-4 w-4 ml-1 text-brand-champagne dark:text-white/40" />;
     }
     return sortDirection === "asc" 
-      ? <ArrowUp className="h-4 w-4 ml-1 text-blue-600" />
-      : <ArrowDown className="h-4 w-4 ml-1 text-blue-600" />;
+      ? <ArrowUp className="h-4 w-4 ml-1 text-pink-900" />
+      : <ArrowDown className="h-4 w-4 ml-1 text-pink-900" />;
   };
 
   // Format date
@@ -163,125 +169,123 @@ export default function AdminAttributesPage() {
   if (isLoading && attributes.length === 0) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div>
-      {/* Header with Title and Breadcrumb */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">All Attributes</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          Dashboard <span className="mx-2">&gt;</span> Attributes{" "}
-          <span className="mx-2">&gt;</span> All attributes
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("admin.attributes.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("admin.attributes.breadcrumbAttributes")} · {t("admin.attributes.breadcrumbAll")}
+          </p>
         </div>
+                <Link href="/admin/attributes/new" className="flex-shrink-0">
+          <Button className="w-full bg-brand-black text-white hover:bg-pink-900 sm:w-auto">
+            <Plus className="mr-2 h-4 w-4" />
+            {t("admin.attributes.addNew")}
+          </Button>
+        </Link>
+
       </div>
 
       {/* Search and Filter Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
             {/* Left side: Entries Dropdown */}
             <div className="flex items-center gap-2">
-              <label className="text-sm text-gray-600 dark:text-gray-400">Showing</label>
+              <label className="text-sm text-brand-champagne dark:text-white/50">{t("admin.attributes.showing")}</label>
               <select
                 value={entriesPerPage}
                 onChange={(e) => {
                   setEntriesPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
                 <option value={50}>50</option>
                 <option value={100}>100</option>
               </select>
-              <span className="text-sm text-gray-600 dark:text-gray-400">entries</span>
+              <span className="text-sm text-brand-champagne dark:text-white/50">{t("admin.attributes.entries")}</span>
             </div>
 
-            {/* Right side: Search and Add Button */}
-            <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center flex-1 lg:flex-initial lg:max-w-2xl">
-              {/* Search Bar */}
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                  <input
-                    type="text"
-                    placeholder="Search by category or value..."
-                    value={searchQuery}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
-
-              {/* Add New Button */}
-              <Link href="/admin/attributes/new" className="flex-shrink-0">
-                <Button className="bg-blue-600 hover:bg-blue-700 text-white border border-white w-full sm:w-auto">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add new
-                </Button>
-              </Link>
+            <div className="relative max-w-md flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-champagne dark:text-white/40" />
+              <input
+                type="text"
+                placeholder={t("admin.attributes.searchPlaceholder")}
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className="w-full rounded-md border border-brand-champagne/25 bg-white py-2 pl-10 pr-4 text-sm text-[#211f1c] placeholder:text-brand-champagne/80 focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-white/35"
+              />
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Attributes Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      <Card className="overflow-hidden border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+                <tr className="border-b border-brand-champagne/15 dark:border-white/10 bg-[#f7f5f2]/80 dark:bg-white/[0.03]">
                   <th 
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className="px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider cursor-pointer"
                     onClick={() => handleSort("category")}
                   >
                     <div className="flex items-center">
-                      Category
+                      {t("admin.attributes.colCategory")}
                       {getSortIcon("category")}
                     </div>
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Values
+                  <th className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
+                    {t("admin.attributes.colValues")}
                   </th>
                   <th 
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider cursor-pointer`}
                     onClick={() => handleSort("valueCount")}
                   >
                     <div className="flex items-center">
-                      Value Count
+                      {t("admin.attributes.colValueCount")}
                       {getSortIcon("valueCount")}
                     </div>
                   </th>
                   <th 
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className={`${ADMIN_COL_SECONDARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider cursor-pointer`}
                     onClick={() => handleSort("usageCount")}
                   >
                     <div className="flex items-center">
-                      Usage
+                      {t("admin.attributes.colUsage")}
                       {getSortIcon("usageCount")}
                     </div>
                   </th>
                   <th 
-                    className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                    className={`${ADMIN_COL_TERTIARY} px-6 py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider cursor-pointer`}
                     onClick={() => handleSort("createdAt")}
                   >
                     <div className="flex items-center">
-                      Created
+                      {t("admin.attributes.colCreated")}
                       {getSortIcon("createdAt")}
                     </div>
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Actions
+                  <th className="px-4 sm:px-6 py-4 text-right text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
+                    {t("common.actions")}
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {!Array.isArray(attributes) || attributes.length === 0 ? (
                   <tr>
                     <td
@@ -289,15 +293,15 @@ export default function AdminAttributesPage() {
                       className="px-6 py-16 text-center"
                     >
                       <div className="flex flex-col items-center gap-3">
-                        <div className="text-gray-400 dark:text-gray-500 text-4xl">📦</div>
-                        <div className="text-gray-500 dark:text-gray-400 font-medium">
-                          {searchQuery ? "No attributes found matching your search" : "No attributes found"}
+                        <div className="text-brand-champagne dark:text-white/40 text-4xl">📦</div>
+                        <div className="text-brand-champagne dark:text-white/45 font-medium">
+                          {searchQuery ? t("admin.attributes.noAttributesSearch") : t("admin.attributes.noAttributes")}
                         </div>
                         {!searchQuery && (
                           <Link href="/admin/attributes/new">
-                            <Button className="bg-blue-600 hover:bg-blue-700 text-white">
+                            <Button className="bg-brand-black text-white hover:bg-pink-900">
                               <Plus className="h-4 w-4 mr-2" />
-                              Create your first attribute
+                              {t("admin.attributes.createFirst")}
                             </Button>
                           </Link>
                         )}
@@ -311,80 +315,85 @@ export default function AdminAttributesPage() {
                     return (
                       <tr
                         key={attribute.id}
-                        className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        className="transition-colors"
                       >
                         {/* Category Column */}
                         <td className="px-6 py-4">
-                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100 capitalize">
+                          <span className="text-sm font-medium text-[#211f1c] dark:text-white capitalize">
                             {attribute.category}
                           </span>
                         </td>
 
                         {/* Values Column */}
-                        <td className="px-6 py-4">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4`}>
                           <div className="flex flex-wrap gap-1.5">
                             {displayValues.map((value, idx) => (
                               <span
                                 key={idx}
-                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca border border-pink-900/15 dark:border-brand-sweet-bianca/20"
                               >
                                 {value}
                               </span>
                             ))}
                             {remainingCount > 0 && (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-600">
-                                +{remainingCount} more
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#f4f0eb] text-brand-champagne-dark dark:bg-white/10 dark:text-white/55 border border-brand-champagne/20 dark:border-white/10">
+                                {t("admin.attributes.moreCount", { count: String(remainingCount) })}
                               </span>
                             )}
                             {attribute.values.length === 0 && (
-                              <span className="text-xs text-gray-400 dark:text-gray-500 italic">No values</span>
+                              <span className="text-xs text-brand-champagne dark:text-white/40 italic">{t("admin.attributes.noValues")}</span>
                             )}
                           </div>
                         </td>
 
                         {/* Value Count Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100 font-medium">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white font-medium">
                             {attribute.valueCount || attribute.values.length}
                           </span>
                         </td>
 
                         {/* Usage Count Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100 font-medium">
+                        <td className={`${ADMIN_COL_SECONDARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white font-medium">
                             {attribute.usageCount || 0}
                           </span>
-                          <span className="text-xs text-gray-500 dark:text-gray-400 ml-1">
-                            {attribute.usageCount === 1 ? "product" : "products"}
+                          <span className="text-xs text-brand-champagne dark:text-white/45 ml-1">
+                            {attribute.usageCount === 1 ? t("admin.attributes.product") : t("admin.attributes.products")}
                           </span>
                         </td>
 
                         {/* Created Date Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_TERTIARY} px-6 py-4 whitespace-nowrap`}>
+                          <span className="text-sm text-[#211f1c] dark:text-white">
                             {formatDate(attribute.createdAt)}
                           </span>
                         </td>
 
                         {/* Actions Column */}
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <Link href={`/admin/attributes/${attribute.id}`}>
-                              <button
-                                className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
-                                title="Edit"
-                              >
-                                <Pencil className="h-5 w-5" />
-                              </button>
-                            </Link>
-                            <button
-                              onClick={() => handleDelete(attribute.id, attribute.category)}
-                              className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                              title="Delete"
-                            >
-                              <Trash2 className="h-5 w-5" />
-                            </button>
-                          </div>
+                        <td className={`${ADMIN_COL_ACTIONS} px-4 sm:px-6 py-4 whitespace-nowrap text-right`}>
+                          <AdminRowActions
+                            menuLabel={t("common.actions")}
+                            actions={[
+                              {
+                                id: "edit",
+                                label: t("common.edit"),
+                                icon: <Pencil className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                title: t("common.edit"),
+                                href: `/admin/attributes/${attribute.id}`,
+                              },
+                              {
+                                id: "delete",
+                                label: t("common.delete"),
+                                icon: <Trash2 className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                title: t("common.delete"),
+                                variant: "destructive",
+                                onClick: () => handleDelete(attribute.id, attribute.category),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -396,10 +405,14 @@ export default function AdminAttributesPage() {
 
           {/* Pagination */}
           {pagination.totalPages > 0 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Showing {((currentPage - 1) * entriesPerPage) + 1} to {Math.min(currentPage * entriesPerPage, pagination.total)} of {pagination.total} entries
+                <div className="text-sm text-brand-champagne dark:text-white/50">
+                  {t("admin.attributes.showingRange", {
+                    from: String(((currentPage - 1) * entriesPerPage) + 1),
+                    to: String(Math.min(currentPage * entriesPerPage, pagination.total)),
+                    total: String(pagination.total),
+                  })}
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
@@ -407,7 +420,7 @@ export default function AdminAttributesPage() {
                       setCurrentPage((prev) => Math.max(1, prev - 1))
                     }
                     disabled={currentPage === 1}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 hover:bg-[#f7f5f2]/80 dark:hover:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -425,21 +438,21 @@ export default function AdminAttributesPage() {
                     .map((page, idx, arr) => (
                       <div key={page} className="flex items-center gap-1">
                         {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                          <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-brand-black text-white"
+ : "border border-brand-champagne/25 dark:border-white/10 text-[#211f1c] dark:text-white/80 hover:bg-[#f7f5f2]/80 dark:hover:bg-white/[0.04]"
+ }`}
                         >
                           {page}
                         </button>
                         {idx < arr.length - 1 &&
                           arr[idx + 1] !== page + 1 && (
-                            <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                            <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                           )}
                       </div>
                     ))}
@@ -451,7 +464,7 @@ export default function AdminAttributesPage() {
                       )
                     }
                     disabled={currentPage === pagination.totalPages}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 hover:bg-[#f7f5f2]/80 dark:hover:bg-white/[0.04] disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>

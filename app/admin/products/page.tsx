@@ -6,12 +6,18 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
-import { Search, Lightbulb, ChevronLeft, ChevronRight, X, Download, Copy, Filter } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, X, Download, Copy, Filter } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { useAdminShowcasingSections } from "@/hooks/use-admin-showcasing-sections";
 import { resolveAdminThumbnail } from "@/lib/products/admin-media-client";
+import {
+  AdminRowActions,
+  ADMIN_COL_SECONDARY,
+  ADMIN_COL_TERTIARY,
+  ADMIN_COL_ACTIONS,
+} from "@/components/admin/admin-row-actions";
 
 interface AttributeValue {
   value: string;
@@ -41,6 +47,9 @@ interface Category {
   name: string;
   parentId?: string | null;
 }
+
+/** Sentinel value in the category filter for listing only storefront-hidden products. */
+const HIDDEN_PRODUCTS_FILTER = "__hidden__";
 
 function AdminProductsPageContent() {
   const { t } = useLanguage();
@@ -215,14 +224,18 @@ function AdminProductsPageContent() {
       const params = new URLSearchParams();
       params.append("page", currentPage.toString());
       params.append("limit", entriesPerPage.toString());
-      params.append("includeHidden", "true");
-      
+
       if (searchQuery.trim()) {
         params.append("search", searchQuery);
       }
-      
-      if (categoryFilter) {
-        params.append("categoryId", categoryFilter);
+
+      if (categoryFilter === HIDDEN_PRODUCTS_FILTER) {
+        params.append("hiddenOnly", "true");
+      } else {
+        params.append("includeHidden", "true");
+        if (categoryFilter) {
+          params.append("categoryId", categoryFilter);
+        }
       }
 
       const res = await fetch(`/api/products?${params.toString()}`, {
@@ -478,7 +491,16 @@ function AdminProductsPageContent() {
     setIsExporting(true);
     try {
       // Create CSV content
-      const headers = ["ID", "Name", "Price", "Sale Price", "Discount %", "Category", "Featured", "Created At"];
+      const headers = [
+        t("admin.products.csvId"),
+        t("admin.products.csvName"),
+        t("admin.products.csvPrice"),
+        t("admin.products.csvSalePrice"),
+        t("admin.products.csvDiscount"),
+        t("admin.products.csvCategory"),
+        t("admin.products.csvFeatured"),
+        t("admin.products.csvCreatedAt"),
+      ];
       const rows = filteredProducts.map((product) => [
         product.id,
         `"${product.name.replace(/"/g, '""')}"`,
@@ -486,7 +508,7 @@ function AdminProductsPageContent() {
         product.salePrice || "",
         "",
         product.category?.name || "",
-        product.featured ? "Yes" : "No",
+        product.featured ? t("common.yes") : t("common.no"),
         new Date(product.createdAt).toLocaleDateString(),
       ]);
 
@@ -551,34 +573,45 @@ function AdminProductsPageContent() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black dark:border-white"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-brand-champagne/25 border-t-pink-900"></div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 sm:mb-6 gap-4">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100">{t("products.title")}</h1>
-        <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-          {t("sidebar.dashboard")} <span className="mx-2">&gt;</span> {t("sidebar.ecommerce")}{" "}
-          <span className="mx-2">&gt;</span> {t("products.title")}
+      <div className="flex flex-col gap-4 border-b border-brand-champagne/15 pb-5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+            Bio Sculpture
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+            {t("products.title")}
+          </h1>
+          <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+            {t("products.tipSearch")}
+          </p>
         </div>
+        <Link href="/admin/products/new" className="flex-shrink-0">
+          <Button className="bg-brand-black text-white hover:bg-pink-900 w-full sm:w-auto">
+            + {t("products.addProduct")}
+          </Button>
+        </Link>
       </div>
 
       {/* Bulk Actions Bar */}
       {selectedProducts.size > 0 && (
-        <Card className="mb-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+        <Card className="mb-4 border-brand-champagne/20 bg-brand-sweet-bianca/35 dark:border-white/10 dark:bg-brand-sweet-bianca/10">
           <CardContent className="p-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="text-sm text-gray-700 dark:text-gray-300">
+              <div className="text-sm text-[#211f1c] dark:text-white/80">
                 <span className="font-medium">{selectedProducts.size}</span> {t("products.title").toLowerCase()}(s) {t("table.selected", { count: selectedProducts.size.toString() })}
               </div>
               <div className="flex gap-2">
                 <Button
                   onClick={() => setShowBulkEditModal(true)}
-                  className="bg-blue-600 hover:bg-blue-700"
+                  className="bg-brand-black text-white hover:bg-pink-900"
                   disabled={isBulkDeleting}
                 >
                   {t("products.bulkEdit")}
@@ -604,27 +637,20 @@ function AdminProductsPageContent() {
       )}
 
       {/* Search and Filter Section */}
-      <Card className="mb-6 bg-white dark:bg-gray-800">
+      <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
         <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-            {/* Left side: Tip and Entries */}
+            {/* Left side: Entries */}
             <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-              {/* Tip Message */}
-              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                <Lightbulb className="h-4 w-4 text-yellow-500" />
-                <span>{t("products.tipSearch")}</span>
-              </div>
-
-              {/* Entries Dropdown */}
               <div className="flex items-center gap-2">
-                <label className="text-sm text-gray-600 dark:text-gray-400">{t("table.showing")}</label>
+                <label className="text-sm text-brand-champagne dark:text-white/50">{t("table.showing")}</label>
                 <select
                   value={entriesPerPage}
                   onChange={(e) => {
                     setEntriesPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white"
                 >
                   <option value={10}>10 {t("table.entriesPerPage")}</option>
                   <option value={25}>25 {t("table.entriesPerPage")}</option>
@@ -639,16 +665,17 @@ function AdminProductsPageContent() {
               {/* Category Filter */}
               <div className="flex-1 sm:flex-initial sm:min-w-[180px]">
                 <div className="relative">
-                  <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                  <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                   <select
                     value={categoryFilter}
                     onChange={(e) => {
                       setCategoryFilter(e.target.value);
                       setCurrentPage(1); // Reset to first page when filter changes
                     }}
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                   >
                     <option value="">{t("products.allCategories")}</option>
+                    <option value={HIDDEN_PRODUCTS_FILTER}>{t("admin.products.filterHidden")}</option>
                     {categories.map((category) => (
                       <option key={category.id} value={category.id}>
                         {formatName(category.name)}
@@ -661,13 +688,13 @@ function AdminProductsPageContent() {
               {/* Search Bar */}
               <div className="flex-1">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand-champagne dark:text-white/40" />
                   <input
                     type="text"
                     placeholder={t("common.search")}
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                    className="w-full rounded-md border border-brand-champagne/25 bg-white py-2 pl-10 pr-4 text-sm text-[#211f1c] placeholder:text-brand-champagne/80 focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-white/35"
                   />
                 </div>
               </div>
@@ -677,36 +704,29 @@ function AdminProductsPageContent() {
                 onClick={handleExport}
                 disabled={isExporting || filteredProducts.length === 0}
                 variant="outline"
-                className="flex-shrink-0"
+                className="flex-shrink-0 border-brand-champagne/30"
               >
                 <Download className="h-4 w-4 mr-2" />
                 {isExporting ? t("common.loading") : t("products.export")}
               </Button>
-
-              {/* Add New Button */}
-              <Link href="/admin/products/new" className="flex-shrink-0">
-                <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
-                  + {t("products.addProduct")}
-                </Button>
-              </Link>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Product Table */}
-      <Card className="bg-white dark:bg-gray-800 overflow-hidden">
+      <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c] overflow-hidden">
         <CardContent className="p-0 relative">
           {isRefreshing && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/50 pt-16 dark:bg-gray-900/40">
-              <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-black dark:border-white" />
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center bg-white/50 pt-16 dark:bg-[#171614]/50">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-pink-900" />
             </div>
           )}
           <div className={`overflow-x-auto -mx-4 sm:mx-0 ${isRefreshing ? "opacity-60" : ""}`}>
-            <table className="w-full min-w-[800px]">
+            <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider w-12">
+                <tr className="border-b border-brand-champagne/15 dark:border-white/10 bg-[#f7f5f2]/80 dark:bg-white/[0.03]">
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider w-12">
                     <input
                       type="checkbox"
                       checked={
@@ -714,35 +734,35 @@ function AdminProductsPageContent() {
                         paginatedProducts.every((p) => selectedProducts.has(p.id))
                       }
                       onChange={handleSelectAll}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                      className="h-4 w-4 accent-pink-900"
                     />
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
                     {t("products.product")}
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     {t("products.productId")}
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                    Attributes
+                  <th className={`${ADMIN_COL_TERTIARY} px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
+                    {t("admin.products.colAttributes")}
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_SECONDARY} px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     {t("products.price")}
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className={`${ADMIN_COL_TERTIARY} px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider`}>
                     {t("products.startDate")}
                   </th>
-                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-xs font-semibold text-[#211f1c] dark:text-white/80 uppercase tracking-wider">
                     {t("common.actions")}
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="bg-white dark:bg-[#211f1c] divide-y divide-brand-champagne/10 dark:divide-white/10">
                 {paginatedProducts.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
-                      className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
+                      className="px-6 py-12 text-center text-brand-champagne dark:text-white/45"
                     >
                       {t("products.noProducts")}
                     </td>
@@ -753,9 +773,11 @@ function AdminProductsPageContent() {
                       <tr
                         key={product.id}
                         onClick={() => handleSelectProduct(product.id)}
-                        className={`hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
-                          selectedProducts.has(product.id) ? "bg-blue-50 dark:bg-blue-900/20" : ""
-                        }`}
+                        className={cn(
+                          "group cursor-pointer transition-colors",
+                          selectedProducts.has(product.id) &&
+                            "bg-brand-sweet-bianca/45 dark:bg-brand-sweet-bianca/15"
+                        )}
                       >
                         {/* Checkbox Column */}
                         <td className="px-3 sm:px-6 py-3 sm:py-4">
@@ -767,13 +789,13 @@ function AdminProductsPageContent() {
                               handleSelectProduct(product.id);
                             }}
                             onClick={(e) => e.stopPropagation()}
-                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                            className="h-4 w-4 accent-pink-900"
                           />
                         </td>
                         {/* Product Column */}
                         <td className="px-3 sm:px-6 py-3 sm:py-4">
                           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                            <div className="relative w-10 h-10 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0">
+                            <div className="relative w-10 h-10 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-brand-sweet-bianca/60 dark:bg-white/10 flex-shrink-0">
                               {(() => {
                                 const thumb = resolveAdminThumbnail(product.image, product.images);
                                 return thumb ? (
@@ -784,19 +806,19 @@ function AdminProductsPageContent() {
                                     className="absolute inset-0 h-full w-full object-cover"
                                   />
                                 ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-gray-500 text-xs">
-                                    No Image
+                                  <div className="w-full h-full flex items-center justify-center text-brand-champagne dark:text-white/40 text-xs">
+                                    {t("common.noImage")}
                                   </div>
                                 );
                               })()}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate max-w-xs">
+                              <p className="text-xs sm:text-sm font-medium text-[#211f1c] dark:text-white truncate max-w-xs">
                                 {product.name}
                               </p>
                               {product.hidden ? (
-                                <span className="mt-0.5 inline-block rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-                                  Hidden
+                                <span className="mt-0.5 inline-block rounded bg-[#f4f0eb] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-brand-champagne-dark dark:bg-white/10 dark:text-brand-sweet-bianca">
+                                  {t("admin.products.hiddenBadge")}
                                 </span>
                               ) : null}
                             </div>
@@ -804,14 +826,14 @@ function AdminProductsPageContent() {
                         </td>
 
                         {/* Product ID */}
-                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
-                          <span className="text-xs sm:text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_SECONDARY} px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap`}>
+                          <span className="text-xs sm:text-sm text-[#211f1c] dark:text-white">
                             {getShortProductId(product.id)}
                           </span>
                         </td>
 
                         {/* Attributes */}
-                        <td className="px-3 sm:px-6 py-3 sm:py-4">
+                        <td className={`${ADMIN_COL_TERTIARY} px-3 sm:px-6 py-3 sm:py-4`}>
                           {product.attributes && Object.keys(product.attributes).length > 0 ? (
                             <div className="space-y-2 max-w-xs">
                               {Object.entries(product.attributes).map(([category, values]) => {
@@ -826,23 +848,23 @@ function AdminProductsPageContent() {
                                 
                                 return (
                                   <div key={category} className="text-xs">
-                                    <span className="font-semibold text-gray-700 dark:text-gray-300 capitalize">
+                                    <span className="font-semibold text-[#211f1c] dark:text-white/80 capitalize">
                                       {category}:
                                     </span>
                                     <div className="flex flex-wrap gap-1 mt-1">
                                       {attributeValues.map((attr: AttributeValue, idx: number) => (
                                         <div
                                           key={idx}
-                                          className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300"
+                                          className="inline-flex items-center gap-1 px-2 py-1 bg-brand-sweet-bianca/60 dark:bg-white/10 rounded text-[#211f1c] dark:text-white/80"
                                         >
                                           <span>{attr.value}</span>
                                           {attr.price !== null && attr.price !== undefined && attr.price !== 0 && (
-                                            <span className="text-blue-600 dark:text-blue-400 font-medium">
+                                            <span className="text-pink-900 dark:text-brand-sweet-bianca font-medium">
                                               ({formatPrice(attr.price.toString())})
                                             </span>
                                           )}
                                           {attr.images && attr.images.length > 0 && (
-                                            <span className="text-green-600 dark:text-green-400" title={`${attr.images.length} image(s)`}>
+                                            <span className="text-green-600 dark:text-green-400" title={t("admin.products.imageCountTitle", { count: String(attr.images.length) })}>
                                               📷
                                             </span>
                                           )}
@@ -854,24 +876,24 @@ function AdminProductsPageContent() {
                               })}
                             </div>
                           ) : (
-                            <span className="text-xs text-gray-400 dark:text-gray-500">No attributes</span>
+                            <span className="text-xs text-brand-champagne dark:text-white/40">{t("admin.products.noAttributes")}</span>
                           )}
                         </td>
 
                         {/* Price */}
-                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
+                        <td className={`${ADMIN_COL_SECONDARY} px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap`}>
                           <div className="flex flex-col">
                             {product.salePrice ? (
                               <>
-                                <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 line-through">
+                                <span className="text-xs sm:text-sm text-brand-champagne dark:text-white/40 line-through">
                                   {formatPrice(product.price)}
                                 </span>
-                                <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100">
+                                <span className="text-xs sm:text-sm font-medium text-[#211f1c] dark:text-white">
                                   {formatPrice(product.salePrice)}
                                 </span>
                               </>
                             ) : (
-                              <span className="text-xs sm:text-sm text-gray-900 dark:text-gray-100">
+                              <span className="text-xs sm:text-sm text-[#211f1c] dark:text-white">
                                 {formatPrice(product.price)}
                               </span>
                             )}
@@ -879,48 +901,52 @@ function AdminProductsPageContent() {
                         </td>
 
                         {/* Start Date */}
-                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
-                          <span className="text-xs sm:text-sm text-gray-900 dark:text-gray-100">
+                        <td className={`${ADMIN_COL_TERTIARY} px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap`}>
+                          <span className="text-xs sm:text-sm text-[#211f1c] dark:text-white">
                             {formatDate(product.createdAt)}
                           </span>
                         </td>
 
                         {/* Actions */}
-                        <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center gap-1 sm:gap-2">
-                            <Link href={`/admin/products/${product.id}?${new URLSearchParams({
-                              ...(searchQuery && { search: searchQuery }),
-                              ...(categoryFilter && { category: categoryFilter }),
-                              ...(currentPage > 1 && { page: currentPage.toString() }),
-                              ...(entriesPerPage !== 10 && { entries: entriesPerPage.toString() }),
-                            }).toString()}`}>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                              >
-                                Edit
-                              </Button>
-                            </Link>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-xs"
-                              onClick={() => handleDuplicate(product.id)}
-                              disabled={isDuplicating === product.id}
-                              title={t("products.duplicateProduct")}
-                            >
-                              <Copy className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              className="text-xs"
-                              onClick={() => handleDelete(product.id)}
-                            >
-                              {t("common.delete")}
-                            </Button>
-                          </div>
+                        <td
+                          className={cn(
+                            ADMIN_COL_ACTIONS,
+                            "whitespace-nowrap px-3 py-3 text-right sm:px-6 sm:py-4",
+                            selectedProducts.has(product.id) &&
+                              "bg-brand-sweet-bianca/45 dark:bg-brand-sweet-bianca/15"
+                          )}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <AdminRowActions
+                            menuLabel={t("common.actions")}
+                            actions={[
+                              {
+                                id: "edit",
+                                label: t("common.edit"),
+                                href: `/admin/products/${product.id}?${new URLSearchParams({
+                                  ...(searchQuery && { search: searchQuery }),
+                                  ...(categoryFilter && { category: categoryFilter }),
+                                  ...(currentPage > 1 && { page: currentPage.toString() }),
+                                  ...(entriesPerPage !== 10 && { entries: entriesPerPage.toString() }),
+                                }).toString()}`,
+                              },
+                              {
+                                id: "duplicate",
+                                label: t("products.duplicateProduct"),
+                                icon: <Copy className="h-3.5 w-3.5" />,
+                                iconOnly: true,
+                                disabled: isDuplicating === product.id,
+                                title: t("products.duplicateProduct"),
+                                onClick: () => handleDuplicate(product.id),
+                              },
+                              {
+                                id: "delete",
+                                label: t("common.delete"),
+                                variant: "destructive",
+                                onClick: () => handleDelete(product.id),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -932,16 +958,16 @@ function AdminProductsPageContent() {
 
           {/* Pagination */}
           {filteredProducts.length > 0 && (
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-t border-brand-champagne/15 dark:border-white/10">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
+                <div className="text-sm text-brand-champagne dark:text-white/50">
                   {t("table.showing")} {startIndex + 1} {t("table.to")} {endIndex} {t("table.of")} {totalProducts} {t("table.entriesPerPage")}
                 </div>
                 <div className="flex items-center gap-2 mx-auto sm:mx-0">
                   <button
                     onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -956,21 +982,21 @@ function AdminProductsPageContent() {
                     .map((page, idx, arr) => (
                       <div key={page} className="flex items-center gap-1">
                         {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                          <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                         )}
                         <button
                           onClick={() => setCurrentPage(page)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                            currentPage === page
-                              ? "bg-blue-600 text-white"
-                              : "border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                          }`}
+ currentPage === page
+ ? "bg-brand-black text-white"
+ : "border border-brand-champagne/25 dark:border-white/10 text-[#211f1c] dark:text-white/80 "
+ }`}
                         >
                           {page}
                         </button>
                         {idx < arr.length - 1 &&
                           arr[idx + 1] !== page + 1 && (
-                            <span className="px-2 text-gray-400 dark:text-gray-500">...</span>
+                            <span className="px-2 text-brand-champagne dark:text-white/40">...</span>
                           )}
                       </div>
                     ))}
@@ -980,7 +1006,7 @@ function AdminProductsPageContent() {
                       setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                     }
                     disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-700 dark:text-gray-300"
+                    className="p-2 rounded-lg border border-brand-champagne/25 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-[#211f1c] dark:text-white/80"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -993,11 +1019,11 @@ function AdminProductsPageContent() {
 
       {/* Bulk Edit Modal */}
       {showBulkEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <Card className="w-full max-w-6xl bg-white dark:bg-gray-800">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+          <Card className="w-full max-w-6xl border-brand-champagne/25 bg-white shadow-[0_20px_55px_rgba(43,38,32,0.18)] dark:border-white/10 dark:bg-[#211f1c]">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                <h2 className="text-xl font-semibold text-[#211f1c] dark:text-white">
                   {t("products.bulkEditProducts")}
                 </h2>
                 <button
@@ -1005,13 +1031,13 @@ function AdminProductsPageContent() {
                     setShowBulkEditModal(false);
                     setBulkEditData({ categoryId: "", subcategoryIds: [], featured: "", outOfStock: "", hemaFree: "", price: "", discountPrice: "", showcasingSections: [] });
                   }}
-                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                  className="text-brand-champagne hover:text-brand-black dark:text-white/50 dark:hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-brand-champagne dark:text-white/50 mb-6">
                 {t("products.updateSelectedProducts", { count: selectedProducts.size.toString() })}
               </p>
 
@@ -1020,7 +1046,7 @@ function AdminProductsPageContent() {
                 <div className="flex-1 space-y-4">
                   {/* Category Selection */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                       {t("products.category")}
                     </label>
                     <select
@@ -1028,7 +1054,7 @@ function AdminProductsPageContent() {
                       onChange={(e) =>
                         setBulkEditData({ ...bulkEditData, categoryId: e.target.value })
                       }
-                      className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                     >
                       <option value="">{t("products.noChange")}</option>
                       <option value="none">{t("products.removeCategory")}</option>
@@ -1042,8 +1068,8 @@ function AdminProductsPageContent() {
 
                   {/* Subcategories Selection */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      {t("products.subcategories") || "Subcategories"}
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                      {t("products.subcategories")}
                     </label>
                     {subcategories.length > 0 ? (
                       <>
@@ -1054,7 +1080,7 @@ function AdminProductsPageContent() {
                             const selected = Array.from(e.target.selectedOptions, (option) => option.value);
                             setBulkEditData({ ...bulkEditData, subcategoryIds: selected });
                           }}
-                          className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[100px]"
+                          className="w-full border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 min-h-[100px]"
                           size={5}
                         >
                           {subcategories.map((subcategory) => (
@@ -1063,20 +1089,20 @@ function AdminProductsPageContent() {
                             </option>
                           ))}
                         </select>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                          {t("products.holdCtrlToSelectMultiple") || "Hold Ctrl/Cmd to select multiple"}
+                        <p className="text-xs text-brand-champagne dark:text-white/45 mt-1">
+                          {t("products.holdCtrlToSelectMultiple")}
                         </p>
                       </>
                     ) : (
-                      <div className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 min-h-[100px] flex items-center justify-center">
-                        <p className="text-center">No subcategories available. Create subcategories in the Categories section first.</p>
+                      <div className="w-full border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-[#f7f5f2]/80 dark:bg-white/[0.03] text-brand-champagne dark:text-white/45 min-h-[100px] flex items-center justify-center">
+                        <p className="text-center">{t("admin.products.noSubcategoriesAvailable")}</p>
                       </div>
                     )}
                   </div>
 
                   {/* Featured Status */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                       {t("products.featuredStatus")}
                     </label>
                     <select
@@ -1084,7 +1110,7 @@ function AdminProductsPageContent() {
                       onChange={(e) =>
                         setBulkEditData({ ...bulkEditData, featured: e.target.value })
                       }
-                      className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full border border-brand-champagne/25 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80"
                     >
                       <option value="">{t("products.noChange")}</option>
                       <option value="true">{t("products.featured")}</option>
@@ -1094,11 +1120,11 @@ function AdminProductsPageContent() {
 
                   {/* Product Tags - Independent checkboxes */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Product Tags
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                      {t("admin.products.productTags")}
                     </label>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                      Select tags to apply to selected products. Leave empty to keep existing tags.
+                    <p className="text-xs text-brand-champagne dark:text-white/45 mb-3">
+                      {t("admin.products.productTagsBulkHint")}
                     </p>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
@@ -1114,8 +1140,8 @@ function AdminProductsPageContent() {
                           }}
                           className="h-4 w-4"
                         />
-                        <label htmlFor="bulk-outOfStock" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          Out of Stock
+                        <label htmlFor="bulk-outOfStock" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                          {t("admin.products.outOfStock")}
                         </label>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1131,8 +1157,8 @@ function AdminProductsPageContent() {
                           }}
                           className="h-4 w-4"
                         />
-                        <label htmlFor="bulk-hemaFree" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          HEMA Free
+                        <label htmlFor="bulk-hemaFree" className="text-sm font-medium text-[#211f1c] dark:text-white/80">
+                          {t("admin.products.hemaFree")}
                         </label>
                       </div>
                     </div>
@@ -1143,7 +1169,7 @@ function AdminProductsPageContent() {
                 <div className="flex-1 space-y-4">
                   {/* Price */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
                       {t("products.price")}
                     </label>
                     <Input
@@ -1161,8 +1187,8 @@ function AdminProductsPageContent() {
 
                   {/* Discount Price */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Discount Price
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                      {t("admin.products.discountPrice")}
                     </label>
                     <Input
                       type="number"
@@ -1175,24 +1201,24 @@ function AdminProductsPageContent() {
                       placeholder={t("products.leaveEmptyToSkip")}
                       className="w-full"
                     />
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      The discounted price that will be applied to all selected products. The original price will be shown as crossed out.
+                    <p className="mt-1 text-xs text-brand-champagne dark:text-white/45">
+                      {t("admin.products.discountPriceBulkHint")}
                     </p>
                   </div>
 
                   {/* Showcasing Sections */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Showcasing Sections
+                    <label className="block text-sm font-medium text-[#211f1c] dark:text-white/80 mb-2">
+                      {t("admin.products.showcasingSections")}
                     </label>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                      Leave unchecked to keep existing sections. Selecting any will replace showcasing sections on the selected products (including Cores tones for /colours).
+                    <p className="text-xs text-brand-champagne dark:text-white/45 mb-3">
+                      {t("admin.products.showcasingSectionsBulkHint")}
                     </p>
-                    <div className="max-h-48 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg p-3 bg-white dark:bg-gray-800">
+                    <div className="max-h-48 overflow-y-auto border border-brand-champagne/25 dark:border-white/10 rounded-lg p-3 bg-white dark:bg-[#211f1c]">
                       {showcasingSections.map((section) => (
                         <label
                           key={section.value}
-                          className="flex items-center gap-2 py-2 px-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                          className="flex items-center gap-2 py-2 px-2 rounded cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -1210,15 +1236,15 @@ function AdminProductsPageContent() {
                                 });
                               }
                             }}
-                            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                            className="h-4 w-4 accent-pink-900"
                           />
-                          <span className="text-sm text-gray-900 dark:text-gray-100">{section.label}</span>
+                          <span className="text-sm text-[#211f1c] dark:text-white">{section.label}</span>
                         </label>
                       ))}
                     </div>
                     {bulkEditData.showcasingSections.length > 0 && (
-                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                        {bulkEditData.showcasingSections.length} section{bulkEditData.showcasingSections.length === 1 ? "" : "s"} selected
+                      <p className="mt-2 text-xs text-brand-champagne dark:text-white/45">
+                        {t("admin.products.sectionsSelected", { count: String(bulkEditData.showcasingSections.length) })}
                       </p>
                     )}
                   </div>
@@ -1229,7 +1255,7 @@ function AdminProductsPageContent() {
                 <Button
                   onClick={handleBulkEdit}
                   disabled={isBulkEditing}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                  className="flex-1 bg-brand-black text-white hover:bg-pink-900"
                 >
                   {isBulkEditing ? t("common.loading") : t("products.updateProducts")}
                 </Button>
@@ -1253,16 +1279,21 @@ function AdminProductsPageContent() {
   );
 }
 
+function ProductsLoadingFallback() {
+  const { t } = useLanguage();
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-brand-champagne/25 border-t-pink-900 mx-auto"></div>
+        <p className="mt-4 text-sm text-brand-champagne dark:text-white/50">{t("common.loading")}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminProductsPage() {
   return (
-    <Suspense fallback={
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-          <p className="mt-4 text-sm text-gray-600">Loading...</p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<ProductsLoadingFallback />}>
       <AdminProductsPageContent />
     </Suspense>
   );

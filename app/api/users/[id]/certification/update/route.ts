@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { z } from "zod"
 import { withNotificationI18n } from "@/lib/notifications/i18n"
 import { sendCertificationSubmittedEmail } from "@/lib/email/certification-alerts"
+import { isBlockedBinCertificateDataUrl } from "@/lib/certificate-file"
 
 const updateUserCertificationSchema = z.object({
   certificationId: z.string().min(1, "Certification ID is required"),
@@ -30,6 +31,13 @@ export async function PUT(
 
     const body = await req.json()
     const { certificationId, certificate } = updateUserCertificationSchema.parse(body)
+
+    if (certificate && isBlockedBinCertificateDataUrl(certificate)) {
+      return NextResponse.json(
+        { error: "Binary (.bin) certificate files are not allowed" },
+        { status: 400 }
+      )
+    }
 
     // Verify certification exists and is active
     const certification = await db.certification.findUnique({
@@ -97,6 +105,20 @@ export async function PUT(
           ),
         },
       })
+
+      // Admin to-do for pending cert review (non-fatal; deduped per user)
+      if (certificate) {
+        void import("@/lib/admin-todos").then(({ maybeCreateAutoTodo }) =>
+          maybeCreateAutoTodo({
+            event: "CERT_REVIEW",
+            sourceId: id,
+            vars: {
+              id: id.slice(-8),
+              name: user.name || user.email || "User",
+            },
+          })
+        )
+      }
 
       // Also create notification for all ADMINS
       const adminUsers = await db.user.findMany({

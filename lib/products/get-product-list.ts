@@ -20,6 +20,8 @@ export type ProductListQuery = {
   maxLimit?: number;
   /** Admin only — when false/omitted, hidden products are excluded (default). */
   includeHidden?: boolean;
+  /** Admin only — list only products with hidden=true (takes precedence over includeHidden). */
+  hiddenOnly?: boolean;
 };
 
 export type ProductListItem = {
@@ -69,8 +71,10 @@ export async function getProductList(query: ProductListQuery): Promise<ProductLi
   const limit = Math.min(Math.max(toNumber(query.limit, 12), 1), maxLimit);
 
   const where: any = {};
-  // Storefront default: never surface hidden products. Admin passes includeHidden.
-  if (!query.includeHidden) {
+  // Storefront default: never surface hidden products. Admin passes includeHidden / hiddenOnly.
+  if (query.hiddenOnly) {
+    where.hidden = true;
+  } else if (!query.includeHidden) {
     where.hidden = false;
   }
   const normalizedSearch = query.search?.trim() || "";

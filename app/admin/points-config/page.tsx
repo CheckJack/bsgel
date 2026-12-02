@@ -146,11 +146,21 @@ export default function PointsConfigPage() {
   }
 
   return (
-    <div className="p-6 min-h-screen">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Points Configuration</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">Configure how points are awarded for different actions</p>
+          <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          Points Configuration
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Configure how customers earn and redeem points
+        </p>
+      </div>
+          <p className="text-brand-champagne dark:text-brand-champagne mt-1">Configure how points are awarded for different actions</p>
         </div>
         <Button onClick={() => setShowForm(true)}>
           <Plus className="h-4 w-4 mr-2" />
@@ -159,7 +169,7 @@ export default function PointsConfigPage() {
       </div>
 
       {showForm && (
-        <Card className="mb-6">
+        <Card className="mb-6 border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardHeader>
             <div className="flex justify-between items-center">
               <CardTitle>{editingId ? "Edit Rule" : "New Rule"}</CardTitle>
@@ -208,7 +218,7 @@ export default function PointsConfigPage() {
                   placeholder="Enter fixed points amount"
                   min="0"
                 />
-                <p className="text-xs text-gray-500 mt-1">Leave empty if using tiered config</p>
+                <p className="text-xs text-brand-champagne mt-1">Leave empty if using tiered config</p>
               </div>
 
               <div>
@@ -291,12 +301,12 @@ export default function PointsConfigPage() {
                   <CardTitle>{actionTypeLabels[config.actionType] || config.actionType}</CardTitle>
                   <div className="flex items-center gap-2 mt-2">
                     {config.isActive ? (
-                      <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 flex items-center gap-1">
+                      <span className="px-2 py-1 rounded-full text-xs font-medium bg-brand-sweet-bianca text-pink-900 dark:bg-brand-sweet-bianca/15 dark:text-brand-sweet-bianca flex items-center gap-1">
                         <Check className="h-3 w-3" />
                         Active
                       </span>
                     ) : (
-                      <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400">
+                      <span className="px-2 py-1 rounded-full text-xs font-medium bg-[#f4f0eb] text-brand-champagne-dark dark:bg-white/10 dark:text-white/55">
                         Inactive
                       </span>
                     )}
@@ -315,7 +325,7 @@ export default function PointsConfigPage() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400">Points</p>
+                  <p className="text-brand-champagne dark:text-brand-champagne">Points</p>
                   <p className="font-medium">
                     {config.pointsAmount !== null
                       ? `${config.pointsAmount} points`
@@ -324,18 +334,18 @@ export default function PointsConfigPage() {
                 </div>
                 {config.minOrderValue && (
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400">Min Order</p>
+                    <p className="text-brand-champagne dark:text-brand-champagne">Min Order</p>
                     <p className="font-medium">€{Number(config.minOrderValue).toFixed(2)}</p>
                   </div>
                 )}
                 {config.maxPointsPerTransaction && (
                   <div>
-                    <p className="text-gray-600 dark:text-gray-400">Max Points</p>
+                    <p className="text-brand-champagne dark:text-brand-champagne">Max Points</p>
                     <p className="font-medium">{config.maxPointsPerTransaction}</p>
                   </div>
                 )}
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400">Valid Until</p>
+                  <p className="text-brand-champagne dark:text-brand-champagne">Valid Until</p>
                   <p className="font-medium">
                     {config.validUntil
                       ? new Date(config.validUntil).toLocaleDateString()
@@ -349,9 +359,9 @@ export default function PointsConfigPage() {
       </div>
 
       {configs.length === 0 && !showForm && (
-        <Card>
+        <Card className="border-brand-champagne/20 bg-white shadow-[0_10px_30px_rgba(43,38,32,0.04)] dark:border-white/10 dark:bg-[#211f1c]">
           <CardContent className="py-12 text-center">
-            <p className="text-gray-500">No points configuration rules yet. Create one to get started.</p>
+            <p className="text-brand-champagne">No points configuration rules yet. Create one to get started.</p>
           </CardContent>
         </Card>
       )}

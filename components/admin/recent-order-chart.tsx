@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart, ResponsiveContainer } from "recharts";
+import { useTheme } from "next-themes";
+import { XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart, ResponsiveContainer } from "recharts";
 
 interface ChartData {
   month: string;
@@ -19,6 +20,12 @@ const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 export function RecentOrderChart({ onDataReady, refreshTrigger, data: initialData }: RecentOrderChartProps) {
   const [data, setData] = useState<ChartData[]>(initialData || []);
   const [isLoading, setIsLoading] = useState(!initialData);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const seriesColor = isDark ? "#EED9DE" : "#211f1c";
+  const gridColor = isDark ? "rgba(255,255,255,0.08)" : "#e8e4df";
+  const axisColor = isDark ? "rgba(255,255,255,0.35)" : "#857D71";
+  const axisLine = isDark ? "rgba(255,255,255,0.12)" : "#ddd6ce";
 
   useEffect(() => {
     if (initialData) {
@@ -95,8 +102,8 @@ export function RecentOrderChart({ onDataReady, refreshTrigger, data: initialDat
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-[300px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-white"></div>
+      <div className="flex h-[300px] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-champagne/25 border-t-brand-black" />
       </div>
     );
   }
@@ -106,34 +113,35 @@ export function RecentOrderChart({ onDataReady, refreshTrigger, data: initialDat
       <AreaChart data={data}>
         <defs>
           <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+            <stop offset="5%" stopColor={seriesColor} stopOpacity={isDark ? 0.35 : 0.28} />
+            <stop offset="95%" stopColor={seriesColor} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
+        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
         <XAxis
           dataKey="month"
-          tick={{ fill: "#666", fontSize: 12 }}
-          className="text-gray-600 dark:text-gray-400"
-          axisLine={{ stroke: "#e0e0e0" }}
+          tick={{ fill: axisColor, fontSize: 12 }}
+          axisLine={{ stroke: axisLine }}
+          tickLine={{ stroke: axisLine }}
         />
         <YAxis
-          tick={{ fill: "#666", fontSize: 12 }}
-          className="text-gray-600 dark:text-gray-400"
-          axisLine={{ stroke: "#e0e0e0" }}
+          tick={{ fill: axisColor, fontSize: 12 }}
+          axisLine={{ stroke: axisLine }}
+          tickLine={{ stroke: axisLine }}
         />
         <Tooltip
           contentStyle={{
-            backgroundColor: "white",
-            border: "1px solid #e0e0e0",
-            borderRadius: "8px",
+            backgroundColor: isDark ? "#282521" : "white",
+            border: isDark ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(133,125,113,0.25)",
+            borderRadius: "6px",
+            color: isDark ? "#fff" : "#211f1c",
           }}
         />
         <Area
           type="monotone"
           dataKey="orders"
-          stroke="#3b82f6"
-          strokeWidth={2}
+          stroke={seriesColor}
+          strokeWidth={2.25}
           fill="url(#colorOrders)"
         />
       </AreaChart>

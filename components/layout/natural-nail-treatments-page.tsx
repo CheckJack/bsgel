@@ -54,21 +54,23 @@ type TreatmentBlock = {
   key: TreatmentKey;
   bottle: string;
   productId: string | null;
+  /** Canonical slug for storefront links (avoids /products/TRE## → 308). */
+  productSlug: string | null;
 };
 
 /** Preferred design language: bottle + title + description + See product — one block per treatment. */
 const TREATMENT_BLOCKS: TreatmentBlock[] = [
-  { key: "kiwiScrub", bottle: BOTTLES.kiwi, productId: "TRE27" },
-  { key: "cuticleRemover", bottle: BOTTLES.cuticleRemover, productId: "TRE36" },
-  { key: "vitaminDose", bottle: BOTTLES.vitaminDose, productId: "TRE32" },
-  { key: "lavenderBase", bottle: BOTTLES.lavenderBase, productId: "TRE28" },
-  { key: "executiveBase", bottle: BOTTLES.executiveBase, productId: "TRE44" },
-  { key: "seaweedBase", bottle: BOTTLES.seaweedBase, productId: "TRE31" },
-  { key: "almondOil", bottle: BOTTLES.almondOil, productId: "TRE34" },
-  { key: "goldenSerum", bottle: BOTTLES.goldenSerum, productId: "TRE45" },
-  { key: "rosehipOil", bottle: BOTTLES.rosehipOil, productId: "TRE41" },
-  { key: "jasmineOil", bottle: BOTTLES.jasmineOil, productId: "TRE39" },
-  { key: "blackcurrantOil", bottle: BOTTLES.blackcurrantOil, productId: null },
+  { key: "kiwiScrub", bottle: BOTTLES.kiwi, productId: "TRE27", productSlug: "kiwi-scrub-esfoliante" },
+  { key: "cuticleRemover", bottle: BOTTLES.cuticleRemover, productId: "TRE36", productSlug: "cuticle-remover-removedor-cuticulas" },
+  { key: "vitaminDose", bottle: BOTTLES.vitaminDose, productId: "TRE32", productSlug: "vitamin-dose-vitamina-dose" },
+  { key: "lavenderBase", bottle: BOTTLES.lavenderBase, productId: "TRE28", productSlug: "lavender-base-lavanda" },
+  { key: "executiveBase", bottle: BOTTLES.executiveBase, productId: "TRE44", productSlug: "executive-base" },
+  { key: "seaweedBase", bottle: BOTTLES.seaweedBase, productId: "TRE31", productSlug: "seaweed-calcium-base-base-algas" },
+  { key: "almondOil", bottle: BOTTLES.almondOil, productId: "TRE34", productSlug: "almond-oil-oleo-amendoa" },
+  { key: "goldenSerum", bottle: BOTTLES.goldenSerum, productId: "TRE45", productSlug: "golden-nail-serum" },
+  { key: "rosehipOil", bottle: BOTTLES.rosehipOil, productId: "TRE41", productSlug: "oleo-rosehip-rosa-mosqueta" },
+  { key: "jasmineOil", bottle: BOTTLES.jasmineOil, productId: "TRE39", productSlug: "oleo-de-jasmin" },
+  { key: "blackcurrantOil", bottle: BOTTLES.blackcurrantOil, productId: null, productSlug: null },
 ];
 
 type ShopProduct = {
@@ -456,9 +458,9 @@ export function NaturalNailTreatmentsPage() {
                   </p>
 
                   <div className="mt-9 sm:mt-10">
-                    {item.productId ? (
+                    {item.productSlug || item.productId ? (
                       <Link
-                        href={`/products/${item.productId}`}
+                        href={`/products/${item.productSlug || item.productId}`}
                         className="font-header inline-flex min-h-11 items-center justify-center rounded-full bg-brand-black px-7 text-xs uppercase tracking-[0.14em] text-brand-white transition-colors hover:bg-brand-champagne-dark sm:min-h-12 sm:px-8 sm:text-sm"
                       >
                         {t("naturalNailTreatments.viewProduct")}

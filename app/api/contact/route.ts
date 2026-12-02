@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
 import { z } from "zod";
-import { sendEmail } from "@/lib/email/send";
-import { CONTACT_INBOX_EMAIL } from "@/lib/email/config";
+import { authOptions } from "@/lib/auth";
+import { db } from "@/lib/db";
+import {
+  chatTicketInclude,
+  isChatTicketSubject,
+  resolveAssigneesForSubject,
+  subjectLabelPt,
+  type ChatTicketSubjectValue,
+} from "@/lib/chat";
 import { sendContactAcknowledgementEmail } from "@/lib/email/contact-emails";
-import { emailLayout, escapeHtml } from "@/lib/email/layout";
 import {
   clientIpFromRequest,
   rateLimit,
@@ -13,7 +20,7 @@ import {
 const schema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(200),
-  subject: z.string().trim().min(1).max(200),
+  subject: z.string().trim().min(1).max(64),
   message: z.string().trim().min(1).max(5000),
 });
 
@@ -31,49 +38,87 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const data = schema.parse(body);
+    const subject: ChatTicketSubjectValue = isChatTicketSubject(data.subject)
+      ? data.subject
+      : "OTHER";
 
-    const safeName = escapeHtml(data.name);
-    const safeEmail = escapeHtml(data.email);
-    const safeSubject = escapeHtml(data.subject);
-    const safeMessage = escapeHtml(data.message).replace(/\n/g, "<br/>");
+    const session = await getServerSession(authOptions);
 
-    const ok = await sendEmail({
-      to: CONTACT_INBOX_EMAIL,
-      replyTo: data.email,
-      subject: `Contacto — ${data.subject}`,
-      html: emailLayout({
-        title: "Nova mensagem de contacto",
-        preheader: `${data.name}: ${data.subject}`,
-        bodyHtml: `
-          <p style="margin:0 0 12px;">Recebeu uma nova mensagem através do formulário de contacto do site.</p>
-          <p style="margin:0 0 8px;"><strong>Nome:</strong> ${safeName}</p>
-          <p style="margin:0 0 8px;"><strong>Email:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></p>
-          <p style="margin:0 0 8px;"><strong>Assunto:</strong> ${safeSubject}</p>
-          <p style="margin:16px 0 8px;"><strong>Mensagem:</strong></p>
-          <p style="margin:0;padding:12px;background:#f9fafb;border-radius:8px;white-space:pre-wrap;">${safeMessage}</p>
-        `,
-      }),
-      text: `Nova mensagem de contacto\n\nNome: ${data.name}\nEmail: ${data.email}\nAssunto: ${data.subject}\n\n${data.message}`,
+    // Link account when the visitor is logged in. Contact tickets stay admin-only
+    // (never shown in the customer Messages inbox / chat widget).
+    let linkedUserId: string | null = null;
+    if (session?.user?.id) {
+      const exists = await db.user.findUnique({
+        where: { id: session.user.id },
+        select: { id: true },
+      });
+      linkedUserId = exists?.id || null;
+    }
+
+    const assigneeIds = await resolveAssigneesForSubject(subject);
+    const primaryAssignee = assigneeIds[0] || null;
+
+    const ticket = await db.chatMessage.create({
+      data: {
+        userId: linkedUserId,
+        guestName: data.name,
+        guestEmail: data.email.toLowerCase(),
+        message: data.message,
+        subject,
+        channel: "CONTACT",
+        status: "OPEN",
+        assignedToId: primaryAssignee,
+        assignees:
+          assigneeIds.length > 0
+            ? { create: assigneeIds.map((userId) => ({ userId })) }
+            : undefined,
+      },
+      include: chatTicketInclude,
     });
 
-    if (!ok) {
-      return NextResponse.json(
-        { error: "Failed to send message", code: "SEND_FAILED" },
-        { status: 502 }
+    try {
+      await db.notification.create({
+        data: {
+          type: "SYSTEM",
+          title: "New Contact Message",
+          message: `Contact form: ${data.name} — ${subjectLabelPt(subject)}`,
+          linkUrl: "/admin/messages",
+          metadata: {
+            chatMessageId: ticket.id,
+            userId: linkedUserId,
+            customerName: data.name,
+            customerEmail: data.email,
+            subject,
+            channel: "CONTACT",
+          },
+        },
+      });
+
+      void import("@/lib/admin-todos").then(({ maybeCreateAutoTodo }) =>
+        maybeCreateAutoTodo({
+          event: "NEW_MESSAGE",
+          sourceId: ticket.id,
+          vars: {
+            id: ticket.id.slice(-8),
+            name: data.name || data.email,
+          },
+        })
       );
+    } catch (notificationError) {
+      console.error("contact ticket notification failed:", notificationError);
     }
 
     try {
       await sendContactAcknowledgementEmail({
         to: data.email,
         name: data.name,
-        subject: data.subject,
+        subject: subjectLabelPt(subject),
       });
     } catch (err) {
       console.error("contact acknowledgement email failed:", err);
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ticketId: ticket.id });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

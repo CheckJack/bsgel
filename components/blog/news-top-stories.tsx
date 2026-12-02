@@ -32,7 +32,7 @@ export function NewsTopStories({ posts }: NewsTopStoriesProps) {
                 <div className="relative aspect-[16/10] overflow-hidden bg-brand-sweet-bianca">
                   <BlogNewsImage
                     src={post.image}
-                    alt={post.title}
+                    alt={post.imageAlt?.trim() || post.title}
                     fill
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     sizes="(max-width: 640px) 50vw, 25vw"

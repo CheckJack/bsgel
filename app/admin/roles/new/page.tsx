@@ -124,15 +124,25 @@ export default function NewRolePage() {
     <div>
       {/* Header with Title and Breadcrumb */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Create Role</h1>
-        <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="border-b border-brand-champagne/15 pb-5 dark:border-white/10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-brand-champagne dark:text-white/45">
+          Bio Sculpture
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#211f1c] dark:text-white sm:text-3xl">
+          New role
+        </h1>
+        <p className="mt-1 text-sm text-brand-champagne-dark/80 dark:text-white/50">
+          Create a permission role
+        </p>
+      </div>
+        <div className="text-sm text-brand-champagne dark:text-brand-champagne">
           Dashboard <span className="mx-2">&gt;</span> Roles{" "}
           <span className="mx-2">&gt;</span> Create role
         </div>
       </div>
 
       {/* Form Card */}
-      <Card className="bg-gray-50 dark:bg-gray-800">
+      <Card className="bg-[#f7f5f2] dark:bg-[#211f1c]">
         <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-8">
             {error && (
@@ -145,7 +155,7 @@ export default function NewRolePage() {
             <div>
               <label
                 htmlFor="name"
-                className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-2"
+                className="block text-sm font-bold text-[#211f1c] dark:text-white mb-2"
               >
                 Name
               </label>
@@ -156,42 +166,42 @@ export default function NewRolePage() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Username"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                className="w-full px-4 py-2 border border-brand-champagne/25 dark:border-white/10 bg-white dark:bg-[#211f1c] text-[#211f1c] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 focus:border-transparent placeholder:text-brand-champagne dark:placeholder:text-brand-champagne"
               />
             </div>
 
             {/* Permissions Section */}
             <div>
-              <label className="block text-sm font-bold text-gray-900 dark:text-gray-100 mb-4">
+              <label className="block text-sm font-bold text-[#211f1c] dark:text-white mb-4">
                 Permissions
               </label>
               
               {/* Permissions Grid */}
-              <div className="bg-white dark:bg-gray-900 rounded-lg overflow-hidden">
+              <div className="bg-white dark:bg-white/[0.03] rounded-lg overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
-                      <tr className="border-b border-gray-200 dark:border-gray-700">
-                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                      <tr className="border-b border-brand-champagne/15 dark:border-white/10">
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80">
                           Module
                         </th>
                         {actions.map((action) => (
                           <th
                             key={action.key}
-                            className="px-6 py-3 text-center text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider"
+                            className="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-[#211f1c] dark:text-white/80"
                           >
                             {action.label}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="bg-white dark:bg-gray-900">
+                    <tbody className="bg-white dark:bg-white/[0.03]">
                       {modules.map((module, index) => (
                         <tr 
                           key={module.key} 
-                          className={index < modules.length - 1 ? "border-b border-gray-200 dark:border-gray-700" : ""}
+                          className={index < modules.length - 1 ? "border-b border-brand-champagne/15 dark:border-white/10" : ""}
                         >
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-[#211f1c] dark:text-white">
                             {module.label}
                           </td>
                           {actions.map((action) => (
@@ -206,7 +216,7 @@ export default function NewRolePage() {
                                     e.target.checked
                                   )
                                 }
-                                className="w-4 h-4 text-blue-600 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 cursor-pointer bg-white dark:bg-gray-800"
+                                className="w-4 h-4 text-pink-900 dark:text-brand-sweet-bianca border-brand-champagne/25 dark:border-white/10 rounded focus:ring-brand-sweet-bianca/80 cursor-pointer bg-white dark:bg-[#211f1c]"
                               />
                             </td>
                           ))}
@@ -223,7 +233,7 @@ export default function NewRolePage() {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2 rounded-lg font-medium"
+                className="bg-brand-black text-white hover:bg-pink-900 text-white px-8 py-2 rounded-lg font-medium"
               >
                 {isLoading ? "Saving..." : "Save"}
               </Button>

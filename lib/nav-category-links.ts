@@ -64,7 +64,7 @@ export function getNavLearnLinks(t: (key: string) => string): NavLearnLink[] {
       external: true,
     },
     { href: "/blog", label: t("nav.aboutMenu.blog") },
-    { href: "/find-your-salon", label: t("nav.aboutMenu.findSalon") },
+    { href: "/salons", label: t("nav.aboutMenu.findSalon") },
     { href: "/contact", label: t("nav.aboutMenu.contact") },
   ];
 }

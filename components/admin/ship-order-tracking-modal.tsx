@@ -55,21 +55,21 @@ export function ShipOrderTrackingModal({
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className="relative w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-800"
+        className="relative w-full max-w-md rounded-md border border-brand-champagne/25 bg-white p-6 shadow-[0_20px_55px_rgba(43,38,32,0.18)] dark:border-white/10 dark:bg-[#211f1c]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-full bg-purple-100 p-2 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+            <div className="mt-0.5 rounded-md bg-pink-900 p-2 text-white">
               <Truck className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2 className="text-lg font-semibold tracking-tight text-[#211f1c] dark:text-white">
                 {t("orders.trackingModalTitle")}
               </h2>
-              <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+              <p className="mt-1 text-sm text-brand-champagne dark:text-white/55">
                 {t("orders.trackingModalDescription")}
               </p>
             </div>
@@ -77,7 +77,7 @@ export function ShipOrderTrackingModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded-full p-1.5 text-brand-champagne transition-colors hover:bg-brand-sweet-bianca/50 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
             aria-label={t("common.close")}
             disabled={isSubmitting}
           >
@@ -89,9 +89,9 @@ export function ShipOrderTrackingModal({
           <div>
             <label
               htmlFor="tracking-url"
-              className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
+              className="mb-1.5 block text-sm font-medium text-[#211f1c] dark:text-white"
             >
-              {t("orders.trackingUrlLabel")} <span className="text-red-500">*</span>
+              {t("orders.trackingUrlLabel")} <span className="text-pink-900">*</span>
             </label>
             <input
               id="tracking-url"
@@ -104,7 +104,7 @@ export function ShipOrderTrackingModal({
                 setUrl(e.target.value);
                 if (error) setError("");
               }}
-              className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+              className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm text-[#211f1c] focus:border-brand-champagne focus:outline-none focus:ring-2 focus:ring-brand-sweet-bianca/80 dark:border-white/10 dark:bg-white/5 dark:text-white"
               disabled={isSubmitting}
               autoFocus
             />
@@ -112,10 +112,20 @@ export function ShipOrderTrackingModal({
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="border-brand-champagne/30"
+            >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="bg-brand-black text-white hover:bg-pink-900"
+            >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

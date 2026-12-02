@@ -33,6 +33,9 @@ export async function POST(
         featured: true,
         categoryId: true,
         attributes: true,
+        howToUse: true,
+        ingredients: true,
+        specifications: true,
         category: {
           select: {
             id: true,
@@ -64,6 +67,9 @@ export async function POST(
         featured: false, // Don't duplicate featured status
         categoryId: originalProduct.categoryId,
         attributes: originalProduct.attributes as any,
+        howToUse: originalProduct.howToUse,
+        ingredients: originalProduct.ingredients,
+        specifications: originalProduct.specifications,
       },
       select: {
         id: true,

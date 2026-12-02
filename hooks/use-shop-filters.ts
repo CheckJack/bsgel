@@ -2,12 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-export function useShopFilters(initialSortBy = "newest") {
+export type ShopFiltersInitial = {
+  sortBy?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  showFeatured?: boolean;
+};
+
+export function useShopFilters(initial: string | ShopFiltersInitial = "newest") {
+  const initials: ShopFiltersInitial =
+    typeof initial === "string" ? { sortBy: initial } : initial || {};
+  const initialSortBy = initials.sortBy || "newest";
+
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState(initialSortBy);
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [showFeatured, setShowFeatured] = useState(false);
+  const [minPrice, setMinPrice] = useState(initials.minPrice || "");
+  const [maxPrice, setMaxPrice] = useState(initials.maxPrice || "");
+  const [showFeatured, setShowFeatured] = useState(Boolean(initials.showFeatured));
 
   useEffect(() => {
     if (!showFilters) return;
@@ -18,15 +29,15 @@ export function useShopFilters(initialSortBy = "newest") {
   }, [showFilters]);
 
   const clearFilters = useCallback(() => {
-    setSortBy(initialSortBy);
+    setSortBy("newest");
     setMinPrice("");
     setMaxPrice("");
     setShowFeatured(false);
-  }, [initialSortBy]);
+  }, []);
 
   const hasActiveFilters = useMemo(
-    () => Boolean(minPrice || maxPrice || sortBy !== initialSortBy || showFeatured),
-    [minPrice, maxPrice, sortBy, initialSortBy, showFeatured]
+    () => Boolean(minPrice || maxPrice || sortBy !== "newest" || showFeatured),
+    [minPrice, maxPrice, sortBy, showFeatured]
   );
 
   const activeFilterCount = useMemo(

@@ -3,18 +3,22 @@
 import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Star } from "lucide-react";
+import { BadgeCheck, ChevronRight, Leaf, Lock, Star, Truck } from "lucide-react";
 import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import DOMPurify from "isomorphic-dompurify";
-import { getAppScrollIntersectionRoot } from "@/lib/mobile-scroll-root";
+import { ensureImgAltInHtml } from "@/lib/html/ensure-img-alt";
+import { QuantityStepper } from "./quantity-stepper";
+import { ProductMobileBuyBar } from "./product-mobile-buy-bar";
+
+export type ProductInfoTab = { id: string; label: string; html: string };
+
+export type ProductStockState = "in" | "low" | "out";
 
 export interface ProductHeaderLayoutProps {
   productName: string;
-  descriptionHtml: string | null;
   priceLabel: string;
   originalPriceLabel?: string | null;
   rating: number;
@@ -27,28 +31,96 @@ export interface ProductHeaderLayoutProps {
   selectedAttributes: Record<string, string>;
   onAttributeSelect: (category: string, value: string) => void;
   quantity: number;
+  maxQuantity?: number;
   onQuantityChange: (qty: number) => void;
   onAddToCart: () => void;
   onBuyNow: () => void;
   isAdding: boolean;
-  freeShippingNote: string;
-  detailsTabHtml: string | null;
+  hemaFree: boolean;
+  isProfessional: boolean;
+  stockState: ProductStockState;
+  stockCount: number;
+  /** Signed-in shopper cannot buy this product (certification). */
+  purchaseBlocked?: boolean;
+  eligibilityNotice?: ReactNode;
+  onReviewsClick: () => void;
+  /** Rich-text tabs with content (Details, How to use, …); empty ones are omitted by the caller. */
+  infoTabs: ProductInfoTab[];
   catalogueTabContent?: ReactNode;
   shippingTabText: string;
   returnsTabText: string;
+  /** Optional content under Buy now (e.g. admin-only colour try-on). */
+  afterPurchaseActions?: ReactNode;
   labels: {
     select: string;
     variant: string;
     addToCart: string;
     buyNow: string;
-    details: string;
+    notifyMe: string;
+    certificationRequired: string;
     shipping: string;
     returns: string;
     catalogue?: string;
     reviews: string;
     review: string;
     stars: string;
+    firstReview: string;
+    quantity: string;
+    decrease: string;
+    increase: string;
+    hemaFree: string;
+    professional: string;
+    inStock: string;
+    lowStock: (count: number) => string;
+    outOfStock: string;
+    trustShipping: string;
+    trustSecure: string;
+    trustOfficial: string;
+    /** Display label for a product attribute key (e.g. Size → Tamanho). Falls back to the raw key. */
+    attributeLabel: (key: string) => string;
   };
+}
+
+const RICH_TEXT_TAGS = [
+  "p",
+  "br",
+  "strong",
+  "em",
+  "u",
+  "h1",
+  "h2",
+  "h3",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "img",
+  "div",
+  "span",
+];
+
+function ProductBadge({
+  icon,
+  children,
+  tone = "neutral",
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+  tone?: "neutral" | "accent" | "muted";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em]",
+        tone === "neutral" && "border-gray-200 text-brand-black/75",
+        tone === "accent" && "border-pink-900 bg-pink-900 text-white",
+        tone === "muted" && "border-gray-200 text-gray-500"
+      )}
+    >
+      {icon}
+      {children}
+    </span>
+  );
 }
 
 function isVideo(url: string) {
@@ -64,14 +136,14 @@ function StarRating({ rating }: { rating: number }) {
     <div className="flex items-center gap-0.5">
       {[...Array(5)].map((_, i) => {
         if (i < fullStars) {
-          return <Star key={i} className="size-4 fill-pink-500 text-pink-500" />;
+          return <Star key={i} className="size-4 fill-amber-400 text-amber-400" />;
         }
         if (i === fullStars && hasHalfStar) {
           return (
             <div key={i} className="relative size-4">
               <Star className="absolute size-4 fill-gray-200 text-gray-200" />
               <div className="absolute inset-0 w-1/2 overflow-hidden">
-                <Star className="size-4 fill-pink-500 text-pink-500" />
+                <Star className="size-4 fill-amber-400 text-amber-400" />
               </div>
             </div>
           );
@@ -193,16 +265,101 @@ function ProductMobileGalleryCarousel({
   );
 }
 
-function getStickTop() {
-  const headerVar = getComputedStyle(document.documentElement).getPropertyValue(
-    "--site-header-height"
+function GalleryThumb({ src, alt }: { src: string; alt: string }) {
+  if (isVideo(src)) {
+    return (
+      <video
+        src={src}
+        className="absolute inset-0 size-full object-contain"
+        muted
+        playsInline
+        preload="metadata"
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      className="!object-contain"
+      sizes="80px"
+      unoptimized={src.startsWith("data:") || src.startsWith("blob:") || !src.startsWith("http")}
+    />
   );
-  return (parseFloat(headerVar) || 113) + 24;
+}
+
+/** Desktop/tablet: vertical thumbs + one square. Mobile carousel is separate. */
+function ProductDesktopGallery({
+  images,
+  productName,
+}: {
+  images: string[];
+  productName: string;
+}) {
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [images]);
+
+  const activeIndex = images.length === 0 ? 0 : Math.min(selectedIndex, images.length - 1);
+  const activeSrc = images[activeIndex];
+  const hasThumbs = images.length > 1;
+
+  if (!activeSrc) {
+    return <div className="relative aspect-square w-full bg-gray-100" />;
+  }
+
+  return (
+    <div className="flex w-full gap-2.5 md:gap-3 lg:gap-3.5">
+      {hasThumbs ? (
+        <div
+          className="flex shrink-0 flex-col gap-1.5 overflow-y-auto md:gap-2"
+          role="tablist"
+          aria-label="Product images"
+        >
+          {images.map((src, index) => {
+            const selected = index === activeIndex;
+            return (
+              <button
+                key={`${src}-${index}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-label={`Image ${index + 1}`}
+                onClick={() => setSelectedIndex(index)}
+                className={cn(
+                  "gallery-thumb-btn relative aspect-square shrink-0 overflow-hidden bg-gray-50 p-0",
+                  "size-12 md:size-[3.25rem] lg:size-16",
+                  "outline-none transition-shadow",
+                  selected
+                    ? "shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.28)]"
+                    : "shadow-none hover:shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.12)] focus-visible:shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.28)]"
+                )}
+              >
+                <GalleryThumb src={src} alt="" />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="relative min-w-0 flex-1 aspect-square overflow-hidden bg-gray-50">
+        <GalleryMedia
+          key={activeSrc}
+          src={activeSrc}
+          alt={`${productName} - ${activeIndex + 1}`}
+          priority
+        />
+      </div>
+    </div>
+  );
 }
 
 export function ProductHeaderLayout({
   productName,
-  descriptionHtml: _descriptionHtml,
   priceLabel,
   originalPriceLabel,
   rating,
@@ -213,167 +370,77 @@ export function ProductHeaderLayout({
   selectedAttributes,
   onAttributeSelect,
   quantity,
+  maxQuantity,
   onQuantityChange,
   onAddToCart,
   onBuyNow,
   isAdding,
-  freeShippingNote,
-  detailsTabHtml,
+  hemaFree,
+  isProfessional,
+  stockState,
+  stockCount,
+  purchaseBlocked = false,
+  eligibilityNotice,
+  onReviewsClick,
+  infoTabs,
   catalogueTabContent,
   shippingTabText,
   returnsTabText,
+  afterPurchaseActions,
   labels,
 }: ProductHeaderLayoutProps) {
-  const [activeTab, setActiveTab] = useState<
-    "details" | "shipping" | "returns" | "catalogue"
-  >("details");
+  // Product-specific tabs replace the generic shipping/returns pair when present.
+  const hasProductSpecificTabs = infoTabs.some((tab) =>
+    tab.id === "howToUse" || tab.id === "ingredients" || tab.id === "specifications"
+  );
+  const tabs: Array<{ id: string; label: string }> = [
+    ...infoTabs.map(({ id, label }) => ({ id, label })),
+    ...(catalogueTabContent ? [{ id: "catalogue", label: labels.catalogue ?? "Catalogue" }] : []),
+    ...(!hasProductSpecificTabs
+      ? [
+          { id: "shipping", label: labels.shipping },
+          { id: "returns", label: labels.returns },
+        ]
+      : []),
+  ];
+  const [activeTab, setActiveTab] = useState<string>(tabs[0].id);
+  const currentTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : tabs[0].id;
+  const activeInfoTab = infoTabs.find((tab) => tab.id === currentTab);
+
   const attributeEntries = Object.entries(attributes).filter(([, values]) => values.length > 0);
   const ratingDisplay = rating > 0 ? rating.toFixed(1) : null;
+  const isOutOfStock = stockState === "out";
+  const primaryLabel = purchaseBlocked
+    ? labels.certificationRequired
+    : isOutOfStock
+      ? labels.notifyMe
+      : labels.addToCart;
+  const stepperLabels = {
+    quantity: labels.quantity,
+    decrease: labels.decrease,
+    increase: labels.increase,
+  };
 
-  const galleryRef = useRef<HTMLDivElement>(null);
-  const purchaseColRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  const [pinMode, setPinMode] = useState<"static" | "fixed" | "absolute">("static");
-  const [fixedPin, setFixedPin] = useState<{ top: number; left: number; width: number } | null>(
-    null
-  );
-  const [absoluteTop, setAbsoluteTop] = useState(0);
-  const [columnHeight, setColumnHeight] = useState(0);
-  const [panelHeight, setPanelHeight] = useState(0);
-
-  const updateScrollPin = useCallback(() => {
-    // Two-column + lock from tablet (md) up; phone stays single-column carousel.
-    const isTabletUp = window.matchMedia("(min-width: 768px)").matches;
-    const gallery = galleryRef.current;
-    const column = purchaseColRef.current;
-    const panel = panelRef.current;
-
-    if (!isTabletUp || !gallery || !column || !panel) {
-      setPinMode("static");
-      setFixedPin(null);
-      setColumnHeight(0);
-      setPanelHeight(0);
-      return;
-    }
-
-    const stickTop = getStickTop();
-    const viewH = Math.max(0, window.innerHeight - stickTop);
-    const galH = gallery.offsetHeight;
-    const panH = panel.offsetHeight;
-    // Column must cover the image stack and the full info panel so that after
-    // the last image, main-page scroll can walk through long product copy.
-    const colH = Math.max(galH, panH);
-    const visiblePanelH = Math.min(panH, viewH);
-
-    setColumnHeight(colH);
-    setPanelHeight(panH);
-
-    // Use viewport rects — works for both window scroll (desktop) and
-    // `.app-scroll-root` scroll (tablet ≤1023px). window.scrollY alone is wrong
-    // on tablet and left the buy box fixed over reviews.
-    const galleryRect = gallery.getBoundingClientRect();
-    const columnRect = column.getBoundingClientRect();
-    const releaseLine = stickTop + visiblePanelH;
-    const canPin = galleryRect.height > visiblePanelH;
-
-    if (galleryRect.top > stickTop) {
-      setPinMode("static");
-      setFixedPin(null);
-      return;
-    }
-
-    if (canPin && galleryRect.bottom > releaseLine) {
-      setPinMode("fixed");
-      setFixedPin({
-        top: stickTop,
-        left: columnRect.left,
-        width: columnRect.width,
-      });
-      return;
-    }
-
-    // Past the last image (or gallery too short to pin): park at column bottom
-    // so reviews scroll clear of the purchase panel.
-    setPinMode("absolute");
-    setFixedPin(null);
-    setAbsoluteTop(Math.max(0, colH - panH));
-  }, []);
-
-  useEffect(() => {
-    let raf = 0;
-    const schedule = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(updateScrollPin);
-    };
-
-    let scrollTarget: HTMLElement | Window | null = null;
-
-    const bindScroll = () => {
-      if (scrollTarget) {
-        scrollTarget.removeEventListener("scroll", schedule);
-      }
-      scrollTarget = (getAppScrollIntersectionRoot() as HTMLElement | null) ?? window;
-      scrollTarget.addEventListener("scroll", schedule, { passive: true });
-    };
-
-    const onResize = () => {
-      bindScroll();
-      schedule();
-    };
-
-    bindScroll();
-    schedule();
-    window.addEventListener("resize", onResize);
-
-    const mq = window.matchMedia("(min-width: 768px)");
-    mq.addEventListener("change", onResize);
-
-    const ro = new ResizeObserver(schedule);
-    if (galleryRef.current) ro.observe(galleryRef.current);
-    if (panelRef.current) ro.observe(panelRef.current);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      if (scrollTarget) {
-        scrollTarget.removeEventListener("scroll", schedule);
-      }
-      window.removeEventListener("resize", onResize);
-      mq.removeEventListener("change", onResize);
-      ro.disconnect();
-    };
-  }, [updateScrollPin, images, activeTab, detailsTabHtml]);
+  const purchaseRowRef = useRef<HTMLDivElement>(null);
 
   const detailTabs = (
     <div>
       <div
-        className="mb-5 flex flex-wrap items-center gap-6 border-b border-gray-200 md:mb-6"
+        className="mb-5 flex items-center gap-6 overflow-x-auto whitespace-nowrap border-b border-gray-200 [scrollbar-width:none] md:mb-6 md:flex-wrap [&::-webkit-scrollbar]:hidden"
         role="tablist"
       >
-        {(
-          [
-            { id: "details" as const, label: labels.details },
-            { id: "shipping" as const, label: labels.shipping },
-            { id: "returns" as const, label: labels.returns },
-            ...(catalogueTabContent
-              ? [
-                  {
-                    id: "catalogue" as const,
-                    label: labels.catalogue ?? "Catalogue",
-                  },
-                ]
-              : []),
-          ] as const
-        ).map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={activeTab === tab.id}
+            id={`pdp-tab-${tab.id}`}
+            aria-selected={currentTab === tab.id}
+            aria-controls="pdp-tabpanel"
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "border-b-[1.5px] px-0 py-2 text-sm font-medium transition-colors",
-              activeTab === tab.id
+              "-mb-px shrink-0 border-b-[1.5px] px-0 py-2.5 text-sm font-medium transition-colors",
+              currentTab === tab.id
                 ? "border-brand-black text-brand-black"
                 : "border-transparent text-gray-500 hover:text-brand-black"
             )}
@@ -383,40 +450,29 @@ export function ProductHeaderLayout({
         ))}
       </div>
 
-      {activeTab === "details" && detailsTabHtml && (
-        <div
-          className="product-details-prose prose prose-sm max-w-none text-gray-700"
-          dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(detailsTabHtml, {
-              ALLOWED_TAGS: [
-                "p",
-                "br",
-                "strong",
-                "em",
-                "u",
-                "h1",
-                "h2",
-                "h3",
-                "ul",
-                "ol",
-                "li",
-                "a",
-                "img",
-                "div",
-                "span",
-              ],
-              ALLOWED_ATTR: ["href", "src", "alt", "class", "target", "rel"],
-            }),
-          }}
-        />
-      )}
-      {activeTab === "catalogue" && catalogueTabContent}
-      {activeTab === "shipping" && (
-        <p className="text-gray-700 leading-relaxed">{shippingTabText}</p>
-      )}
-      {activeTab === "returns" && (
-        <p className="text-gray-700 leading-relaxed">{returnsTabText}</p>
-      )}
+      <div id="pdp-tabpanel" role="tabpanel" aria-labelledby={`pdp-tab-${currentTab}`}>
+        {activeInfoTab ? (
+          <div
+            className="product-details-prose prose prose-sm max-w-none text-gray-700"
+            dangerouslySetInnerHTML={{
+              __html: ensureImgAltInHtml(
+                DOMPurify.sanitize(activeInfoTab.html, {
+                  ALLOWED_TAGS: RICH_TEXT_TAGS,
+                  ALLOWED_ATTR: ["href", "src", "alt", "class", "target", "rel"],
+                }),
+                productName
+              ),
+            }}
+          />
+        ) : null}
+        {currentTab === "catalogue" && catalogueTabContent}
+        {currentTab === "shipping" && (
+          <p className="leading-relaxed text-gray-700">{shippingTabText}</p>
+        )}
+        {currentTab === "returns" && (
+          <p className="leading-relaxed text-gray-700">{returnsTabText}</p>
+        )}
+      </div>
     </div>
   );
 
@@ -443,34 +499,66 @@ export function ProductHeaderLayout({
         </ol>
       </nav>
 
-      <h1 className="mb-5 text-balance text-2xl font-bold leading-snug text-brand-black md:mb-6 md:text-3xl lg:text-4xl">
+      <h1 className="mb-4 text-balance text-2xl font-bold leading-snug text-brand-black md:text-3xl lg:text-4xl">
         {productName}
       </h1>
 
-      <div className="mb-5 flex flex-col flex-wrap sm:flex-row sm:items-center md:mb-6">
+      <div className="mb-5 flex flex-wrap items-center gap-2 md:mb-6">
+        {hemaFree ? (
+          <ProductBadge tone="accent" icon={<Leaf className="size-3" strokeWidth={2} />}>
+            {labels.hemaFree}
+          </ProductBadge>
+        ) : null}
+        {isProfessional ? (
+          <ProductBadge icon={<BadgeCheck className="size-3" strokeWidth={2} />}>
+            {labels.professional}
+          </ProductBadge>
+        ) : null}
+        {stockState === "in" ? (
+          <ProductBadge icon={<span className="size-1.5 rounded-full bg-brand-black/50" />}>
+            {labels.inStock}
+          </ProductBadge>
+        ) : stockState === "low" ? (
+          <ProductBadge icon={<span className="size-1.5 rounded-full bg-brand-black/50" />}>
+            {labels.lowStock(stockCount)}
+          </ProductBadge>
+        ) : (
+          <ProductBadge tone="muted">{labels.outOfStock}</ProductBadge>
+        )}
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-end gap-x-5 gap-y-2 md:mb-6">
         <div className="flex flex-col">
           {originalPriceLabel ? (
             <p className="text-sm text-brand-black/50 line-through md:text-base">
               {originalPriceLabel}
             </p>
           ) : null}
-          <p className="text-xl font-bold text-brand-black md:text-2xl">{priceLabel}</p>
+          <p className="text-xl font-bold tabular-nums text-brand-black md:text-2xl">{priceLabel}</p>
         </div>
-        {(ratingDisplay || reviewCount > 0) && (
-          <>
-            <div className="mx-4 hidden w-px self-stretch bg-gray-200 sm:block" />
-            <div className="mt-2 flex flex-wrap items-center gap-3 sm:mt-0">
+        <button
+          type="button"
+          onClick={onReviewsClick}
+          className="group flex items-center gap-2 pb-0.5 text-sm text-gray-600 transition-colors hover:text-brand-black"
+        >
+          {reviewCount > 0 ? (
+            <>
               {ratingDisplay && <StarRating rating={rating} />}
-              <p className="text-sm text-gray-600">
-                {ratingDisplay ? `(${ratingDisplay} ${labels.stars})` : ""}
-                {reviewCount > 0
-                  ? ` • ${reviewCount} ${reviewCount === 1 ? labels.review : labels.reviews}`
-                  : ""}
-              </p>
-            </div>
-          </>
-        )}
+              <span className="underline-offset-4 group-hover:underline">
+                {ratingDisplay ? `${ratingDisplay} · ` : ""}
+                {reviewCount} {reviewCount === 1 ? labels.review : labels.reviews}
+              </span>
+            </>
+          ) : (
+            <>
+              <Star className="size-4 text-gray-300" />
+              <span className="underline underline-offset-4">{labels.firstReview}</span>
+            </>
+          )}
+        </button>
       </div>
+
+      {eligibilityNotice ? <div className="mb-6">{eligibilityNotice}</div> : null}
 
       <form
         onSubmit={(e) => {
@@ -485,8 +573,8 @@ export function ProductHeaderLayout({
 
             return (
               <div key={category} className="flex flex-col">
-                <label className="mb-2 text-sm font-medium capitalize text-brand-black">
-                  {category}
+                <label className="mb-2 text-sm font-medium text-brand-black">
+                  {labels.attributeLabel(category)}
                 </label>
                 {useSelect ? (
                   <Select
@@ -530,37 +618,51 @@ export function ProductHeaderLayout({
           })}
         </div>
 
-        <div className="mt-8">
-          <div className="grid grid-cols-[4rem_1fr] gap-x-4">
-            <Input
-              type="number"
-              min={1}
-              value={quantity}
-              onChange={(e) =>
-                onQuantityChange(Math.max(1, parseInt(e.target.value, 10) || 1))
-              }
-              className="min-h-11 rounded-none border-gray-300 text-center"
-            />
+        <div className={cn(attributeEntries.length > 0 ? "mt-8" : "mt-2")}>
+          <div ref={purchaseRowRef} className="flex gap-3">
+            {!isOutOfStock && !purchaseBlocked ? (
+              <QuantityStepper
+                value={quantity}
+                onChange={onQuantityChange}
+                max={maxQuantity}
+                labels={stepperLabels}
+                className="w-[8.5rem] shrink-0"
+              />
+            ) : null}
             <Button
               type="submit"
-              disabled={isAdding}
-              className="min-h-11 rounded-none bg-brand-black text-white hover:bg-brand-black/90"
+              disabled={isAdding || purchaseBlocked}
+              className="h-12 flex-1 rounded-none bg-brand-black text-white hover:bg-brand-black/90 disabled:opacity-60"
             >
-              {labels.addToCart}
+              {primaryLabel}
             </Button>
           </div>
-          <div className="my-4">
+          {!isOutOfStock && !purchaseBlocked ? (
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 w-full rounded-none border-gray-300"
+              className="mt-3 h-12 w-full rounded-none border-gray-300 hover:border-brand-black"
               onClick={onBuyNow}
               disabled={isAdding}
             >
               {labels.buyNow}
             </Button>
-          </div>
-          <p className="text-center text-xs text-gray-600">{freeShippingNote}</p>
+          ) : null}
+          {afterPurchaseActions}
+          <ul className="mt-6 grid grid-cols-3 gap-2 border-t border-gray-100 pt-5 text-center text-[11px] leading-snug text-gray-600">
+            <li className="flex flex-col items-center gap-1.5">
+              <Truck className="size-[18px] text-brand-black/70" strokeWidth={1.5} />
+              {labels.trustShipping}
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <Lock className="size-[18px] text-brand-black/70" strokeWidth={1.5} />
+              {labels.trustSecure}
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <BadgeCheck className="size-[18px] text-brand-black/70" strokeWidth={1.5} />
+              {labels.trustOfficial}
+            </li>
+          </ul>
         </div>
       </form>
     </>
@@ -569,85 +671,45 @@ export function ProductHeaderLayout({
   return (
     <header className="w-full bg-white" data-product-header>
       {/*
-        Phone (< md): carousel + stacked purchase.
-        Tablet+ (md): two columns with image stack + locked purchase panel.
-        Desktop (lg+): same layout with wider gaps / padding.
+        Phone (< md): carousel. Tablet+ (md): one square + thumbs; free page scroll.
       */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start md:gap-8 lg:gap-12">
         <div className="md:hidden">
           <ProductMobileGalleryCarousel images={images} productName={productName} />
         </div>
 
-        <div ref={galleryRef} className="hidden space-y-4 md:block md:space-y-5 lg:space-y-6">
-          {images.length > 0 ? (
-            images.map((src, index) => (
-              <div
-                key={`${src}-${index}`}
-                className="relative aspect-square w-full overflow-hidden bg-gray-50"
-              >
-                <GalleryMedia
-                  src={src}
-                  alt={`${productName} - ${index + 1}`}
-                  priority={index === 0}
-                />
-              </div>
-            ))
-          ) : (
-            <div className="relative aspect-square w-full bg-gray-100" />
-          )}
+        <div className="hidden md:block md:pl-[4%] md:pr-2 md:pt-10 lg:pl-[5vw] lg:pr-3 lg:pt-20">
+          <ProductDesktopGallery images={images} productName={productName} />
         </div>
 
-        {/*
-          Single page scrollbar only. Right panel locks (fixed) while the image
-          stack scrolls, then parks at the column bottom (absolute) so further
-          main-page scroll walks through long product info — never an inner
-          overflow scrollbar, never covering reviews.
-        */}
         <div
-          ref={purchaseColRef}
           className={cn(
-            "relative px-[5%] pb-16 pt-6",
+            "relative px-[5%] pb-6 pt-6",
             "md:px-0 md:pb-16 md:pt-10 md:pl-6 md:pr-[4%]",
             "lg:pb-20 lg:pt-20 lg:pl-12 lg:pr-[5vw] xl:pl-20"
           )}
-          style={
-            columnHeight > 0
-              ? ({ minHeight: columnHeight } as React.CSSProperties)
-              : undefined
-          }
         >
-          {pinMode === "fixed" && panelHeight > 0 ? (
-            <div
-              className="pointer-events-none hidden md:block"
-              style={{ height: panelHeight }}
-              aria-hidden
-            />
-          ) : null}
-
-          <div
-            ref={panelRef}
-            className={cn(
-              "w-full max-w-md bg-white md:max-w-none lg:max-w-md",
-              pinMode === "fixed" && "md:fixed md:z-20",
-              pinMode === "absolute" && "md:absolute md:left-0 md:right-0 md:z-10"
-            )}
-            style={
-              pinMode === "fixed" && fixedPin
-                ? {
-                    top: fixedPin.top,
-                    left: fixedPin.left,
-                    width: fixedPin.width,
-                  }
-                : pinMode === "absolute"
-                  ? { top: absoluteTop }
-                  : undefined
-            }
-          >
+          <div className="w-full max-w-md bg-white md:max-w-none lg:max-w-md">
             {purchasePanel}
             <div className="mt-8 md:mt-9 lg:mt-10">{detailTabs}</div>
           </div>
         </div>
       </div>
+      {!purchaseBlocked ? (
+        <ProductMobileBuyBar
+          anchorRef={purchaseRowRef}
+          priceLabel={priceLabel}
+          originalPriceLabel={originalPriceLabel}
+          quantity={quantity}
+          maxQuantity={maxQuantity}
+          onQuantityChange={onQuantityChange}
+          onPrimary={onAddToCart}
+          primaryLabel={primaryLabel}
+          isBusy={isAdding}
+          hideStepper={isOutOfStock}
+          stepperLabels={stepperLabels}
+        />
+      ) : null}
     </header>
   );
 }
