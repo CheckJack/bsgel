@@ -1,7 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useRef, useCallback, useMemo } from "react";
-import Image from "next/image";
+import { Suspense, useEffect, useState, useRef, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
@@ -10,11 +9,13 @@ import { Pagination } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
-import { ShopFiltersDrawer, ShopFiltersToolbar } from "@/components/shop/shop-filters";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopFiltersDrawer } from "@/components/shop/shop-filters";
+import { ShopFilterSortBar } from "@/components/shop/shop-filter-sort-bar";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { ColourToneSwatches } from "@/components/shop/colour-tone-swatches";
 import { useShopFilters } from "@/hooks/use-shop-filters";
+import { SHOP_COLOUR_GRID_CLASS } from "@/lib/shop-layout";
 import type { FaqItem } from "@/lib/faq";
 import {
   COLOUR_TONE_SECTIONS,
@@ -29,8 +30,7 @@ import {
   BRAND_LINE_SLUGS,
   COLOURS_GAMA_SHOWCASING,
 } from "@/lib/brand-lines";
-import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
-import { MobileHeroVideo } from "@/components/layout/mobile-hero-video";
+import Image from "next/image";
 
 interface Product {
   id: string;
@@ -84,7 +84,7 @@ function parsePage(raw: string | null): number {
 
 function ProductGrid({ products }: { products: Product[] }) {
   return (
-    <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+    <div className={SHOP_COLOUR_GRID_CLASS}>
       {products.map((product) => (
         <ProductCard
           key={product.id}
@@ -113,36 +113,39 @@ function ColoursPageInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const initialFromUrl = useMemo(() => {
-    return {
-      brand: brandFromQuery(searchParams.get("brand")),
-      tone: toneFromQuery(searchParams.get("tone"), DEFAULT_COLOUR_TONES),
-      page: parsePage(searchParams.get("page")),
-      sortBy: searchParams.get("sortBy") || "newest",
-      minPrice: searchParams.get("minPrice") || "",
-      maxPrice: searchParams.get("maxPrice") || "",
-      showFeatured: searchParams.get("featured") === "true",
-    };
-    // Only seed from the URL on first client mount / remount (e.g. browser back).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const urlBrand = brandFromQuery(searchParams.get("brand"));
+  const urlTone = toneFromQuery(searchParams.get("tone"), DEFAULT_COLOUR_TONES);
+  const urlPage = parsePage(searchParams.get("page"));
+  const urlSortBy = searchParams.get("sortBy") || "newest";
+  const urlMinPrice = searchParams.get("minPrice") || "";
+  const urlMaxPrice = searchParams.get("maxPrice") || "";
+  const urlFeatured = searchParams.get("featured") === "true";
 
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(initialFromUrl.page);
+  const [currentPage, setCurrentPage] = useState(urlPage);
   const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const filters = useShopFilters({
-    sortBy: initialFromUrl.sortBy,
-    minPrice: initialFromUrl.minPrice,
-    maxPrice: initialFromUrl.maxPrice,
-    showFeatured: initialFromUrl.showFeatured,
+    sortBy: urlSortBy,
+    minPrice: urlMinPrice,
+    maxPrice: urlMaxPrice,
+    showFeatured: urlFeatured,
   });
-  const [selectedBrand, setSelectedBrand] = useState<string>(initialFromUrl.brand);
-  const [selectedTone, setSelectedTone] = useState<string>(initialFromUrl.tone);
+  const [selectedBrand, setSelectedBrand] = useState<string>(urlBrand);
+  const [selectedTone, setSelectedTone] = useState<string>(urlTone);
   const [colourTones, setColourTones] = useState<ColourTone[]>(DEFAULT_COLOUR_TONES);
   const productsSectionRef = useRef<HTMLElement>(null);
   const skipPageReset = useRef(true);
+  /** After menu/back navigation, sync state from URL once and skip the reverse replace. */
+  const applyingUrlRef = useRef(false);
+  // Refs so URL→state can compare without putting local state in effect deps (pagination race).
+  const selectedBrandRef = useRef(selectedBrand);
+  const selectedToneRef = useRef(selectedTone);
+  const currentPageRef = useRef(currentPage);
+  selectedBrandRef.current = selectedBrand;
+  selectedToneRef.current = selectedTone;
+  currentPageRef.current = currentPage;
 
   useEffect(() => {
     let cancelled = false;
@@ -159,6 +162,22 @@ function ColoursPageInner() {
       cancelled = true;
     };
   }, []);
+
+  // Menu / back / shared links: apply query into state only when the URL changes.
+  // Set applyingUrlRef/skipPageReset synchronously HERE (not inside setState updaters) so
+  // the same-tick state→URL effect skips and does not wipe ?tone= before state catches up.
+  useEffect(() => {
+    const brandChanged = urlBrand !== selectedBrandRef.current;
+    const toneChanged = urlTone !== selectedToneRef.current;
+    const pageChanged = urlPage !== currentPageRef.current;
+    if (!brandChanged && !toneChanged && !pageChanged) return;
+
+    applyingUrlRef.current = true;
+    skipPageReset.current = true;
+    if (brandChanged) setSelectedBrand(urlBrand);
+    if (toneChanged) setSelectedTone(urlTone);
+    if (pageChanged) setCurrentPage(urlPage);
+  }, [urlBrand, urlTone, urlPage]);
 
   // Drop invalid tone once DB tones are loaded.
   useEffect(() => {
@@ -185,6 +204,11 @@ function ColoursPageInner() {
 
   // Keep filters in the URL so browser back restores them.
   useEffect(() => {
+    if (applyingUrlRef.current) {
+      applyingUrlRef.current = false;
+      return;
+    }
+
     const params = new URLSearchParams();
     if (selectedTone !== "all") params.set("tone", selectedTone);
     const brandQ = brandToQuery(selectedBrand);
@@ -318,100 +342,85 @@ function ColoursPageInner() {
 
   return (
     <>
-      <section className="relative w-full h-[36vh] md:h-[44vh] overflow-hidden">
-        <div className="pointer-events-none absolute right-4 top-4 z-10 sm:right-6 sm:top-6 md:right-8 md:top-8">
-          <Image
-            src="/colours-hero-badge.png"
-            alt={t("productPages.colours.heroBadgeAlt")}
-            width={2083}
-            height={2083}
-            className="h-auto w-20 sm:w-24 md:w-28 lg:w-36 xl:w-40"
-            unoptimized
+      <ShopSplitHero
+        title={t("productPages.coloursProducts")}
+        description={t("productPages.colours.heroDescription")}
+        videoSrc="/colours-hero.mp4"
+        imageAlt={t("productPages.colours.heroDescription")}
+        badge={
+          <div className="pointer-events-none absolute right-3 top-3 z-10 sm:right-4 sm:top-4">
+            <Image
+              src="/colours-hero-badge.png"
+              alt={t("productPages.colours.heroBadgeAlt")}
+              width={2083}
+              height={2083}
+              className="h-auto w-16 sm:w-20 md:w-28 lg:w-32"
+              unoptimized
+            />
+          </div>
+        }
+      />
+
+      <ShopFilterSortBar filters={filters} hasActiveFilters={hasActiveFilters} />
+
+      <ShopFiltersDrawer
+        filters={filters}
+        onClearAll={clearAllFilters}
+        activeFilterTags={
+          <>
+            {selectedTone !== "all" && (
+              <span className="rounded bg-brand-champagne/20 px-2 py-1 text-xs font-light text-brand-black">
+                {selectedToneLabel}
+              </span>
+            )}
+            {selectedBrand !== "all" && (
+              <span className="rounded bg-brand-champagne/20 px-2 py-1 text-xs font-light text-brand-black">
+                {selectedBrand === BRAND_LINE_SLUGS.evo
+                  ? t("nav.shopMenu.evo")
+                  : selectedBrand === BRAND_LINE_SLUGS.gemini
+                    ? t("nav.shopMenu.gemini")
+                    : selectedBrand === "bio gel"
+                      ? t("nav.shopMenu.bioGel")
+                      : selectedBrand}
+              </span>
+            )}
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-brand-black">{t("shop.colourTone")}</label>
+          <ColourToneSwatches
+            selectedTone={selectedTone}
+            tones={colourTones}
+            onToneChange={(toneId) => {
+              setSelectedTone(toneId);
+              setCurrentPage(1);
+            }}
           />
         </div>
-        <div className="absolute inset-0 w-full h-full">
-          <MobileHeroVideo
-            src="/colours-hero-mobile.mp4"
-            ariaLabel={t("productPages.colours.heroDescription")}
-            className="object-cover object-center md:hidden"
-          />
-          <DesktopHeroVideo
-            src="/colours-hero.mp4"
-            ariaLabel={t("productPages.colours.heroDescription")}
-            className="hidden object-cover object-center md:block"
-          />
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-brand-black">{t("shop.brand")}</label>
+          <Select
+            value={selectedBrand}
+            onChange={(e) => {
+              setSelectedBrand(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="all">{t("shop.all")}</option>
+            <option value="evo">{t("nav.shopMenu.evo")}</option>
+            <option value="gemini">{t("nav.shopMenu.gemini")}</option>
+            <option value="bio gel">{t("nav.shopMenu.bioGel")}</option>
+          </Select>
         </div>
-      </section>
+      </ShopFiltersDrawer>
 
       <section
         id="products"
         ref={productsSectionRef}
-        className="relative w-full min-h-screen bg-gradient-to-b from-gray-50/30 via-white to-white pt-8 pb-16 scroll-mt-24 md:pt-24"
+        className="relative w-full min-h-screen scroll-mt-28 bg-brand-white py-10 pb-16 md:py-14"
       >
         <div className="relative container mx-auto max-w-7xl px-4">
-          <div className="mb-4 md:mb-8 lg:pl-36">
-            <ShopProductsTitle>{t("productPages.coloursProducts")}</ShopProductsTitle>
-          </div>
-
-          <ShopFiltersToolbar
-            filters={filters}
-            sticky
-            prominent
-            hasActiveFilters={hasActiveFilters}
-          />
-
-          <ShopFiltersDrawer
-            filters={filters}
-            onClearAll={clearAllFilters}
-            activeFilterTags={
-              <>
-                {selectedTone !== "all" && (
-                  <span className="rounded bg-brand-champagne/20 px-2 py-1 text-xs font-light text-brand-black">
-                    {selectedToneLabel}
-                  </span>
-                )}
-                {selectedBrand !== "all" && (
-                  <span className="rounded bg-brand-champagne/20 px-2 py-1 text-xs font-light text-brand-black">
-                    {selectedBrand === BRAND_LINE_SLUGS.evo
-                      ? t("nav.shopMenu.evo")
-                      : selectedBrand === BRAND_LINE_SLUGS.gemini
-                        ? t("nav.shopMenu.gemini")
-                        : selectedBrand === "bio gel"
-                          ? t("nav.shopMenu.bioGel")
-                          : selectedBrand}
-                  </span>
-                )}
-              </>
-            }
-          >
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-black">{t("shop.colourTone")}</label>
-              <ColourToneSwatches
-                selectedTone={selectedTone}
-                tones={colourTones}
-                onToneChange={(toneId) => {
-                  setSelectedTone(toneId);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-black">{t("shop.brand")}</label>
-              <Select
-                value={selectedBrand}
-                onChange={(e) => {
-                  setSelectedBrand(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="all">{t("shop.all")}</option>
-                <option value="evo">{t("nav.shopMenu.evo")}</option>
-                <option value="gemini">{t("nav.shopMenu.gemini")}</option>
-                <option value="bio gel">{t("nav.shopMenu.bioGel")}</option>
-              </Select>
-            </div>
-          </ShopFiltersDrawer>
-
           {error ? (
             <div className="text-center py-12">
               <p className="text-red-600 mb-4">{error}</p>

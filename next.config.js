@@ -100,6 +100,12 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/evo/treatment-base-gels",
+        destination: "/bases",
+        permanent: true,
+      },
+
+      {
         source: "/find-your-salon",
         destination: "/salons",
         permanent: true,

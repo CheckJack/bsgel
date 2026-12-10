@@ -2,10 +2,13 @@ import { db } from "@/lib/db";
 
 export type AdminNoteVisibility = "PRIVATE" | "PUBLIC";
 
-export const ADMIN_NOTE_FLOAT_KEY = "admin-note-float-v1";
+export const ADMIN_NOTE_FLOAT_KEY = "admin-note-float-v2";
 
 export type AdminNoteFloatState = {
-  noteId: string;
+  /** list = notes index; note = full suspended editor */
+  mode: "list" | "note";
+  /** Present when mode is "note" */
+  noteId?: string;
   x: number;
   y: number;
   size: "sm" | "md" | "lg";

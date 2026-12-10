@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { CategoryHeroBadge } from "@/components/layout/category-hero-badge";
-import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
-import { ShopFiltersDrawer, ShopFiltersToolbar } from "@/components/shop/shop-filters";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopFiltersDrawer } from "@/components/shop/shop-filters";
+import { ShopFilterSortBar } from "@/components/shop/shop-filter-sort-bar";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import {
   SHOP_SECTION_FAQ_KEY,
@@ -16,6 +15,7 @@ import {
 import { Pagination } from "@/components/ui/pagination";
 import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
+import { SHOP_PRODUCT_GRID_CLASS } from "@/lib/shop-layout";
 import type { ProductListItem } from "@/lib/products/get-product-list";
 import { SECTIONS_WITH_HOME_BADGE, type ShopSectionConfig } from "./section-config";
 
@@ -26,6 +26,12 @@ type ShopSectionPageClientProps = {
   initialPage: number;
   initialTotalPages: number;
 };
+
+function sectionDescription(section: string, t: (key: string) => string): string {
+  const key = `productPages.sectionIntros.${section}`;
+  const value = t(key);
+  return value === key ? "" : value;
+}
 
 export function ShopSectionPageClient({
   section,
@@ -44,6 +50,11 @@ export function ShopSectionPageClient({
   const skipPageReset = useRef(true);
 
   const sectionTitle = config.titleKey ? t(config.titleKey) : config.title ?? "";
+  const heroTitle =
+    config.showcasingSection === "utensilios" || config.showcasingSection === "promocoes"
+      ? sectionTitle
+      : `${sectionTitle} BIO Sculpture`;
+  const description = sectionDescription(section, t);
 
   useEffect(() => {
     if (skipPageReset.current) {
@@ -92,54 +103,21 @@ export function ShopSectionPageClient({
 
   return (
     <>
-      <section className="relative h-[36vh] w-full overflow-hidden md:h-[44vh]">
-        {SECTIONS_WITH_HOME_BADGE.has(section) ? <CategoryHeroBadge /> : null}
-        {config.mobileHero ? (
-          <>
-            <Image
-              src={config.mobileHero}
-              alt={sectionTitle}
-              fill
-              className="object-cover md:hidden"
-              priority
-              unoptimized
-            />
-            {config.heroVideo ? (
-              <DesktopHeroVideo
-                src={config.heroVideo}
-                ariaLabel={sectionTitle}
-                className="hidden md:block"
-              />
-            ) : (
-              <Image
-                src={config.hero}
-                alt={sectionTitle}
-                fill
-                className="hidden object-cover md:block"
-                priority
-                unoptimized
-              />
-            )}
-          </>
-        ) : (
-          <Image src={config.hero} alt={sectionTitle} fill className="object-cover" priority unoptimized />
-        )}
-      </section>
+      <ShopSplitHero
+        title={heroTitle}
+        description={description}
+        imageSrc={config.hero}
+        mobileImageSrc={config.mobileHero}
+        videoSrc={config.heroVideo}
+        imageAlt={sectionTitle}
+        badge={SECTIONS_WITH_HOME_BADGE.has(section) ? <CategoryHeroBadge /> : null}
+      />
 
-      <section id="products" className="min-h-screen bg-brand-white px-4 py-16">
+      <ShopFilterSortBar filters={filters} />
+      <ShopFiltersDrawer filters={filters} />
+
+      <section id="products" className="min-h-screen scroll-mt-28 bg-brand-white px-4 py-10 md:py-14">
         <div className="container mx-auto max-w-7xl">
-          <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <ShopProductsTitle>
-                {config.showcasingSection === "utensilios" ||
-                config.showcasingSection === "promocoes"
-                  ? sectionTitle
-                  : `${sectionTitle} BIO Sculpture`}
-              </ShopProductsTitle>
-            </div>
-            <ShopFiltersToolbar filters={filters} />
-          </div>
-
           {isLoading ? (
             <div className="py-16 text-center text-gray-600">{t("products.loadingProducts")}</div>
           ) : products.length === 0 ? (
@@ -149,7 +127,7 @@ export function ShopSectionPageClient({
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+              <div className={SHOP_PRODUCT_GRID_CLASS}>
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -181,8 +159,6 @@ export function ShopSectionPageClient({
           )}
         </div>
       </section>
-
-      <ShopFiltersDrawer filters={filters} />
 
       {SHOP_SECTION_FAQ_KEY[section] ? (
         <ShopCategoryFaq faqKey={SHOP_SECTION_FAQ_KEY[section]} />

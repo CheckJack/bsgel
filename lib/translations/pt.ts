@@ -105,9 +105,10 @@ export const pt = {
     promoBannerHeading: "Envio grátis em encomendas acima de 115€.",
     promoBannerColourBuilderHeading: "Quatro novas cores no Colour Builder Gel.",
     promoBannerExperienceKitHeading:
-      "Black Friday | Mini Kit Experiência + formação gratuita | 55€",
+      "Natal | Cores e packs em promoção | até 50%",
     promoBannerExperienceKitHeadingMobile:
-      "Black Friday | Mini Kit Experiência + formação | 55€",
+      "Natal | Cores e packs | até 50%",
+    promoBannerNatalCta: "Ver ofertas",
     promoBannerCarouselPrev: "Anúncio anterior",
     promoBannerCarouselNext: "Próximo anúncio",
     promoColourPopupLoading: "A carregar produtos…",
@@ -208,6 +209,7 @@ export const pt = {
     blogs: "BIO News",
     blogComments: "Comentários do Blog",
     pages: "SEO de Páginas",
+    homeHero: "Hero da homepage",
     gallery: "Galeria",
     megaMenuCards: "Cartões do Menu Principal",
     users: "Utilizadores",
@@ -285,9 +287,28 @@ export const pt = {
       recent: "Gerações recentes",
       empty: "Sem gerações neste período.",
       unknownUser: "Utilizador desconhecido",
+      toggleLabel: "Try-on de unhas no site",
+      toggleOn: "Ligado",
+      toggleOff: "Desligado",
+      toggleHint:
+        "Quando desligado, o try-on fica oculto em todo o lado (menu, produtos, API) até voltar a ligar.",
+      toggleEnvBlocked:
+        "A variável ENABLE_NAIL_TRYON está desligada no servidor — ative-a antes de usar este interruptor.",
+      perClientHint: "Máx. {n} pré-visualizações por pessoa por dia (convidados e com conta).",
       errors: {
         load: "Não foi possível carregar o uso do try-on",
+        toggle: "Não foi possível atualizar a definição do try-on",
       },
+    },
+    homeHero: {
+      title: "Hero da homepage",
+      subtitle:
+        "Crie rascunhos, pré-visualize e publique campanhas do hero. O site mantém o hero atual até publicar.",
+      snapshotLive: "Novo a partir do hero atual",
+      newCampaign: "Nova campanha",
+      empty:
+        "Ainda sem campanhas. Crie uma a partir do hero atual para editar com segurança.",
+      loadFailed: "Falha ao carregar campanhas",
     },
     stock: {
       title: "Gestão de stock",
@@ -394,6 +415,8 @@ export const pt = {
       banFailed: "Falha ao banir cliente",
       unbanFailed: "Falha ao remover banimento",
       certUpdateFailed: "Falha ao atualizar certificação",
+      certApproveSuccess: "Certificação aprovada.",
+      certRefuseSuccess: "Certificação recusada.",
       colName: "Nome",
       colEmail: "Email",
       colOrders: "Encomendas",
@@ -1279,6 +1302,8 @@ export const pt = {
       todoFailed: "Falha ao criar tarefa",
       resize: "Redimensionar",
       openFull: "Abrir nota completa",
+      openFullPage: "Abrir página de notas",
+      backToList: "Voltar à lista de notas",
       closeFloat: "Fechar nota suspensa",
       minimizeFloat: "Minimizar para baixo",
       restoreFloat: "Abrir nota suspensa",
@@ -3267,31 +3292,62 @@ export const pt = {
   productPages: {
     spa: {
       description: "A gama SPA reflete o nosso compromisso com cuidados terapêuticos e sensoriais. Combinamos ingredientes naturais premium com fórmulas avançadas para proporcionar tratamentos que nutrem e regeneram profundamente as unhas, cutículas e pele. Cada produto foi desenvolvido para transformar a sua rotina, oferecendo hidratação intensa, esfoliação suave e nutrição duradoura. Descubra o equilíbrio perfeito entre um momento de relaxamento e resultados visíveis.",
-      heroDescription: "Ritual de Cuidado e Bem-Estar",
+      heroDescription:
+        "A gama SPA da BIO Sculpture foi formulada para esfoliar, hidratar e suavizar mãos, pés e cutículas — no salão ou em casa. Manteigas, loções e esfoliantes oferecem um ritual calmo que cuida da pele e das unhas sem comprometer o resultado profissional.",
       heroBadgeAlt: "Distintivo SPA",
     },
     ethos: {
       description: "A gama Cuidados das Unhas personifica o nosso compromisso com a excelência e a inovação. Formulada com ingredientes naturais e orgânicos, cada solução é rigorosamente desenvolvida para garantir a máxima eficácia e saúde da unha natural.",
-      heroDescription: "Descubra a nossa linha premium de produtos Cuidados das Unhas",
+      heroDescription:
+        "ETHOS é a linha de cuidados da unha natural da BIO Sculpture, pensada para fortalecer unhas frágeis ou quebradiças e apoiar o crescimento saudável. De aplicação rápida no salão ou em casa, complementa os serviços BIOGEL e EVO e mantém a unha natural no centro de cada tratamento.",
     },
     evo: {
       description: "A gama Verniz Gel materializa a nossa dedicação à tecnologia avançada no cuidado profissional de unhas. Um sistema de verniz gel que combina ingredientes de qualidade superior com resultados vibrantes e duradouros. Cada produto garante uma cobertura perfeita, um brilho excecional e uma durabilidade incomparável.",
-      heroDescription: "Verniz Gel: Inovação e Excelência",
+      heroDescription:
+        "EVO é o sistema profissional de verniz gel da BIO Sculpture — cor uniforme, brilho duradouro e cura LED eficiente para o ritmo do salão moderno. Explore bases, builders e uma ampla paleta de pigmentos pensados para aplicação precisa e manicures resistentes.",
     },
     gemini: {
       description: "A linha Verniz Clássico oferece uma nova abordagem para a beleza das unhas, combinando cor com ginseng, aloé vera e limão. A fórmula nutre e fortalece as unhas naturais, proporcionando resultados visuais impressionantes e promovendo a saúde e o bem-estar das unhas, equilibrando estética e cuidado.",
-      heroDescription: "Verniz Clássico",
+      heroDescription:
+        "O verniz clássico GEMINI une elevada pigmentação e brilho a extratos vegetais endurecedores de aloé vera, erva-limão e ginseng. Com uma fórmula rica em ingredientes de origem natural, é ideal para o acabamento em salão ou uma manicure cuidada em casa.",
       heroBadgeAlt: "Distintivo Verniz Clássico",
     },
     colours: {
       description: "Descubra o espectro completo de cores Bio Sculpture, apresentando uma gama extensa de tons desde vermelhos e rosas vibrantes até nudes e brancos elegantes, laranjas e amarelos ousados, brilhantes intensos, azuis e verdes serenos, e fluorescentes chamativos. Cada cor da nossa coleção é formulada com ingredientes premium e desempenho de grau profissional, garantindo resultados vibrantes e duradouros que fazem uma declaração. Quer procure elegância atemporal ou expressão ousada, a nossa coleção de cores oferece o tom perfeito para cada estilo e ocasião.",
-      heroDescription: "Descubra a nossa coleção completa de cores",
+      heroDescription:
+        "Explore o universo completo de cores BIO Sculpture — nudes, rosas, vermelhos, brights, azuis, verdes e fluorescentes nos sistemas profissionais de gel e verniz. Cada tonalidade é pensada para cor duradoura, brilho e a filosofia de Nail Health que define a marca.",
       heroBadgeAlt: "Distintivo Cores",
       browseByTone: "Explorar por tom",
       allTones: "Todos os tons",
       viewToneCollection: "Ver coleção {tone}",
     },
     coloursProducts: "Cores BIO Sculpture",
+    sectionIntros: {
+      bases:
+        "As bases profissionais BIO Sculpture preparam a unha natural para uma adesão duradoura e um acabamento limpo. Escolha a base adequada a cada tipo de unha para que a cor e a estrutura performem como previsto durante o uso.",
+      builders:
+        "Os géis de construção acrescentam força, estrutura e extensão controlada no sistema BIO Sculpture. Fórmulas self-levelling apoiam reforços finos e de aspeto natural para o trabalho diário de salão e maior durabilidade.",
+      softs:
+        "Os soft gels oferecem resultados flexíveis e de aspeto natural quando se procura resistência sem rigidez. Ideais para clientes que valorizam conforto e movimento com um acabamento cuidado e saudável.",
+      extensao:
+        "Essenciais de extensão para comprimento e forma no sistema profissional BIO Sculpture. Construa formas equilibradas que respeitam a unha natural e entregam resultados elegantes e duradouros.",
+      eletronicos:
+        "Lâmpadas e eletrónicos pensados para fluxos LED/UV fiáveis no salão. Tempos de cura consistentes ajudam cores, builders e top coats a atingir o seu desempenho completo.",
+      promocoes:
+        "Ofertas atuais, kits e essenciais BIO Sculpture a preços especiais. Descubra conjuntos e promoções pensados para profissionais e clientes que querem qualidade sem comprometer.",
+      solventes:
+        "Solventes e removedores para preparação limpa e remoção soak-off eficiente. Mantenha os serviços organizados, proteja a unha natural e preserve o ritmo profissional do início ao fim.",
+      "nail-art":
+        "Géis de nail art, detalhes e acabamentos para manicures criativas BIO Sculpture. Acrescente textura, acentos e design mantendo-se num sistema pensado para durabilidade e Nail Health.",
+      tips:
+        "Tips e moldes para extensão e modelação com comprimento e equilíbrio controlados. Apoiam a escultura precisa para que cada enhancement assente de forma limpa na unha natural.",
+      utensilios:
+        "Utensílios de salão para preparação, acabamento e uso profissional diário. Essenciais práticos que apoiam uma aplicação precisa nos serviços de gel e cuidado BIO Sculpture.",
+      pinceis:
+        "Pincéis profissionais para cor, construção e arte com precisão. Pensados para controlo e linhas limpas, para que cada aplicação BIO Sculpture tenha um resultado intencional.",
+      "lima-buffs":
+        "Limas e buffs para modelar e refinar a unha natural antes e depois do serviço. Uma preparação e acabamento suaves ajudam a adesão, o conforto e um resultado final polido.",
+    },
     coloursFaqTitle: "Inspire-se com as cores BIO Sculpture",
     coloursFaqIntro:
       "Descubra o universo de cores BIO Sculpture. Explore uma ampla variedade de tonalidades para unhas de gel, desde os nudes mais delicados e rosas naturais aos vermelhos clássicos, tons intensos e cores vibrantes. Encontre a cor ideal para cada estilo, ocasião e personalidade, através dos diferentes sistemas profissionais BIO Sculpture.",
@@ -3314,7 +3370,8 @@ export const pt = {
     noColourProducts: "Nenhum produto de cor encontrado.",
     bioGel: {
       description: "O Biogel é a essência do cuidado de unhas premium. Um sistema que une qualidade superior a resultados excecionais, fornecendo aos profissionais um gel de remoção fácil, através de solução \"soak-off\", para resultados de durabilidade de 3 a 4 semanas e estética avançada. Cada produto da nossa gama Biogel é desenvolvido para promover a saúde da unha natural e entregar um resultado visual impressionante, estabelecendo o padrão de referência na indústria de produtos.",
-      heroDescription: "Descubra a nossa linha premium de produtos Bio Gel",
+      heroDescription:
+        "O BIOGEL é o gel profissional soak-off original da BIO Sculpture — fortaleça, estenda e colore a unha natural com acabamento self-levelling e brilho duradouro. Pensado para técnicos certificados, prioriza Nail Health com desgaste de cerca de três a quatro semanas e um protocolo de remoção limpo.",
     },
     bioGelProducts: "Produtos BIO Gel",
     spaProducts: "Produtos SPA",
@@ -3978,6 +4035,131 @@ export const pt = {
       findSalon: "Salões",
       blog: "BIO News",
       trainingPortal: "Portal de Formação",
+    },
+    menu: {
+      findSalon: "Encontrar salão",
+      searchPlaceholder: "Pesquisar produtos, cores…",
+      browseCategories: "Comprar por categoria",
+      openGroup: "Mostrar {group}",
+      mainNavigation: "Navegação principal",
+      toggleMenu: "Abrir menu",
+      closeMenu: "Fechar menu",
+      searchProducts: "Pesquisar produtos",
+      openCart: "Abrir carrinho",
+      cartWithCount: "Abrir carrinho, {count} artigos",
+      trust: {
+        official: "Produtos oficiais Bio Sculpture",
+        secure: "Pagamento seguro",
+        support: "Apoio especializado",
+      },
+      groups: {
+        offers: "Promoções",
+        colours: "Cores",
+        gel: "Unhas de Gel",
+        care: "Cuidados & SPA",
+        equipment: "Equipamento",
+        training: "Formação",
+      },
+      viewAll: {
+        offers: "Ver todas as promoções",
+        colours: "Ver todas as cores",
+        gel: "Ver todos os construtores",
+        care: "Ver todos os cuidados",
+        equipment: "Ver todos os eletrónicos",
+        training: "Ver todos os cursos",
+      },
+      columns: {
+        offers: "Ofertas",
+        discover: "Descobrir",
+        byShade: "Por tom",
+        byProduct: "Por produto",
+        prep: "Preparação & base",
+        build: "Construção & extensão",
+        finish: "Cor & acabamento",
+        nails: "Unhas",
+        spa: "SPA",
+        equipment: "Equipamento",
+        consumables: "Consumíveis",
+        training: "Formação",
+      },
+      links: {
+        christmasCollection: "Coleção de Natal",
+        miniKit: "Mini Kit Experiência + formação",
+        newIn: "Novidades",
+        featured: "Destaques",
+        bioGelColours: "Cores BIO Gel",
+        naturalTreatments: "Tratamentos de unha natural",
+        spaAll: "Todo o SPA",
+        lamps: "Lâmpadas & eletrónicos",
+        courses: "Cursos de formação",
+        topCoats: "Top Coats",
+      },
+      shades: {
+        redsBrowns: "Vermelhos & castanhos",
+        pinksPurples: "Rosas & roxos",
+        whitesNudes: "Brancos & nudes",
+        orangesYellows: "Laranjas & amarelos",
+        bluesGreens: "Azuis & verdes",
+        brights: "Tons vivos",
+        fluorescents: "Fluorescentes",
+      },
+      badges: {
+        new: "Novo",
+      },
+      proNote: {
+        text: "Alguns produtos são exclusivos para profissionais certificadas.",
+        cta: "Obter certificação",
+      },
+      features: {
+        christmas: {
+          eyebrow: "Natal",
+          title: "Cores e packs em promoção",
+          text: "Até 50% nas ofertas de Natal.",
+          cta: "Ver ofertas",
+        },
+        miniKit: {
+          eyebrow: "Comece aqui",
+          title: "Mini Kit Experiência + formação",
+          text: "Os essenciais para experimentar o sistema Bio Sculpture.",
+          cta: "Ver o kit",
+        },
+        tryOn: {
+          eyebrow: "Novo · Grátis",
+          title: "Experimente cores nas suas unhas",
+          text: "Tire uma foto e veja o tom antes de comprar.",
+          cta: "Experimentar agora",
+        },
+        colours: {
+          eyebrow: "Centenas de tons",
+          title: "Encontre a sua cor",
+          text: "Verniz gel, verniz clássico e BIO Gel em todos os tons.",
+          cta: "Explorar cores",
+        },
+        builders: {
+          eyebrow: "Construtores",
+          title: "Unhas fortes e naturais",
+          text: "Construtores e bases que protegem a unha natural.",
+          cta: "Ver construtores",
+        },
+        spa: {
+          eyebrow: "Ritual SPA",
+          title: "Mimar mãos e pés",
+          text: "Esfoliantes, máscaras e cremes para um acabamento de salão.",
+          cta: "Ver SPA",
+        },
+        lamps: {
+          eyebrow: "Profissional",
+          title: "Lâmpadas feitas para os géis Bio Sculpture",
+          text: "Secagem uniforme e resultados duradouros.",
+          cta: "Ver lâmpadas",
+        },
+        training: {
+          eyebrow: "Torne-se técnica Bio Sculpture",
+          title: "Aprenda com especialistas",
+          text: "Cursos certificados que desbloqueiam os produtos profissionais.",
+          cta: "Ver cursos",
+        },
+      },
     },
   },
 

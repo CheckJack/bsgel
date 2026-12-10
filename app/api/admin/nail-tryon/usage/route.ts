@@ -79,6 +79,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     limits: {
       globalPerDay: cap,
+      perClientPerDay: NAIL_TRYON_LIMITS.perClientPerDay,
       costPerGenEur: NAIL_TRYON_COST_EUR,
     },
     today: {

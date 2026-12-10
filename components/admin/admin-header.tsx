@@ -8,6 +8,7 @@ import { Search, Bell, MessageCircle, Maximize2, Minimize2, Settings, Moon, Sun,
 import { useState, useEffect, useRef } from "react";
 import { AccountSettingsMenu } from "./account-settings-menu";
 import { useLanguage } from "@/contexts/language-context";
+import { useAdminNoteFloat } from "@/contexts/admin-note-float-context";
 import { resolveNotificationCopy } from "@/lib/notifications/i18n";
 
 interface AdminHeaderProps {
@@ -52,6 +53,7 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { language, setLanguage, t } = useLanguage();
+  const { openNotesList, float } = useAdminNoteFloat();
   const [mounted, setMounted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -324,15 +326,21 @@ export function AdminHeader({ onMenuClick, onSidebarToggle, isSidebarCollapsed }
           )}
         </button>
 
-        {/* Notes */}
-        <Link
-          href="/admin/notes"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+        {/* Notes — opens suspended list float (full page still in sidebar) */}
+        <button
+          type="button"
+          onClick={openNotesList}
+          className={
+            float && !float.minimized
+              ? "flex h-9 w-9 items-center justify-center rounded-full border border-pink-900/40 bg-brand-sweet-bianca/55 text-brand-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-brand-sweet-bianca/40 dark:bg-brand-sweet-bianca/15 dark:text-white"
+              : "flex h-9 w-9 items-center justify-center rounded-full border border-brand-champagne/25 bg-white text-brand-champagne transition-colors hover:border-brand-champagne hover:bg-brand-sweet-bianca/45 hover:text-brand-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-900 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white"
+          }
           aria-label={t("sidebar.notes")}
           title={t("sidebar.notes")}
+          aria-pressed={Boolean(float && !float.minimized)}
         >
           <StickyNote className="h-[18px] w-[18px]" />
-        </Link>
+        </button>
 
         {/* Notifications */}
         <div className="relative" ref={notificationRef}>

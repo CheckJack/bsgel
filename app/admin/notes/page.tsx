@@ -185,7 +185,7 @@ function AdminNotesPageContent() {
     if (id && id !== selectedId) {
       void openNote(id);
     }
-    if (id && float?.noteId === id) {
+    if (id && float?.mode === "note" && float.noteId === id) {
       closeFloat();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

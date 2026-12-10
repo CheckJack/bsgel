@@ -6,13 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Loader2, Star } from "lucide-react";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import { useCart } from "@/contexts/cart-context";
 import { toast } from "@/components/ui/toast";
 import { dispatchStockToast } from "@/lib/stock-client";
 import { productPath } from "@/lib/products/paths";
+import { isTryOnColourName } from "@/lib/nail-tryon/eligible";
 import dynamic from "next/dynamic";
+import { ProductCardMobileGallery } from "@/components/product/product-card-mobile-gallery";
 
 const NailTryOnCardButton = dynamic(
   () => import("@/components/nail-tryon/nail-tryon-card-button"),
@@ -37,6 +39,8 @@ interface ProductCardProps {
   priority?: boolean;
   /** Show nail try-on under Add to cart (colours grids). */
   showNailTryOn?: boolean;
+  /** Mobile swipe gallery with dots (desktop unchanged). Default on. */
+  mobileGallery?: boolean;
 }
 
 const isVideo = (url: string) => {
@@ -86,6 +90,7 @@ export function ProductCard({
   reviewCount: _reviewCount,
   priority = false,
   showNailTryOn = false,
+  mobileGallery = true,
 }: ProductCardProps) {
   const { t, language } = useLanguage();
   const router = useRouter();
@@ -147,6 +152,23 @@ export function ProductCard({
 
   const showHoverMedia = canHoverSwap && isHovered && hoverMediaReady;
   const href = productPath({ id, slug });
+  const showMobileGallery = mobileGallery && allMedia.length > 0;
+
+  const mediaBadges =
+    hemaFree || isOnPromo ? (
+      <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1">
+        {isOnPromo && (
+          <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+            {t("products.promoBadge")}
+          </div>
+        )}
+        {hemaFree && (
+          <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+            {t("products.hemaFree")}
+          </div>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div 
@@ -161,10 +183,24 @@ export function ProductCard({
         setIsHovered(false);
       }}
     >
+      {showMobileGallery ? (
+        <div className="lg:hidden">
+          <ProductCardMobileGallery
+            media={allMedia}
+            name={name}
+            href={href}
+            priority={priority}
+            badges={mediaBadges}
+          />
+        </div>
+      ) : null}
       <Link
         href={href}
         aria-label={name}
-        className="relative mb-3 block aspect-square w-full cursor-pointer overflow-hidden bg-[#F5F3F0] md:mb-4"
+        className={cn(
+          "relative mb-3 block aspect-square w-full cursor-pointer overflow-hidden bg-[#F5F3F0] md:mb-4",
+          showMobileGallery && "hidden lg:block"
+        )}
       >
         {firstMedia ? (
           <>
@@ -185,7 +221,7 @@ export function ProductCard({
                   src={firstMedia}
                   alt={name}
                   fill
-                  sizes="(max-width: 640px) 50vw, (max-width: 1023px) 50vw, 33vw"
+                    sizes="(max-width: 1023px) 50vw, 33vw"
                   className="object-cover"
                   priority={priority}
                   loading={priority ? "eager" : "lazy"}
@@ -217,7 +253,7 @@ export function ProductCard({
                     src={secondMedia}
                     alt={name}
                     fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1023px) 50vw, 33vw"
+                    sizes="(max-width: 1023px) 50vw, 33vw"
                     className="object-cover"
                     loading="lazy"
                     unoptimized={
@@ -236,20 +272,7 @@ export function ProductCard({
             <span className="text-gray-400 text-sm">{t("products.noImage")}</span>
           </div>
         )}
-        {(hemaFree || isOnPromo) && (
-          <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1">
-            {isOnPromo && (
-              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
-                {t("products.promoBadge")}
-              </div>
-            )}
-            {hemaFree && (
-              <div className="rounded bg-pink-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white">
-                {t("products.hemaFree")}
-              </div>
-            )}
-          </div>
-        )}
+        {mediaBadges}
       </Link>
 
       <div className="flex justify-between md:text-md">
@@ -283,7 +306,7 @@ export function ProductCard({
         </div>
       </div>
 
-      <div className="mt-3 w-full md:mt-4">
+      <div className="mt-auto w-full pt-3 md:pt-4">
         <button
           type="button"
           disabled={isAdding}
@@ -320,7 +343,7 @@ export function ProductCard({
           {isAdding ? <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden /> : null}
           {t("products.addToCart")}
         </button>
-        {showNailTryOn && slug ? (
+        {showNailTryOn && slug && isTryOnColourName(name) ? (
           <NailTryOnCardButton
             product={{
               id,

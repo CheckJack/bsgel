@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { CategoryHeroBadge } from "@/components/layout/category-hero-badge";
-import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { ShopCategoryFaq } from "@/components/shop/shop-category-faq";
 import { ShopProductsHeader } from "@/components/shop/shop-products-header";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { Pagination } from "@/components/ui/pagination";
 import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
 import { fetchShopCategories } from "@/lib/shop-categories";
+import { SHOP_COLOUR_GRID_CLASS } from "@/lib/shop-layout";
 import type { ProductListItem } from "@/lib/products/get-product-list";
 
 type BioGelPageClientProps = {
@@ -101,23 +100,19 @@ export function BioGelPageClient({
 
   return (
     <>
-      <section className="relative h-[36vh] w-full overflow-hidden md:h-[44vh]">
-        <CategoryHeroBadge />
-        <Image src="/j7j57qehr.png" alt="BIO Gel" fill className="object-cover md:hidden" priority unoptimized />
-        <DesktopHeroVideo src="/bio-gel-hero.mp4" ariaLabel="BIO Gel" className="hidden md:block" />
-      </section>
+      <ShopSplitHero
+        title={t("productPages.bioGelProducts")}
+        description={t("productPages.bioGel.heroDescription")}
+        videoSrc="/bio-gel-hero.mp4"
+        mobileImageSrc="/j7j57qehr.png"
+        imageAlt="BIO Gel"
+        badge={<CategoryHeroBadge />}
+      />
 
-      <section id="products" className="relative w-full min-h-screen bg-brand-white py-12 sm:py-16">
-        <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
-          <ShopProductsHeader
-            filters={filters}
-            title={
-              <>
-                <ShopProductsTitle>BIO Gel BIO Sculpture</ShopProductsTitle>
-              </>
-            }
-          />
+      <ShopProductsHeader filters={filters} />
 
+      <section id="products" className="relative w-full min-h-screen scroll-mt-28 bg-brand-white py-10 md:py-14">
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6">
           {isLoading ? (
             <div className="text-center py-12">
               <p className="text-gray-600">{t("productPages.loadingProducts")}</p>
@@ -129,7 +124,7 @@ export function BioGelPageClient({
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+              <div className={SHOP_COLOUR_GRID_CLASS}>
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}

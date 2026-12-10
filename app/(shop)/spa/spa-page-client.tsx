@@ -7,13 +7,13 @@ import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { ShopCategoryFaq } from "@/components/shop/shop-category-faq";
 import { ShopProductsHeader } from "@/components/shop/shop-products-header";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { Pagination } from "@/components/ui/pagination";
 import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
 import { fetchShopCategories } from "@/lib/shop-categories";
-import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
+import { SHOP_PRODUCT_GRID_CLASS } from "@/lib/shop-layout";
 import type { ProductListItem } from "@/lib/products/get-product-list";
 
 type SpaPageClientProps = {
@@ -100,32 +100,30 @@ export function SpaPageClient({
 
   return (
     <>
-      <section className="relative h-[36vh] w-full overflow-hidden md:h-[44vh]">
-        <div className="pointer-events-none absolute right-4 top-4 z-10 sm:right-6 sm:top-6 md:right-8 md:top-8">
-          <Image
-            src="/spa-hero-badge.png"
-            alt={t("productPages.spa.heroBadgeAlt")}
-            width={739}
-            height={739}
-            className="h-auto w-20 sm:w-24 md:w-28 lg:w-36 xl:w-40"
-            unoptimized
-          />
-        </div>
-        <Image src={mobileSpaHero} alt="SPA" fill className="object-cover md:hidden" priority unoptimized />
-        <DesktopHeroVideo src="/spa-hero.mp4" ariaLabel="SPA" className="hidden md:block" />
-      </section>
+      <ShopSplitHero
+        title={t("productPages.spaProducts")}
+        description={t("productPages.spa.heroDescription")}
+        videoSrc="/spa-hero.mp4"
+        mobileImageSrc={mobileSpaHero.src}
+        imageAlt="SPA"
+        badge={
+          <div className="pointer-events-none absolute right-3 top-3 z-10 sm:right-4 sm:top-4">
+            <Image
+              src="/spa-hero-badge.png"
+              alt={t("productPages.spa.heroBadgeAlt")}
+              width={739}
+              height={739}
+              className="h-auto w-16 sm:w-20 md:w-28"
+              unoptimized
+            />
+          </div>
+        }
+      />
 
-      <section id="products" className="relative w-full min-h-screen bg-brand-white py-16">
-        <div className="container mx-auto px-4 max-w-7xl">
-          <ShopProductsHeader
-            filters={filters}
-            title={
-              <>
-                <ShopProductsTitle>SPA BIO Sculpture</ShopProductsTitle>
-              </>
-            }
-          />
+      <ShopProductsHeader filters={filters} />
 
+      <section id="products" className="relative w-full min-h-screen scroll-mt-28 bg-brand-white py-10 md:py-14">
+        <div className="container mx-auto max-w-7xl px-4">
           {isLoading ? (
             <div className="text-center py-12">
               <p className="text-gray-600">{t("productPages.loadingProducts")}</p>
@@ -137,7 +135,7 @@ export function SpaPageClient({
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+              <div className={SHOP_PRODUCT_GRID_CLASS}>
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}

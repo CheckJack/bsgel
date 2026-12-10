@@ -43,6 +43,7 @@ import {
   Handshake,
   Gauge,
   Sparkles,
+  Megaphone,
 } from "lucide-react";
 import { signOutToLogin } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -329,6 +330,11 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
               icon: Award,
             },
           ],
+        },
+        {
+          title: t("sidebar.homeHero") || "Homepage hero",
+          href: "/admin/home-hero",
+          icon: Megaphone,
         },
         {
           title: t("sidebar.pages"),

@@ -79,6 +79,7 @@ export function CookieConsentBanner() {
   const hiddenRoute =
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/dashboard") ||
+    pathname?.startsWith("/home-hero/preview") ||
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/salons";

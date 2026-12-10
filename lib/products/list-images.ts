@@ -41,11 +41,14 @@ export function trimProductListMedia<
   };
 }
 
-/** Replace inline data/blob URLs with API URLs; leave file/http URLs as-is. */
+/**
+ * Replace inline data/blob URLs with API URLs; leave file/http URLs as-is.
+ * Keeps up to 12 gallery images so mobile listing cards can swipe the gallery.
+ */
 export function sanitizeProductListImages<
   T extends { id: string; image?: string | null; images?: string[] | null },
->(product: T): T {
-  const media = combinedMedia(product.image, product.images).slice(0, 2);
+>(product: T, maxMedia = 12): T {
+  const media = combinedMedia(product.image, product.images).slice(0, maxMedia);
   const sanitizedMedia = media
     .map((url, index) => toPublicMediaUrl(product.id, url, index))
     .filter((url): url is string => !!url);
@@ -60,7 +63,33 @@ export function sanitizeProductListImages<
 export function sanitizeProductList<
   T extends { id: string; image?: string | null; images?: string[] | null },
 >(products: T[]): T[] {
-  return products.map(sanitizeProductListImages);
+  // Must wrap: Array.map passes (item, index) and would override maxMedia with the index
+  // (first product → slice(0, 0) → empty gallery / "Sem imagem").
+  return products.map((product) => sanitizeProductListImages(product));
+}
+
+/** Like list sanitize, but keeps the full gallery (for natal mobile swipe cards). */
+export function sanitizeProductListImagesFull<
+  T extends { id: string; image?: string | null; images?: string[] | null },
+>(product: T, maxMedia = 12): T {
+  const media = combinedMedia(product.image, product.images).slice(0, maxMedia);
+  const sanitizedMedia = media
+    .map((url, index) => toPublicMediaUrl(product.id, url, index))
+    .filter((url): url is string => !!url);
+
+  return {
+    ...product,
+    image: sanitizedMedia[0] ?? null,
+    images: sanitizedMedia.slice(1),
+  };
+}
+
+export function sanitizeProductListFull<
+  T extends { id: string; image?: string | null; images?: string[] | null },
+>(products: T[], maxMedia = 12): T[] {
+  return products.map((product) =>
+    sanitizeProductListImagesFull(product, maxMedia)
+  );
 }
 
 /**

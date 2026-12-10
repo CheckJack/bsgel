@@ -8,7 +8,8 @@ import { ProductReviews } from "@/components/product/product-reviews";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
-import { ShopFiltersDrawer, ShopFiltersToolbar } from "@/components/shop/shop-filters";
+import { ShopFiltersDrawer } from "@/components/shop/shop-filters";
+import { ShopFilterSortBar } from "@/components/shop/shop-filter-sort-bar";
 import { ShopProductsTitle } from "@/components/shop/shop-products-title";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { useShopFilters } from "@/hooks/use-shop-filters";
@@ -173,10 +174,8 @@ export default function OrangesYellowsPage() {
             <ShopProductsTitle>{t("nav.shopMenu.orangesYellows")}</ShopProductsTitle>
           </div>
 
-          <ShopFiltersToolbar
+          <ShopFilterSortBar
             filters={filters}
-            sticky
-            prominent
           />
 
           <ShopFiltersDrawer filters={filters} />
@@ -200,7 +199,7 @@ export default function OrangesYellowsPage() {
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+              <div className="grid grid-cols-2 justify-items-stretch gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:gap-x-6 md:gap-y-12 lg:grid-cols-3 lg:gap-x-12 lg:gap-y-16">
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}

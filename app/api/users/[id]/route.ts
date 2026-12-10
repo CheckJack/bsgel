@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { logAdminAction, extractRequestInfo, createChangeDetails } from "@/lib/admin-logger"
 import { sendCertificationApprovedEmail, sendCertificationChangedEmail } from "@/lib/email/certification-alerts"
 import { withNotificationI18n } from "@/lib/notifications/i18n"
+import { isCertificationPending } from "@/lib/certification-status"
 import { hash } from "bcryptjs"
 import { z } from "zod"
 
@@ -53,6 +54,7 @@ export async function GET(
           lastLoginAt: true,
           certificationId: true,
           certificateUrl: true,
+          certificationStatus: true,
           createdAt: true,
           updatedAt: true,
           certification: { select: { id: true, name: true } },
@@ -73,7 +75,7 @@ export async function GET(
       if (user.certification) {
         certification = {
           ...user.certification,
-          pending: !!user.certificateUrl,
+          pending: isCertificationPending(user),
         }
       }
 
@@ -90,6 +92,7 @@ export async function GET(
         certificationId: user.certificationId,
         certification,
         certificateUrl: user.certificateUrl,
+        certificationStatus: user.certificationStatus,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         totalSpent,
@@ -112,6 +115,7 @@ export async function GET(
           lastLoginAt: true,
           certificationId: true,
           certificateUrl: true,
+          certificationStatus: true,
           createdAt: true,
           updatedAt: true,
           shippingAddress: true,
@@ -173,7 +177,7 @@ export async function GET(
     if (user.certification) {
       certification = {
         ...user.certification,
-        pending: !!user.certificateUrl,
+        pending: isCertificationPending(user),
       }
     }
 
@@ -190,6 +194,7 @@ export async function GET(
       certificationId: user.certificationId,
       certification,
       certificateUrl: user.certificateUrl,
+      certificationStatus: user.certificationStatus,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       totalSpent,
@@ -314,14 +319,16 @@ export async function PATCH(
     const previousCertificationName = existingUser.certification?.name ?? null
     const previousCertificationId = existingUser.certificationId ?? null
     const wasPending =
-      !!existingUser.certificateUrl ||
+      isCertificationPending(existingUser) ||
       (!!existingUser.certificationId && !existingUser.certification)
 
     if (updateData.certificationId !== undefined) {
       if (updateData.certificationId === null || updateData.certificationId === "") {
         dataToUpdate.certification = { disconnect: true }
-        // Clear upload so disconnect does not leave the user stuck pending
-        dataToUpdate.certificateUrl = null
+        // Keep file for records; clear pending via explicit status.
+        dataToUpdate.certificationStatus = "NONE"
+        dataToUpdate.certificationReviewedAt = null
+        dataToUpdate.certificationReviewedBy = { disconnect: true }
         if (previousCertificationId) {
           certificationRemoved = true
         }
@@ -349,8 +356,10 @@ export async function PATCH(
           )
         }
         dataToUpdate.certification = { connect: { id: updateData.certificationId } }
-        // Match dedicated approval route: clear upload URL when assigning/approving
-        dataToUpdate.certificateUrl = null
+        // Approve/assign: keep uploaded file; mark APPROVED explicitly.
+        dataToUpdate.certificationStatus = "APPROVED"
+        dataToUpdate.certificationReviewedAt = new Date()
+        dataToUpdate.certificationReviewedBy = { connect: { id: session.user.id } }
         dataToUpdate.certificationRejectionReason = null
         dataToUpdate.certificationRejectedAt = null
         dataToUpdate.certificationRejectedName = null

@@ -7,6 +7,7 @@ import {
   sendCertificationRejectedEmail,
 } from "@/lib/email/certification-alerts"
 import { withNotificationI18n } from "@/lib/notifications/i18n"
+import { isCertificationPending } from "@/lib/certification-status"
 import { z } from "zod"
 
 const updateCertificationSchema = z.object({
@@ -43,6 +44,7 @@ export async function PUT(
         name: true,
         certificateUrl: true,
         certificationId: true,
+        certificationStatus: true,
         certification: { select: { id: true, name: true } },
       },
     })
@@ -88,7 +90,7 @@ export async function PUT(
     }
 
     const wasPending =
-      !!existingUser.certificateUrl ||
+      isCertificationPending(existingUser) ||
       (!!existingUser.certificationId && !existingUser.certification)
 
     const trimmedReason = typeof reason === "string" ? reason.trim() : ""
@@ -114,10 +116,15 @@ export async function PUT(
       pendingCertName = pendingCert?.name || null
     }
 
-    // Update user certification
+    // Update user certification — use relation connect/disconnect for reviewer
+    // (Prisma rejects scalar certificationReviewedById alongside certification.connect).
     const updateData: {
       certification?: { disconnect: true } | { connect: { id: string } }
-      certificateUrl?: null
+      certificationStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED"
+      certificationReviewedAt?: Date | null
+      certificationReviewedBy?:
+        | { connect: { id: string } }
+        | { disconnect: true }
       certificationRejectionReason?: string | null
       certificationRejectedAt?: Date | null
       certificationRejectedName?: string | null
@@ -125,21 +132,28 @@ export async function PUT(
 
     if (isDisconnect) {
       updateData.certification = { disconnect: true }
-      // Clear uploaded certificate so the user is not left in a pending state
-      updateData.certificateUrl = null
+      // Keep certificateUrl for admin records; status drives pending/approved.
       if (isExplicitReject && wasPending) {
+        updateData.certificationStatus = "REJECTED"
         updateData.certificationRejectionReason = trimmedReason
         updateData.certificationRejectedAt = new Date()
         updateData.certificationRejectedName = pendingCertName
+        updateData.certificationReviewedAt = new Date()
+        updateData.certificationReviewedBy = { connect: { id: session.user.id } }
       } else {
+        updateData.certificationStatus = "NONE"
         updateData.certificationRejectionReason = null
         updateData.certificationRejectedAt = null
         updateData.certificationRejectedName = null
+        updateData.certificationReviewedAt = null
+        updateData.certificationReviewedBy = { disconnect: true }
       }
     } else {
-      // When approving (connecting certification), clear certificateUrl to indicate it's been reviewed
+      // Approve: keep uploaded file for team records; mark APPROVED explicitly.
       updateData.certification = { connect: { id: certificationId! } }
-      updateData.certificateUrl = null
+      updateData.certificationStatus = "APPROVED"
+      updateData.certificationReviewedAt = new Date()
+      updateData.certificationReviewedBy = { connect: { id: session.user.id } }
       updateData.certificationRejectionReason = null
       updateData.certificationRejectedAt = null
       updateData.certificationRejectedName = null
@@ -267,6 +281,7 @@ export async function PUT(
           }
         : null,
       certificateUrl: user.certificateUrl,
+      certificationStatus: user.certificationStatus,
       createdAt: user.createdAt,
       totalSpent,
       orderCount,

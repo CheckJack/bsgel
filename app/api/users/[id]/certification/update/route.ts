@@ -6,6 +6,7 @@ import { z } from "zod"
 import { withNotificationI18n } from "@/lib/notifications/i18n"
 import { sendCertificationSubmittedEmail } from "@/lib/email/certification-alerts"
 import { isBlockedBinCertificateDataUrl } from "@/lib/certificate-file"
+import { persistCertificateUpload } from "@/lib/certificate-storage"
 
 const updateUserCertificationSchema = z.object({
   certificationId: z.string().min(1, "Certification ID is required"),
@@ -65,13 +66,28 @@ export async function PUT(
       )
     }
 
-    // Update user certification — certificateUrl marks the submission as pending review.
-    // Keep certificationId so admins know which cert was requested.
+    // Persist upload to disk when possible; status PENDING is the review signal.
+    let storedCertificate: string | null = null
+    if (certificate) {
+      try {
+        storedCertificate = await persistCertificateUpload(id, certificate)
+      } catch (persistError) {
+        console.error("Failed to persist certificate upload:", persistError)
+        return NextResponse.json(
+          { error: "Failed to store certificate file" },
+          { status: 400 }
+        )
+      }
+    }
+
     const user = await db.user.update({
       where: { id },
       data: {
         certificationId,
-        certificateUrl: certificate || null,
+        certificateUrl: storedCertificate,
+        certificationStatus: "PENDING",
+        certificationReviewedAt: null,
+        certificationReviewedById: null,
         certificationRejectionReason: null,
         certificationRejectedAt: null,
         certificationRejectedName: null,

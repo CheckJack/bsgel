@@ -37,6 +37,7 @@ export function isShopAiHiddenPath(pathname: string | null | undefined): boolean
   if (!pathname) return true;
   return (
     pathname.startsWith("/admin") ||
+    pathname.startsWith("/home-hero/preview") ||
     pathname.startsWith("/checkout") ||
     pathname === "/login" ||
     pathname === "/register" ||

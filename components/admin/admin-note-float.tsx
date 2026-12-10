@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ExternalLink,
   GripVertical,
   ListTodo,
   Loader2,
   Maximize2,
   Minimize2,
+  Plus,
   StickyNote,
   X,
 } from "lucide-react";
@@ -18,6 +20,14 @@ import { useLanguage } from "@/contexts/language-context";
 import { toast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+
+type NoteSummary = {
+  id: string;
+  title: string;
+  visibility: "PRIVATE" | "PUBLIC";
+  updatedAt: string;
+  content?: string;
+};
 
 type Note = {
   id: string;
@@ -32,9 +42,24 @@ const SIZES = {
   lg: { w: 560, h: 720 },
 } as const;
 
+function stripHtml(html: string | null | undefined) {
+  if (!html) return "";
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function AdminNoteFloat() {
-  const { t } = useLanguage();
-  const { float, closeFloat, updateFloat } = useAdminNoteFloat();
+  const { t, language } = useLanguage();
+  const {
+    float,
+    closeFloat,
+    updateFloat,
+    suspendNote,
+    showNotesList,
+  } = useAdminNoteFloat();
   const [mounted, setMounted] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
   const [loading, setLoading] = useState(false);
@@ -43,6 +68,9 @@ export function AdminNoteFloat() {
   const [saving, setSaving] = useState(false);
   const [selection, setSelection] = useState("");
   const [todoBusy, setTodoBusy] = useState(false);
+  const [list, setList] = useState<NoteSummary[]>([]);
+  const [listLoading, setListLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -56,8 +84,46 @@ export function AdminNoteFloat() {
 
   useEffect(() => setMounted(true), []);
 
+  const formatUpdated = useCallback(
+    (iso: string) => {
+      try {
+        return new Date(iso).toLocaleString(language === "pt" ? "pt-PT" : "en-GB", {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      } catch {
+        return "";
+      }
+    },
+    [language]
+  );
+
+  const loadList = useCallback(async () => {
+    setListLoading(true);
+    try {
+      const res = await fetch("/api/admin/notes");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(data.error || t("admin.notes.loadFailed"), "error");
+        return;
+      }
+      setList(data.notes || []);
+    } catch {
+      toast(t("admin.notes.loadFailed"), "error");
+    } finally {
+      setListLoading(false);
+    }
+  }, [t]);
+
   useEffect(() => {
-    if (!float?.noteId) {
+    if (!float || float.mode !== "list" || float.minimized) return;
+    void loadList();
+  }, [float?.mode, float?.minimized, loadList, float]);
+
+  useEffect(() => {
+    if (!float || float.mode !== "note" || !float.noteId) {
       setNote(null);
       return;
     }
@@ -70,7 +136,7 @@ export function AdminNoteFloat() {
         if (cancelled) return;
         if (!res.ok || !data.note) {
           toast(data.error || t("admin.notes.loadFailed"), "error");
-          closeFloat();
+          showNotesList();
           return;
         }
         setNote(data.note);
@@ -84,7 +150,7 @@ export function AdminNoteFloat() {
       } catch {
         if (!cancelled) {
           toast(t("admin.notes.loadFailed"), "error");
-          closeFloat();
+          showNotesList();
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -93,11 +159,11 @@ export function AdminNoteFloat() {
     return () => {
       cancelled = true;
     };
-  }, [float?.noteId, closeFloat, t]);
+  }, [float?.mode, float?.noteId, showNotesList, t, float]);
 
   const persist = useCallback(
     async (nextTitle: string, nextContent: string) => {
-      if (!float?.noteId) return;
+      if (!float?.noteId || float.mode !== "note") return;
       setSaving(true);
       try {
         const res = await fetch(`/api/admin/notes/${float.noteId}`, {
@@ -115,7 +181,7 @@ export function AdminNoteFloat() {
         setSaving(false);
       }
     },
-    [float?.noteId, t]
+    [float?.noteId, float?.mode, t]
   );
 
   const scheduleSave = useCallback(
@@ -134,6 +200,22 @@ export function AdminNoteFloat() {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
   }, []);
+
+  // Flush pending edits when leaving a note (list switch / close / another note)
+  useEffect(() => {
+    const noteId = float?.mode === "note" ? float.noteId : null;
+    return () => {
+      if (!saveTimer.current || !noteId) return;
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      const { title: nextTitle, content: nextContent } = latestRef.current;
+      void fetch(`/api/admin/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: nextTitle, content: nextContent }),
+      }).catch(() => {});
+    };
+  }, [float?.mode, float?.noteId]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -183,6 +265,14 @@ export function AdminNoteFloat() {
     return () => document.removeEventListener("selectionchange", onSel);
   }, []);
 
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      void persist(latestRef.current.title, latestRef.current.content);
+    }
+  }, [persist]);
+
   const addSelectionToTodo = async () => {
     const text = selection.trim();
     if (!text) return;
@@ -208,25 +298,55 @@ export function AdminNoteFloat() {
     }
   };
 
-  const openFull = () => {
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-      void persist(latestRef.current.title, latestRef.current.content);
+  const createNote = async () => {
+    setCreating(true);
+    try {
+      flushSave();
+      const res = await fetch("/api/admin/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: t("admin.notes.untitled"),
+          visibility: "PRIVATE",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.note?.id) {
+        toast(data.error || t("admin.notes.saveFailed"), "error");
+        return;
+      }
+      toast(t("admin.notes.created"), "success");
+      suspendNote(data.note.id);
+    } catch {
+      toast(t("admin.notes.saveFailed"), "error");
+    } finally {
+      setCreating(false);
     }
+  };
+
+  const backToList = () => {
+    flushSave();
+    showNotesList();
+  };
+
+  const openFull = () => {
+    flushSave();
     closeFloat();
   };
 
   // Keep title in float state for the dock chip
   useEffect(() => {
-    if (!float?.noteId || !title) return;
+    if (!float || float.mode !== "note" || !float.noteId || !title) return;
     if (float.title === title) return;
     updateFloat({ title });
-  }, [float?.noteId, float?.title, title, updateFloat]);
+  }, [float, title, updateFloat]);
 
   if (!mounted || !float) return null;
 
-  const dockTitle = title || float.title || t("admin.notes.untitled");
+  const dockTitle =
+    float.mode === "list"
+      ? t("admin.notes.title")
+      : title || float.title || t("admin.notes.untitled");
 
   if (float.minimized) {
     return createPortal(
@@ -265,16 +385,20 @@ export function AdminNoteFloat() {
   };
 
   const minimizeToDock = () => {
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-      void persist(latestRef.current.title, latestRef.current.content);
-    }
+    flushSave();
     updateFloat({
       minimized: true,
-      title: latestRef.current.title || title || float.title,
+      title:
+        float.mode === "list"
+          ? t("admin.notes.title")
+          : latestRef.current.title || title || float.title,
     });
   };
+
+  const headerTitle =
+    float.mode === "list"
+      ? t("admin.notes.title")
+      : title || t("admin.notes.untitled");
 
   return createPortal(
     <div
@@ -301,13 +425,39 @@ export function AdminNoteFloat() {
         }}
       >
         <GripVertical className="h-4 w-4 shrink-0 text-brand-champagne" />
-        <StickyNote className="h-3.5 w-3.5 shrink-0 text-pink-900 dark:text-brand-sweet-bianca" />
+        {float.mode === "note" ? (
+          <button
+            type="button"
+            onClick={backToList}
+            className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
+            title={t("admin.notes.backToList")}
+            aria-label={t("admin.notes.backToList")}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <StickyNote className="h-3.5 w-3.5 shrink-0 text-pink-900 dark:text-brand-sweet-bianca" />
+        )}
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#211f1c] dark:text-white">
-          {title || t("admin.notes.untitled")}
+          {headerTitle}
         </span>
         {saving ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-champagne" />
         ) : null}
+        <button
+          type="button"
+          onClick={() => void createNote()}
+          disabled={creating}
+          className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black disabled:opacity-50 dark:hover:bg-white/10 dark:hover:text-white"
+          title={t("admin.notes.new")}
+          aria-label={t("admin.notes.new")}
+        >
+          {creating ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Plus className="h-3.5 w-3.5" />
+          )}
+        </button>
         <button
           type="button"
           onClick={minimizeToDock}
@@ -325,17 +475,31 @@ export function AdminNoteFloat() {
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>
-        <Link
-          href={`/admin/notes?id=${float.noteId}`}
-          onClick={openFull}
-          className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
-          title={t("admin.notes.openFull")}
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
+        {float.mode === "note" && float.noteId ? (
+          <Link
+            href={`/admin/notes?id=${float.noteId}`}
+            onClick={openFull}
+            className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
+            title={t("admin.notes.openFull")}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        ) : (
+          <Link
+            href="/admin/notes"
+            onClick={closeFloat}
+            className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
+            title={t("admin.notes.openFullPage")}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+        )}
         <button
           type="button"
-          onClick={closeFloat}
+          onClick={() => {
+            flushSave();
+            closeFloat();
+          }}
           className="rounded p-1 text-brand-champagne hover:bg-brand-sweet-bianca/40 hover:text-brand-black dark:hover:bg-white/10 dark:hover:text-white"
           aria-label={t("admin.notes.closeFloat")}
         >
@@ -343,7 +507,70 @@ export function AdminNoteFloat() {
         </button>
       </div>
 
-      {loading ? (
+      {float.mode === "list" ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {listLoading ? (
+            <div className="flex flex-1 items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-brand-champagne" />
+            </div>
+          ) : list.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+              <StickyNote className="h-7 w-7 text-brand-champagne" />
+              <p className="text-sm text-brand-champagne">{t("admin.notes.empty")}</p>
+              <Button
+                type="button"
+                size="sm"
+                disabled={creating}
+                onClick={() => void createNote()}
+                className="bg-brand-black text-white hover:bg-pink-900"
+              >
+                {creating ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                {t("admin.notes.new")}
+              </Button>
+            </div>
+          ) : (
+            <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+              {list.map((item) => {
+                const preview = stripHtml(item.content).slice(0, 80);
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => suspendNote(item.id)}
+                      className="w-full rounded-md border border-transparent px-2.5 py-2 text-left hover:border-pink-900/20 hover:bg-brand-sweet-bianca/40 dark:hover:bg-white/5"
+                    >
+                      <div className="flex items-start gap-2">
+                        <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pink-900 dark:text-brand-sweet-bianca" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-[#211f1c] dark:text-white">
+                            {item.title || t("admin.notes.untitled")}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-brand-champagne">
+                            {item.visibility === "PUBLIC"
+                              ? t("admin.notes.public")
+                              : t("admin.notes.private")}
+                            {" · "}
+                            {formatUpdated(item.updatedAt)}
+                          </p>
+                          {preview ? (
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#211f1c]/70 dark:text-white/50">
+                              {preview}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ) : loading ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-brand-champagne" />
         </div>

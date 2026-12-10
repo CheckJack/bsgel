@@ -38,6 +38,7 @@ interface Customer {
   certificationId?: string | null;
   certification: Certification | null;
   certificateUrl: string | null;
+  certificationStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED" | null;
   createdAt: string;
   totalSpent: number;
   orderCount: number;
@@ -172,17 +173,20 @@ export default function AdminCustomersPage() {
     // Apply certification filter
     if (certificationFilter === "pending") {
       filtered = filtered.filter((customer) => {
+        if (customer.certificationStatus === "PENDING") return true;
+        if (customer.certificationStatus) return false;
+        // Legacy fallback before status column was populated in the client payload
         const hasCertificationId = !!customer.certificationId;
         const hasCertificateUrl = !!customer.certificateUrl;
         const hasCertification = hasCertificationId && hasCertificateUrl;
         const isApproved = customer.certification && !(customer.certification as any).pending;
-        const isPending = hasCertification && !isApproved;
-        return isPending;
+        return hasCertification && !isApproved;
       });
     } else if (certificationFilter === "approved") {
       filtered = filtered.filter((customer) => {
-        const isApproved = customer.certification && !(customer.certification as any).pending;
-        return isApproved;
+        if (customer.certificationStatus === "APPROVED") return true;
+        if (customer.certificationStatus) return false;
+        return !!(customer.certification && !(customer.certification as any).pending);
       });
     }
 
@@ -373,21 +377,50 @@ export default function AdminCustomersPage() {
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         await fetchCustomers();
         if (selectedCustomer?.id === customerId) {
-          const updatedCustomer = await res.json();
-          setSelectedCustomer(updatedCustomer);
+          setSelectedCustomer((prev) =>
+            prev && prev.id === customerId
+              ? {
+                  ...prev,
+                  ...data,
+                  certification: data.certification
+                    ? {
+                        ...data.certification,
+                        pending: data.certificationStatus === "PENDING",
+                      }
+                    : data.certification ?? null,
+                  certificationStatus: data.certificationStatus ?? prev.certificationStatus,
+                  certificateUrl:
+                    data.certificateUrl !== undefined
+                      ? data.certificateUrl
+                      : prev.certificateUrl,
+                  certificationId:
+                    data.certification?.id ??
+                    data.certificationId ??
+                    (options?.reject ? null : prev.certificationId),
+                }
+              : prev
+          );
         }
         refreshAdminNavBadges();
+        if (options?.reject) {
+          toast(t("admin.customers.certRefuseSuccess"), "success");
+        } else if (certificationId) {
+          toast(t("admin.customers.certApproveSuccess"), "success");
+        }
         return true;
       } else {
-        const data = await res.json();
-        setError(data.error || t("admin.customers.certUpdateFailed"));
+        const message = data.error || t("admin.customers.certUpdateFailed");
+        setError(message);
+        toast(message, "error");
         return false;
       }
     } catch (error) {
       setError(t("common.errorOccurred"));
+      toast(t("common.errorOccurred"), "error");
       return false;
     } finally {
       setIsUpdatingCertification(false);
@@ -811,13 +844,17 @@ export default function AdminCustomersPage() {
                 ) : (
                   paginatedCustomers.map((customer) => {
                     const isBanned = isCustomerBanned(customer.email);
-                    const hasCertificationId = !!customer.certificationId;
-                    const hasCertificateUrl = !!customer.certificateUrl;
-                    const hasCertification = hasCertificationId && hasCertificateUrl;
                     const isApproved =
-                      !!customer.certification &&
-                      !(customer.certification as { pending?: boolean }).pending;
-                    const isPending = hasCertification && !isApproved;
+                      customer.certificationStatus === "APPROVED" ||
+                      (!customer.certificationStatus &&
+                        !!customer.certification &&
+                        !(customer.certification as { pending?: boolean }).pending);
+                    const isPending =
+                      customer.certificationStatus === "PENDING" ||
+                      (!customer.certificationStatus &&
+                        !!customer.certificationId &&
+                        !!customer.certificateUrl &&
+                        !isApproved);
                     return (
                     <tr
                       key={customer.id}
@@ -1471,16 +1508,12 @@ export default function AdminCustomersPage() {
                     </div>
 
                     {(() => {
-                      const hasCertificationId = !!selectedCustomer.certificationId;
-                      const hasCertificateUrl = !!selectedCustomer.certificateUrl;
-                      const hasCertification =
-                        hasCertificationId && hasCertificateUrl;
-                      const isApproved =
-                        selectedCustomer.certification &&
-                        !(selectedCustomer.certification as { pending?: boolean })
-                          .pending;
-                      const isPending = hasCertification && !isApproved;
-                      if (!isPending) return null;
+                      const pending =
+                        selectedCustomer.certificationStatus === "PENDING" ||
+                        (!selectedCustomer.certificationStatus &&
+                          !!(selectedCustomer.certification as { pending?: boolean } | null)
+                            ?.pending);
+                      if (!pending) return null;
                       return (
                         <div className="flex flex-wrap items-center gap-3 rounded-md border border-pink-900/20 bg-brand-sweet-bianca/30 px-3 py-2.5 dark:border-brand-sweet-bianca/20 dark:bg-brand-sweet-bianca/10">
                           <span className="text-xs font-medium text-pink-900 dark:text-brand-sweet-bianca">
@@ -1488,12 +1521,23 @@ export default function AdminCustomersPage() {
                           </span>
                           <div className="ml-auto flex gap-2">
                             <Button
-                              onClick={() =>
+                              onClick={() => {
+                                const certId =
+                                  selectedCustomer.certificationId ||
+                                  selectedCustomer.certification?.id ||
+                                  null;
+                                if (!certId) {
+                                  toast(
+                                    t("admin.customers.certUpdateFailed"),
+                                    "error"
+                                  );
+                                  return;
+                                }
                                 void handleUpdateCertification(
                                   selectedCustomer.id,
-                                  selectedCustomer.certificationId!
-                                )
-                              }
+                                  certId
+                                );
+                              }}
                               disabled={isUpdatingCertification}
                               size="sm"
                               className="bg-pink-900 text-white hover:bg-pink-950"
@@ -1522,21 +1566,25 @@ export default function AdminCustomersPage() {
                     ) ? (
                       <div className="space-y-3">
                         <div className="overflow-hidden rounded-md border border-brand-champagne/20 bg-[#f7f5f2]/60 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-                          {selectedCustomer.certificateUrl!.startsWith(
-                            "data:image/"
-                          ) ? (
+                          {(() => {
+                            const url = selectedCustomer.certificateUrl!;
+                            const isImage =
+                              url.startsWith("data:image/") ||
+                              /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url);
+                            return isImage ? (
                             <img
-                              src={selectedCustomer.certificateUrl!}
+                              src={url}
                               alt={t("admin.customers.certificate")}
                               className="mx-auto max-h-80 max-w-full rounded"
                             />
-                          ) : (
+                            ) : (
                             <iframe
-                              src={selectedCustomer.certificateUrl!}
+                              src={url}
                               className="min-h-[320px] w-full rounded border-0"
                               title={t("admin.customers.certificatePdf")}
                             />
-                          )}
+                            );
+                          })()}
                         </div>
                         <Button
                           onClick={() =>
@@ -1965,6 +2013,7 @@ export default function AdminCustomersPage() {
         confirmingLabel={t("admin.customers.refuseCertificationConfirming")}
         helpText={t("admin.customers.refuseCertificationHelp")}
         emptyError={t("admin.customers.refuseCertificationEmptyError")}
+        overlayClassName="z-[220]"
       />
     </div>
   );

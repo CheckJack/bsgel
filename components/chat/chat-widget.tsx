@@ -152,6 +152,7 @@ export function ChatWidget() {
   const isAdmin = session?.user?.role === "ADMIN";
   const shouldHide =
     pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/home-hero/preview") ||
     pathname === "/salons" ||
     pathname === "/coming-soon" ||
     isAdmin ||

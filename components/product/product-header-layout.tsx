@@ -678,7 +678,7 @@ export function ProductHeaderLayout({
           <ProductMobileGalleryCarousel images={images} productName={productName} />
         </div>
 
-        <div className="hidden md:block md:pl-[4%] md:pr-2 md:pt-10 lg:pl-[5vw] lg:pr-3 lg:pt-20">
+        <div className="hidden md:block md:pl-[4%] md:pr-2 md:pt-10 lg:sticky lg:top-[calc(var(--site-header-height,113px)+1rem)] lg:self-start lg:pl-[5vw] lg:pr-3 lg:pt-20">
           <ProductDesktopGallery images={images} productName={productName} />
         </div>
 

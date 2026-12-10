@@ -117,13 +117,6 @@ export const SITE_ROUTE_DEFINITIONS: SiteRouteDefinition[] = [
       "Verniz Gel Bio Sculpture — sistemas de cor vibrante e tratamento. Descubra bases, cores e top coats profissionais para unhas saudáveis e brilhantes.",
   },
   {
-    path: "/evo/treatment-base-gels",
-    name: "Verniz Gel — Bases de Tratamento",
-    defaultTitle: "Bases de Tratamento Verniz Gel | Bio Sculpture",
-    defaultDescription:
-      "Bases e géis de tratamento Verniz Gel para unhas fortes e saudáveis sob a cor. Preparação profissional que protege e reforça a unha natural.",
-  },
-  {
     path: "/evo/top-coats",
     name: "Verniz Gel — Top Coats",
     defaultTitle: "Top Coats Verniz Gel | Bio Sculpture",

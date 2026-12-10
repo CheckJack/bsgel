@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
+import { isCertificationPending } from "@/lib/certification-status"
 
 export async function GET(req: Request) {
   try {
@@ -51,6 +52,7 @@ export async function GET(req: Request) {
         updatedAt: true,
         certificationId: true,
         certificateUrl: true,
+        certificationStatus: true,
         orders: {
           select: {
             total: true,
@@ -94,11 +96,11 @@ export async function GET(req: Request) {
       )
       const orderCount = orders.length
 
-      // A certification is pending if certificateUrl exists
+      const pending = isCertificationPending(user)
       let certification = user.certification as any
-      if (certification && user.certificateUrl) {
-        certification = { ...certification, pending: true }
-      } else if (!certification && user.certificationId) {
+      if (certification) {
+        certification = { ...certification, pending }
+      } else if (pending && user.certificationId) {
         const pendingCertName = pendingCertMap.get(user.certificationId)
         if (pendingCertName) {
           certification = { id: user.certificationId, name: pendingCertName, pending: true }
@@ -117,6 +119,7 @@ export async function GET(req: Request) {
         lastLoginAt: null, // Field doesn't exist in database, return null
         certificationId: user.certificationId,
         certificateUrl: user.certificateUrl,
+        certificationStatus: user.certificationStatus,
         certification: certification,
         createdAt: user.createdAt,
         totalSpent,

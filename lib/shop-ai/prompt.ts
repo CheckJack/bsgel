@@ -5,7 +5,7 @@ import type { ShopAiAccountState } from "@/lib/shop-ai/types";
 const SITE_MAP = `
 - /products — full catalogue
 - /bio-gel — Bio Gel system (sculpting, strengthening, natural look)
-- /evo — Evo gel polish; /evo/treatment-base-gels, /evo/top-coats
+- /evo — Evo gel polish; /evo/top-coats
 - /gemini — Gemini classic nail polish; /gemini/reds, /gemini/pinks, /gemini/nudes-neutrals-browns, /gemini/oranges-corals-yellows
 - /ethos — Ethos system; /ethos/nail-diagnosis
 - /colours — colour collections; /colours/reds-browns, /colours/pinks-purples, /colours/whites-nudes, /colours/oranges-yellows, /colours/blues-greens, /colours/fluorescents, /colours/brights

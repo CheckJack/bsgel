@@ -39,6 +39,7 @@ const PROMO_COLOUR_DIALOG_CLASS =
 const BANNER_SLIDES: BannerSlideId[] = ["shipping", "experience-kit"];
 const KIT_EXPERIENCIA_PRODUCT_URL =
   "/products/mini-kit-experiencia-bio-sculpture-formacao";
+const NATAL_PROMO_URL = "/natal";
 const AUTO_ADVANCE_MS = 7000;
 
 /** Static popup art — preload so dialogs open with image already painted. */
@@ -620,10 +621,10 @@ export function PromoBanner() {
                   <>
                     {" "}
                     <Link
-                      href={KIT_EXPERIENCIA_PRODUCT_URL}
+                      href={NATAL_PROMO_URL}
                       className="text-xs font-normal leading-[inherit] text-white underline underline-offset-2 transition-opacity hover:opacity-80 sm:text-sm"
                     >
-                      {t("header.promoBannerLearnMore")}
+                      {t("header.promoBannerNatalCta")}
                     </Link>
                   </>
                 ) : currentSlide !== "shipping" ? (
@@ -654,10 +655,10 @@ export function PromoBanner() {
                 <>
                   {" "}
                   <Link
-                    href={KIT_EXPERIENCIA_PRODUCT_URL}
+                    href={NATAL_PROMO_URL}
                     className="text-xs font-normal leading-[inherit] text-white underline underline-offset-2 sm:text-sm"
                   >
-                    {t("header.promoBannerLearnMore")}
+                    {t("header.promoBannerNatalCta")}
                   </Link>
                 </>
               ) : currentSlide !== "shipping" ? (

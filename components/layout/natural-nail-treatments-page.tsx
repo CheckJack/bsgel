@@ -504,7 +504,7 @@ export function NaturalNailTreatmentsPage() {
               {t("naturalNailTreatments.productsEmpty")}
             </p>
           ) : (
-            <div className="mt-12 grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+            <div className="mt-12 grid grid-cols-2 justify-items-stretch gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:gap-x-6 md:gap-y-12 lg:grid-cols-3 lg:gap-x-12 lg:gap-y-16">
               {products.map((product) => (
                 <ProductCard
                   key={product.id}

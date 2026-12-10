@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import mobileEvoHero from "../../../egw98.png";
 import { GeminiHeroBadge } from "@/components/layout/category-hero-badge";
-import { DesktopHeroVideo } from "@/components/layout/desktop-hero-video";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { BlogFaq } from "@/components/blog/blog-faq";
 import { ShopProductsHeader } from "@/components/shop/shop-products-header";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
 import { fetchShopCategories } from "@/lib/shop-categories";
 import { BRAND_LINE_SLUGS, findCategoryByBrandSlug } from "@/lib/brand-lines";
+import { SHOP_COLOUR_GRID_CLASS } from "@/lib/shop-layout";
 import type { FaqItem } from "@/lib/faq";
 
 interface Product {
@@ -87,28 +86,19 @@ export default function EvoPage() {
 
   return (
     <>
-      <section className="relative h-[36vh] w-full overflow-hidden md:h-[44vh]">
-        <GeminiHeroBadge />
-        <Image src={mobileEvoHero} alt={t("nav.shopMenu.evo")} fill className="object-cover md:hidden" priority unoptimized />
-        <DesktopHeroVideo
-          src="/evo-hero.mp4"
-          ariaLabel={t("nav.shopMenu.evo")}
-          className="hidden md:block"
-        />
-      </section>
+      <ShopSplitHero
+        title={t("productPages.evoProducts")}
+        description={t("productPages.evo.heroDescription")}
+        videoSrc="/evo-hero.mp4"
+        mobileImageSrc={mobileEvoHero.src}
+        imageAlt={t("nav.shopMenu.evo")}
+        badge={<GeminiHeroBadge />}
+      />
 
-      {/* Evo Products Grid Section */}
-      <section id="products" className="relative w-full min-h-screen bg-brand-white py-16">
-        <div className="container mx-auto px-4 max-w-7xl">
-          <ShopProductsHeader
-            filters={filters}
-            title={
-              <>
-                <ShopProductsTitle>{t("productPages.evoProducts")}</ShopProductsTitle>
-              </>
-            }
-          />
-          
+      <ShopProductsHeader filters={filters} />
+
+      <section id="products" className="relative w-full min-h-screen scroll-mt-28 bg-brand-white py-10 md:py-14">
+        <div className="container mx-auto max-w-7xl px-4">
           {isLoading ? (
             <div className="text-center py-12">
               <p className="text-gray-600">{t("productPages.loadingProducts")}</p>
@@ -119,7 +109,7 @@ export default function EvoPage() {
               onClearFilters={() => filters.clearFilters()}
             />
           ) : (
-            <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+            <div className={SHOP_COLOUR_GRID_CLASS}>
               {products.map((product) => (
                 <ProductCard
                   key={product.id}

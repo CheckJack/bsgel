@@ -12,13 +12,11 @@ export async function GET() {
   try {
     const [tickets, customers, stock, orders, todos] = await Promise.all([
       db.chatMessage.count({ where: { status: "OPEN" } }),
-      // Same rule as Customers “pending” filter: cert type + uploaded file awaiting review.
+      // Explicit PENDING status (file may remain after approve — do not use certificateUrl).
       db.user.count({
         where: {
           role: "USER",
-          certificationId: { not: null },
-          certificateUrl: { not: null },
-          NOT: { certificateUrl: "" },
+          certificationStatus: "PENDING",
         },
       }),
       // Low (1–2) + out of stock (≤0).

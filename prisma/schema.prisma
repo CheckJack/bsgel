@@ -20,7 +20,12 @@ model User {
   isActive           Boolean             @default(true)
   lastLoginAt        DateTime?
   certificationId    String?
+  /// Uploaded certificate file (path under /uploads/certificates or legacy data-URL). Kept after review.
   certificateUrl     String?
+  /// Explicit review state — do not infer from certificateUrl presence.
+  certificationStatus CertificationStatus @default(NONE)
+  certificationReviewedAt DateTime?
+  certificationReviewedById String?
   /// Set when admin refuses a pending professional certification (cleared on re-upload / approve).
   certificationRejectionReason String? @db.Text
   certificationRejectedAt      DateTime?
@@ -85,8 +90,11 @@ model User {
   emailVerificationCodes EmailVerificationCode[]
   passwordResetTokens PasswordResetToken[]
   certification      Certification?      @relation(fields: [certificationId], references: [id])
+  certificationReviewedBy User?          @relation("CertificationReviewer", fields: [certificationReviewedById], references: [id], onDelete: SetNull)
+  certificationsReviewed  User[]         @relation("CertificationReviewer")
 
   @@index([certificationId])
+  @@index([certificationStatus])
 }
 
 model EmailVerificationCode {
@@ -1126,9 +1134,78 @@ model ColourTone {
   @@index([isActive, sortOrder])
 }
 
+/// Homepage main hero campaigns (draft / preview / one published live).
+model HomeHeroCampaign {
+  id                 String         @id @default(cuid())
+  /// Internal admin name, e.g. "Campaign 1", "Black Friday".
+  name               String
+  status             HomeHeroStatus @default(DRAFT)
+  publishedAt        DateTime?
+  /// Opaque token for /home-hero/preview/[token] without publishing.
+  previewToken       String         @unique @default(cuid())
+
+  showEyebrow        Boolean        @default(true)
+  /// STARS = pink stars + text; NONE = text only (no star icons); HIDDEN = hide eyebrow row.
+  starsMode          HomeHeroStarsMode @default(STARS)
+
+  eyebrowEn          String         @default("")
+  eyebrowPt          String         @default("")
+  eyebrowMobileEn    String         @default("")
+  eyebrowMobilePt    String         @default("")
+
+  titleLine1En       String         @default("")
+  titleLine1Pt       String         @default("")
+  titleLine2En       String         @default("")
+  titleLine2Pt       String         @default("")
+
+  subtitleEn         String         @default("")
+  subtitlePt         String         @default("")
+
+  ctaLabelEn         String         @default("")
+  ctaLabelPt         String         @default("")
+  ctaHref            String         @default("/colours")
+
+  imageAltEn         String         @default("")
+  imageAltPt         String         @default("")
+  imageMobileUrl     String?
+  imageTabletUrl     String?
+  imageDesktopUrl    String?
+
+  showBadge          Boolean        @default(true)
+  badgeImageUrl      String?
+  badgeAltEn         String         @default("")
+  badgeAltPt         String         @default("")
+
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  createdBy          String?
+
+  @@index([status])
+  @@index([publishedAt])
+}
+
+enum HomeHeroStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum HomeHeroStarsMode {
+  STARS
+  NONE
+  HIDDEN
+}
+
 enum UserRole {
   USER
   ADMIN
+}
+
+/// Professional certificate review state on User (independent of file presence).
+enum CertificationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum OrderStatus {
@@ -2200,6 +2277,8 @@ model ContentPostReview {
 model NailTryOnUsage {
   id          String   @id @default(cuid())
   userId      String?
+  /// Stable per-visitor key: user:{id} or guest:{uuid} (cookie).
+  clientKey   String?
   productSlug String?
   productName String?
   model       String?
@@ -2210,4 +2289,5 @@ model NailTryOnUsage {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+  @@index([clientKey, createdAt])
 }

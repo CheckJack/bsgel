@@ -4,6 +4,11 @@ import type { ShopAiViewer } from "@/lib/shop-ai/auth";
 import type { Catalogue } from "@/lib/shop-ai/catalogue";
 import { accessFor, type ShopperAccess } from "@/lib/shop-ai/catalogue/access";
 import type { ShopAiAccountState } from "@/lib/shop-ai/types";
+import {
+  isCertificationApproved,
+  isCertificationPending,
+  isCertificationRejected,
+} from "@/lib/certification-status";
 
 export const shopAiViewAsSchema = z.object({
   state: z.enum(["guest", "customer", "pending", "approved", "rejected"]),
@@ -119,6 +124,7 @@ export async function resolveShopperProfile({
     select: {
       role: true,
       certificateUrl: true,
+      certificationStatus: true,
       certificationRejectionReason: true,
       certificationRejectedAt: true,
       certificationRejectedName: true,
@@ -133,9 +139,10 @@ export async function resolveShopperProfile({
 
   if (user.role === "ADMIN") return { ...base, state: "admin", access: { kind: "all" } };
 
-  const isPending = !!user.certificateUrl;
-  const isApproved = !!user.certification && !isPending && !user.certification.isSystem;
-  const isRejected = !!user.certificationRejectionReason && !isPending && !isApproved;
+  const isPending = isCertificationPending(user);
+  const isApproved =
+    isCertificationApproved(user) && !!user.certification && !user.certification.isSystem;
+  const isRejected = isCertificationRejected(user);
 
   const certCategoryIds = user.certification
     ? new Set(user.certification.certificationCategories.map((cc) => cc.categoryId))

@@ -587,7 +587,7 @@ main {
   overflow-x: clip;
 }
 
-/* Product detail: sticky purchase panel while gallery scrolls */
+/* Product detail: sticky desktop gallery while purchase/info scrolls */
 main:has([data-product-header]) {
   overflow: visible;
 }

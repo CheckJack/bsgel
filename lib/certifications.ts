@@ -1,5 +1,6 @@
 import { db } from "./db"
 import { BRAND_LINE_CATEGORY_SLUGS } from "./brand-lines"
+import { isCertificationApproved, isCertificationPending } from "./certification-status"
 
 /**
  * Fallback retail category slugs used only if the Final Client system
@@ -181,12 +182,14 @@ export async function canUserPurchaseFromCategory(
       return { canPurchase: true }
     }
 
-    // Pending certification (uploaded cert awaiting admin approval) must NOT
-    // unlock professional categories — only approved certs do (certificateUrl null).
-    const certificationPending =
-      typeof user.certificateUrl === "string" && user.certificateUrl.trim() !== ""
+    // Pending review must NOT unlock professional categories — only APPROVED does.
+    const certificationPending = isCertificationPending(user)
     const approvedCertification =
-      user.certification && !certificationPending ? user.certification : null
+      user.certification &&
+      !certificationPending &&
+      isCertificationApproved(user)
+        ? user.certification
+        : null
 
     if (!approvedCertification) {
       const categoryWithRestrictions = await db.certificationCategory.findFirst({

@@ -18,6 +18,7 @@ import {
   tooManyRequestsResponse,
 } from "@/lib/rate-limit"
 import { isBlockedBinCertificateDataUrl } from "@/lib/certificate-file"
+import { persistCertificateUpload } from "@/lib/certificate-storage"
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -163,6 +164,15 @@ export async function POST(req: Request) {
       }
     }
 
+    const isProfessionalPending = userType === "professional"
+    let storedCertificate: string | null = null
+    if (certificate) {
+      // Persist after create so we have user id — temporary placeholder first.
+      storedCertificate = "PENDING_REVIEW"
+    } else if (isProfessionalPending) {
+      storedCertificate = "PENDING_REVIEW"
+    }
+
     // Create user
     const createData: any = {
       email: normalizedEmail,
@@ -173,9 +183,8 @@ export async function POST(req: Request) {
       role: effectiveRole,
       permissions: effectivePermissions,
       isActive: true,
-      // If professional, set certificateUrl to the uploaded certificate or a placeholder
-      // to indicate it's pending review. Only NULL means approved.
-      certificateUrl: certificate || (userType === "professional" ? "PENDING_REVIEW" : null),
+      certificateUrl: storedCertificate,
+      certificationStatus: isProfessionalPending || storedCertificate ? "PENDING" : "NONE",
     }
 
     // Set certificationId but DON'T connect the certification relation
@@ -187,6 +196,20 @@ export async function POST(req: Request) {
     const user = await db.user.create({
       data: createData,
     })
+
+    if (certificate) {
+      try {
+        const persisted = await persistCertificateUpload(user.id, certificate)
+        if (persisted && persisted !== user.certificateUrl) {
+          await db.user.update({
+            where: { id: user.id },
+            data: { certificateUrl: persisted, certificationStatus: "PENDING" },
+          })
+        }
+      } catch (persistError) {
+        console.error("Failed to persist registration certificate:", persistError)
+      }
+    }
 
     // Create cart for user (only for non-admin users)
     if (effectiveRole !== "ADMIN") {

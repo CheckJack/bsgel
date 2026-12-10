@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { XCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
+import { cn } from "@/lib/utils";
 
 interface RejectionModalProps {
   isOpen: boolean;
@@ -19,6 +21,8 @@ interface RejectionModalProps {
   confirmingLabel?: string;
   helpText?: string;
   emptyError?: string;
+  /** Overlay z-index class — must sit above customer details (z-[100]). */
+  overlayClassName?: string;
 }
 
 export function RejectionModal({
@@ -33,6 +37,7 @@ export function RejectionModal({
   confirmingLabel,
   helpText,
   emptyError,
+  overlayClassName,
 }: RejectionModalProps) {
   const { t } = useLanguage();
   const [rejectionReason, setRejectionReason] = useState("");
@@ -40,6 +45,7 @@ export function RejectionModal({
   const [showEmptyError, setShowEmptyError] = useState(false);
 
   if (!isOpen) return null;
+  if (typeof document === "undefined") return null;
 
   const handleSubmit = async () => {
     if (!rejectionReason.trim()) {
@@ -63,16 +69,19 @@ export function RejectionModal({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 bg-black/50 dark:bg-black/70 z-[60] flex items-center justify-center p-4"
+      className={cn(
+        "fixed inset-0 flex items-center justify-center bg-black/50 p-4 dark:bg-black/70 z-[200]",
+        overlayClassName
+      )}
       onClick={handleCancel}
       role="dialog"
       aria-modal="true"
       aria-labelledby="rejection-modal-title"
     >
       <Card
-        className="w-full max-w-md"
+        className="relative z-10 w-full max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
         <CardHeader>
@@ -167,6 +176,7 @@ export function RejectionModal({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </div>,
+    document.body
   );
 }

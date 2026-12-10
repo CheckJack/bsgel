@@ -11,6 +11,10 @@ export function ConditionalFooter() {
     return null;
   }
 
+  if (pathname?.startsWith("/home-hero/preview")) {
+    return null;
+  }
+
   // Hide footer on dashboard/client panel routes
   if (pathname?.startsWith("/dashboard")) {
     return null;

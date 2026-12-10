@@ -5,6 +5,12 @@ import { db } from "@/lib/db";
 import { hash, compare } from "bcryptjs";
 import { z } from "zod";
 import { parseStoredShippingAddress, stringifyCheckoutShipping } from "@/lib/checkout/checkout-address";
+import {
+  isCertificationApproved,
+  isCertificationPending,
+  isCertificationRejected,
+  isDownloadableCertificate,
+} from "@/lib/certification-status";
 
 export async function GET(req: Request) {
   try {
@@ -28,6 +34,7 @@ export async function GET(req: Request) {
         billingPostalCode: true,
         certificationId: true,
         certificateUrl: true,
+        certificationStatus: true,
         certificationRejectionReason: true,
         certificationRejectedAt: true,
         certificationRejectedName: true,
@@ -49,7 +56,7 @@ export async function GET(req: Request) {
 
     // Pending submissions keep certificationId; resolve name even if relation edge cases apply
     let pendingCertificationName: string | null = null;
-    if (user.certificateUrl && user.certificationId) {
+    if (isCertificationPending(user) && user.certificationId) {
       if (user.certification?.id === user.certificationId) {
         pendingCertificationName = user.certification.name;
       } else {
@@ -61,11 +68,10 @@ export async function GET(req: Request) {
       }
     }
 
-    const isPending = !!user.certificateUrl;
-    const isApproved =
-      !!user.certification && !user.certificateUrl && !user.certification.isSystem;
-    const isRejected = !!user.certificationRejectionReason && !isPending && !isApproved;
-    const isFinalClient = !!user.certification?.isSystem && !isPending;
+    const isPending = isCertificationPending(user);
+    const isApproved = isCertificationApproved(user) && !user.certification?.isSystem;
+    const isRejected = isCertificationRejected(user);
+    const isFinalClient = !!user.certification?.isSystem && !isPending && !isApproved;
 
     let accountType: "professional" | "final_client" | "customer" = "customer";
     if (isPending || isApproved || isRejected) {
@@ -153,7 +159,7 @@ export async function GET(req: Request) {
                 }
               : null,
           pendingCertificationName,
-          certificateUploaded: !!user.certificateUrl && user.certificateUrl !== "PENDING_REVIEW",
+          certificateUploaded: isDownloadableCertificate(user.certificateUrl),
           rejectionReason: user.certificationRejectionReason,
           rejectedAt: user.certificationRejectedAt,
           rejectedCertificationName: user.certificationRejectedName,

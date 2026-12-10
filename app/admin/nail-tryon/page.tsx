@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { useLanguage } from "@/contexts/language-context";
+import { invalidateNailTryOnEnabledCache } from "@/hooks/use-nail-tryon-enabled";
 import { cn } from "@/lib/utils";
 
 type UsagePayload = {
-  limits: { globalPerDay: number; costPerGenEur: number };
+  limits: { globalPerDay: number; perClientPerDay?: number; costPerGenEur: number };
   today: {
     used: number;
     remaining: number;
@@ -40,6 +41,12 @@ type UsagePayload = {
   }>;
 };
 
+type SettingsPayload = {
+  enabled: boolean;
+  envEnabled: boolean;
+  limits: { globalPerDay: number; perClientPerDay: number };
+};
+
 function eur(n: number, locale: string) {
   return new Intl.NumberFormat(locale, {
     style: "currency",
@@ -53,27 +60,62 @@ export default function AdminNailTryOnUsagePage() {
   const { t, language } = useLanguage();
   const locale = language === "pt" ? "pt-PT" : "en-GB";
   const [data, setData] = useState<UsagePayload | null>(null);
+  const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
   const [days, setDays] = useState(30);
+
+  const loadSettings = useCallback(async () => {
+    const res = await fetch("/api/admin/nail-tryon/settings", { cache: "no-store" });
+    if (!res.ok) throw new Error("settings");
+    setSettings(await res.json());
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/nail-tryon/usage?days=${days}`);
-      if (!res.ok) throw new Error("load");
-      setData(await res.json());
+      const [usageRes] = await Promise.all([
+        fetch(`/api/admin/nail-tryon/usage?days=${days}`),
+        loadSettings().catch(() => {
+          /* settings failure surfaced below if null */
+        }),
+      ]);
+      if (!usageRes.ok) throw new Error("load");
+      setData(await usageRes.json());
     } catch {
       toast(t("admin.nailTryOn.errors.load"), "error");
     } finally {
       setLoading(false);
     }
-  }, [days, t]);
+  }, [days, loadSettings, t]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const toggleEnabled = async () => {
+    if (!settings || !settings.envEnabled || toggling) return;
+    setToggling(true);
+    try {
+      const res = await fetch("/api/admin/nail-tryon/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !settings.enabled }),
+      });
+      if (!res.ok) throw new Error("toggle");
+      const next = (await res.json()) as SettingsPayload;
+      setSettings(next);
+      invalidateNailTryOnEnabledCache();
+    } catch {
+      toast(t("admin.nailTryOn.errors.toggle"), "error");
+    } finally {
+      setToggling(false);
+    }
+  };
+
   const maxDaily = Math.max(1, ...(data?.daily.map((d) => d.count) || [1]));
+  const perClient =
+    data?.limits.perClientPerDay ?? settings?.limits.perClientPerDay ?? 5;
 
   return (
     <div className="space-y-6">
@@ -88,6 +130,56 @@ export default function AdminNailTryOnUsagePage() {
           {t("admin.nailTryOn.subtitle")}
         </p>
       </div>
+
+      <section className="rounded-md border border-brand-champagne/20 bg-white p-4 dark:border-white/10 dark:bg-[#211f1c]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#211f1c] dark:text-white">
+              {t("admin.nailTryOn.toggleLabel")}
+            </p>
+            <p className="mt-1 text-xs text-brand-champagne">
+              {t("admin.nailTryOn.toggleHint")}
+            </p>
+            <p className="mt-1 text-xs text-brand-champagne">
+              {t("admin.nailTryOn.perClientHint", { n: String(perClient) })}
+            </p>
+            {settings && !settings.envEnabled ? (
+              <p className="mt-2 text-xs text-red-700 dark:text-red-300">
+                {t("admin.nailTryOn.toggleEnvBlocked")}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings?.enabled ?? false}
+            disabled={!settings || !settings.envEnabled || toggling}
+            onClick={() => void toggleEnabled()}
+            className={cn(
+              "relative inline-flex h-9 w-[4.5rem] shrink-0 items-center rounded-full border transition-colors",
+              settings?.enabled
+                ? "border-pink-900/30 bg-pink-900"
+                : "border-brand-champagne/30 bg-[#f7f5f2] dark:bg-white/10",
+              (!settings || !settings.envEnabled || toggling) && "opacity-60"
+            )}
+          >
+            <span
+              className={cn(
+                "absolute left-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[10px] font-semibold text-[#211f1c] shadow transition-transform",
+                settings?.enabled && "translate-x-8"
+              )}
+            >
+              {toggling ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : settings?.enabled ? (
+                t("admin.nailTryOn.toggleOn").slice(0, 2)
+              ) : (
+                t("admin.nailTryOn.toggleOff").slice(0, 3)
+              )}
+            </span>
+          </button>
+        </div>
+      </section>
 
       {loading && !data ? (
         <div className="flex items-center justify-center gap-2 py-24 text-sm text-brand-champagne">
@@ -233,7 +325,9 @@ export default function AdminNailTryOnUsagePage() {
                             {r.productName || r.productSlug || "—"}
                           </p>
                           <p className="truncate text-xs text-brand-champagne">
-                            {r.user?.name || r.user?.email || t("admin.nailTryOn.unknownUser")}
+                            {r.user?.name ||
+                              r.user?.email ||
+                              t("admin.nailTryOn.unknownUser")}
                             {r.model ? ` · ${r.model}` : ""}
                           </p>
                         </div>

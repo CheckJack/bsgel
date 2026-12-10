@@ -10,7 +10,8 @@ import { useState, useRef, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { CartDrawer } from "@/components/cart/cart-drawer";
-import { ShopMegaMenu } from "./shop-mega-menu";
+import { DesktopCategoryNav } from "./desktop-category-nav";
+import { MobileMenuNav } from "./mobile-menu-nav";
 import { SearchDrawer } from "./search-drawer";
 import { NotificationDropdown } from "./notification-dropdown";
 import {
@@ -24,7 +25,7 @@ import { useLanguage } from "@/contexts/language-context";
 import { PromoBanner } from "@/components/layout/promo-banner";
 import { HeaderLearnMenu } from "@/components/layout/header-learn-menu";
 import { ClientAccountMenu } from "@/components/client/client-account-menu";
-import { getNavCategoryLinks, getNavLearnLinks, getNavShopMenuLinks } from "@/lib/nav-category-links";
+import { NailTryOnBrowseHost } from "@/components/nail-tryon/nail-tryon-browse-host";
 import { setAppScrollLocked } from "@/lib/mobile-scroll-root";
 import { cn } from "@/lib/utils";
 
@@ -45,68 +46,19 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
   const { data: session } = useSession();
   const { itemCount, refreshCart } = useCart();
   const { language, setLanguage, t } = useLanguage();
-  const learnLinks = getNavLearnLinks(t);
-  const shopMenuLinks = getNavShopMenuLinks(t);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [searchDrawerOpen, setSearchDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuVisible, setMobileMenuVisible] = useState(false);
   const [shouldRenderMobileMenu, setShouldRenderMobileMenu] = useState(false);
-  const [shopMegaMenuOpen, setShopMegaMenuOpen] = useState(false);
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [learnMenuOpen, setLearnMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [headerRevealed, setHeaderRevealed] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const shopMegaMenuRef = useRef<HTMLDivElement>(null);
   const navbarRef = useRef<HTMLElement>(null);
   const headerWrapperRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      
-      // Check if click is outside shop mega menu
-      // Don't close if clicking on a link inside the mega menu (let navigation happen)
-      if (shopMegaMenuOpen) {
-        const isMegaMenuLink = target.closest('[data-mega-menu-link]');
-        const isInsideMegaMenu = target.closest('[data-mega-menu]');
-        const isInsideShopRef = shopMegaMenuRef.current?.contains(target);
-        
-        // Only close if click is truly outside and not on a mega menu link
-        if (!isInsideShopRef && !isInsideMegaMenu && !isMegaMenuLink) {
-          setShopMegaMenuOpen(false);
-        }
-      }
-
-    };
-
-    if (shopMegaMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [shopMegaMenuOpen]);
-
-  // Close mega menu when the pointer moves outside the menu and its trigger
-  useEffect(() => {
-    if (!shopMegaMenuOpen) return;
-
-    const handleHoverOutside = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest("[data-mega-menu]") || target.closest("[data-shop-mega-menu-trigger]")) {
-        return;
-      }
-      setShopMegaMenuOpen(false);
-    };
-
-    document.addEventListener("mouseover", handleHoverOutside, true);
-    return () => document.removeEventListener("mouseover", handleHoverOutside, true);
-  }, [shopMegaMenuOpen]);
 
   useEffect(() => {
     setMounted(true);
@@ -136,6 +88,17 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
   }, [mobileMenuOpen]);
 
   useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const handleChange = () => {
+      if (desktopQuery.matches) setMobileMenuOpen(false);
+    };
+    handleChange();
+    desktopQuery.addEventListener("change", handleChange);
+    return () => desktopQuery.removeEventListener("change", handleChange);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && mobileMenuOpen) {
         setMobileMenuOpen(false);
@@ -148,7 +111,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
 
   const headerPinnedOpen =
     mobileMenuOpen ||
-    shopMegaMenuOpen ||
+    desktopMenuOpen ||
     learnMenuOpen ||
     cartDrawerOpen ||
     searchDrawerOpen ||
@@ -156,7 +119,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
     notificationsOpen;
   const isHeaderVisible = !revealOnHover || headerRevealed || headerPinnedOpen;
   const headerElevated =
-    shopMegaMenuOpen ||
+    desktopMenuOpen ||
     learnMenuOpen ||
     accountMenuOpen ||
     notificationsOpen ||
@@ -196,11 +159,12 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
     });
   };
 
-  // Keep --site-header-height synced when promo banner opens/closes.
+  // Keep --site-header-height synced (promo, menus, route changes after client nav).
   useEffect(() => {
     const updateNavbarHeight = () => {
       if (headerWrapperRef.current) {
-        const height = headerWrapperRef.current.offsetHeight;
+        // Prefer painted box height so sticky offsets match the fixed header edge.
+        const height = Math.round(headerWrapperRef.current.getBoundingClientRect().height);
         if (revealOnHover && !isHeaderVisible) {
           document.documentElement.style.setProperty("--site-header-height", "0px");
         } else {
@@ -210,6 +174,11 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
     };
 
     updateNavbarHeight();
+    // Remeasure after paint — soft nav from home can leave a stale height for one frame.
+    const raf = window.requestAnimationFrame(updateNavbarHeight);
+    const t0 = window.setTimeout(updateNavbarHeight, 0);
+    const t1 = window.setTimeout(updateNavbarHeight, 100);
+
     window.addEventListener("resize", updateNavbarHeight);
     window.addEventListener("load", updateNavbarHeight);
 
@@ -219,16 +188,15 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
       observer.observe(headerEl);
     }
 
-    if (mobileMenuOpen) {
-      setTimeout(updateNavbarHeight, 0);
-    }
-
     return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t0);
+      window.clearTimeout(t1);
       window.removeEventListener("resize", updateNavbarHeight);
       window.removeEventListener("load", updateNavbarHeight);
       observer?.disconnect();
     };
-  }, [mobileMenuOpen, cartDrawerOpen, revealOnHover, isHeaderVisible]);
+  }, [pathname, mobileMenuOpen, cartDrawerOpen, revealOnHover, isHeaderVisible]);
 
   useEffect(() => {
     if (!revealOnHover) {
@@ -295,7 +263,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
               <HeaderNavIconButton
                 onClick={toggleMobileMenu}
                 className="lg:hidden"
-                aria-label="Toggle menu"
+                aria-label={mobileMenuOpen ? t("nav.menu.closeMenu") : t("nav.menu.toggleMenu")}
                 aria-expanded={mobileMenuOpen}
                 data-mobile-menu-button
               >
@@ -309,7 +277,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
               <div className="flex items-center gap-2 md:hidden">
                 <HeaderNavIconButton
                   onClick={openSearchDrawer}
-                  aria-label="Search products"
+                  aria-label={t("nav.menu.searchProducts")}
                 >
                   <Search className={headerNavIconClass} aria-hidden />
                 </HeaderNavIconButton>
@@ -346,7 +314,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
             <HeaderNavIconButton
               className="hidden md:flex"
               onClick={openSearchDrawer}
-              aria-label="Search products"
+              aria-label={t("nav.menu.searchProducts")}
             >
               <Search className={headerNavIconClass} aria-hidden />
             </HeaderNavIconButton>
@@ -424,7 +392,14 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
               })}
             />
 
-            <HeaderNavIconButton onClick={toggleCartDrawer} aria-label="Open cart">
+            <HeaderNavIconButton
+              onClick={toggleCartDrawer}
+              aria-label={
+                itemCount > 0
+                  ? t("nav.menu.cartWithCount", { count: String(itemCount) })
+                  : t("nav.menu.openCart")
+              }
+            >
               <ShoppingBag className={headerNavIconClass} aria-hidden />
               {itemCount > 0 && (
                 <span className={headerNavBadgeClass}>
@@ -436,55 +411,8 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
           </div>
         </div>
 
-        {/* Category navigation row — desktop only; mobile uses full-screen menu */}
-        <div className="hidden border-t border-black/10 lg:block">
-          <div className="scrollbar-hide flex items-center justify-start gap-x-4 overflow-x-auto px-4 py-2.5 sm:justify-center sm:gap-x-5 md:flex-wrap md:overflow-visible lg:gap-x-6 lg:px-16">
-            {getNavCategoryLinks(t).map((link) => (
-              <div
-                key={link.href}
-                ref={link.megaMenu ? shopMegaMenuRef : undefined}
-                data-shop-mega-menu-trigger={link.megaMenu ? true : undefined}
-                className="relative"
-                onMouseEnter={() => {
-                  if (link.megaMenu) {
-                    setShopMegaMenuOpen(true);
-                  }
-                }}
-                onMouseLeave={(event) => {
-                  if (!link.megaMenu) return;
-                  const related = event.relatedTarget as Element | null;
-                  if (related?.closest("[data-mega-menu]")) return;
-                  setShopMegaMenuOpen(false);
-                }}
-                onMouseOver={() => {
-                  if (link.megaMenu) {
-                    fetch("/api/mega-menu-cards?menuType=SHOP", {
-                      method: "GET",
-                      cache: "force-cache",
-                    }).catch(() => {});
-                  }
-                }}
-              >
-                <Link
-                  href={link.href}
-                  className={cn(
-                    "whitespace-nowrap text-[11px] uppercase tracking-[0.14em] text-brand-black transition-colors hover:text-brand-champagne-dark",
-                    link.highlight && "text-brand-champagne-dark"
-                  )}
-                >
-                  {link.label}
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-
+        <DesktopCategoryNav onOpenChange={setDesktopMenuOpen} />
       </div>
-      <ShopMegaMenu 
-        isOpen={shopMegaMenuOpen} 
-        onClose={() => setShopMegaMenuOpen(false)}
-        onMouseEnter={() => setShopMegaMenuOpen(true)}
-      />
     </nav>
     </div>
     <CartDrawer isOpen={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} />
@@ -524,61 +452,7 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
             data-mobile-menu-content
           >
             <div className="flex h-full w-full flex-col bg-brand-white shadow-[2px_0_16px_rgba(0,0,0,0.06)]">
-          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6">
-            <Link
-              href="/colours"
-              onClick={closeMobileMenu}
-              className="font-header mb-4 flex min-h-11 w-full items-center justify-center rounded-full bg-brand-black px-4 text-sm uppercase tracking-[0.12em] text-brand-white transition-colors hover:bg-brand-champagne-dark"
-            >
-              {t("header.buildersCta")}
-            </Link>
-
-            <p className="font-header mb-2 px-2 text-[11px] uppercase tracking-[0.16em] text-brand-champagne-dark">
-              {t("nav.shop")}
-            </p>
-            <ul className="mb-6 divide-y divide-black/10 border-y border-black/10">
-              {shopMenuLinks.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={closeMobileMenu}
-                    className="font-header block py-3.5 text-[15px] text-brand-black transition-colors hover:text-brand-champagne-dark"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-
-            <p className="font-header mb-2 px-2 text-[11px] uppercase tracking-[0.16em] text-brand-champagne-dark">
-              {t("header.learn")}
-            </p>
-            <ul className="divide-y divide-black/10 border-y border-black/10">
-              {learnLinks.map((link) => (
-                <li key={link.href}>
-                  {link.external ? (
-                    <a
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={closeMobileMenu}
-                      className="font-header block py-3.5 text-[15px] text-brand-black transition-colors hover:text-brand-champagne-dark"
-                    >
-                      {link.label}
-                    </a>
-                  ) : (
-                    <Link
-                      href={link.href}
-                      onClick={closeMobileMenu}
-                      className="font-header block py-3.5 text-[15px] text-brand-black transition-colors hover:text-brand-champagne-dark"
-                    >
-                      {link.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <MobileMenuNav onNavigate={closeMobileMenu} onSearch={openSearchDrawer} />
 
           <div className="shrink-0 border-t border-black/10 bg-brand-white px-4 py-4 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -651,6 +525,8 @@ export function Navbar({ revealOnHover = false }: NavbarProps) {
         </div>,
         document.body
       )}
+
+    <NailTryOnBrowseHost />
 
     <div
       data-site-header-spacer

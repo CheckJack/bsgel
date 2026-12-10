@@ -6,10 +6,11 @@ import { ProductCard } from "@/components/product/product-card";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { BlogFaq } from "@/components/blog/blog-faq";
 import { ShopProductsHeader } from "@/components/shop/shop-products-header";
-import { ShopProductsTitle } from "@/components/shop/shop-products-title";
+import { ShopSplitHero } from "@/components/shop/shop-split-hero";
 import { ShopEmptyProducts } from "@/components/shop/shop-empty-products";
 import { useLanguage } from "@/contexts/language-context";
 import { useShopFilters } from "@/hooks/use-shop-filters";
+import { SHOP_COLOUR_GRID_CLASS } from "@/lib/shop-layout";
 import { Pagination } from "@/components/ui/pagination";
 import type { ProductListItem } from "@/lib/products/get-product-list";
 import type { FaqItem } from "@/lib/faq";
@@ -81,32 +82,18 @@ export function GeminiPageClient({
 
   return (
     <>
-      <section className="relative h-[36vh] w-full overflow-hidden md:h-[44vh]">
-        <GeminiHeroBadge />
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-          aria-label={t("nav.shopMenu.gemini")}
-          className="absolute inset-0 h-full w-full object-cover"
-        >
-          <source src="/gemini-hero.mp4" type="video/mp4" />
-        </video>
-      </section>
+      <ShopSplitHero
+        title={t("productPages.geminiProducts")}
+        description={t("productPages.gemini.heroDescription")}
+        videoSrc="/gemini-hero.mp4"
+        imageAlt={t("nav.shopMenu.gemini")}
+        badge={<GeminiHeroBadge />}
+      />
 
-      <section id="products" className="relative w-full min-h-screen bg-brand-white py-16">
-        <div className="container mx-auto px-4 max-w-7xl">
-          <ShopProductsHeader
-            filters={filters}
-            title={
-              <>
-                <ShopProductsTitle>{t("productPages.geminiProducts")}</ShopProductsTitle>
-              </>
-            }
-          />
+      <ShopProductsHeader filters={filters} />
 
+      <section id="products" className="relative w-full min-h-screen scroll-mt-28 bg-brand-white py-10 md:py-14">
+        <div className="container mx-auto max-w-7xl px-4">
           {isLoading ? (
             <div className="text-center py-12">
               <p className="text-gray-600">{t("productPages.loadingProducts")}</p>
@@ -118,7 +105,7 @@ export function GeminiPageClient({
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 justify-items-start gap-x-5 gap-y-12 md:grid-cols-2 md:gap-x-8 md:gap-y-16 lg:grid-cols-3 lg:gap-x-12">
+              <div className={SHOP_COLOUR_GRID_CLASS}>
                 {products.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -134,6 +121,7 @@ export function GeminiPageClient({
                     hemaFree={product.hemaFree}
                     rating={product.rating}
                     reviewCount={product.reviewCount}
+                    showNailTryOn
                   />
                 ))}
               </div>
