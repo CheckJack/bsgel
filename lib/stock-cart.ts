@@ -86,9 +86,16 @@ export async function upsertCartItem(
   if (!cart) {
     cart = await db.cart.create({ data: { userId } });
   }
+  await upsertCartItemByCartId(cart.id, productId, quantity);
+}
 
+export async function upsertCartItemByCartId(
+  cartId: string,
+  productId: string,
+  quantity: number
+) {
   const existingItem = await db.cartItem.findUnique({
-    where: { cartId_productId: { cartId: cart.id, productId } },
+    where: { cartId_productId: { cartId, productId } },
   });
 
   if (existingItem) {
@@ -98,7 +105,7 @@ export async function upsertCartItem(
     });
   } else {
     await db.cartItem.create({
-      data: { cartId: cart.id, productId, quantity },
+      data: { cartId, productId, quantity },
     });
   }
 }

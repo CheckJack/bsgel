@@ -2,7 +2,9 @@ import { withAuth } from "next-auth/middleware"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
-const PROTECTED_PREFIXES = ["/dashboard", "/cart", "/checkout"] as const
+// /cart and /checkout stay public so guests can buy retail (no-cert) products.
+// Checkout page still redirects guests with empty/pro/training-only carts to login.
+const PROTECTED_PREFIXES = ["/dashboard"] as const
 
 function isProtectedRoute(pathname: string) {
   return (

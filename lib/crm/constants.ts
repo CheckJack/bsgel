@@ -38,6 +38,7 @@ export const CRM_SEGMENT_ENTITIES = [
   "CONTACT",
   "LEAD",
   "DEAL",
+  "PERSON",
 ] as const;
 
 export type CrmCompanyTypeValue = (typeof CRM_COMPANY_TYPES)[number];
@@ -48,13 +49,8 @@ export type CrmSegmentEntityValue = (typeof CRM_SEGMENT_ENTITIES)[number];
 
 export const CRM_APPS = [
   {
-    id: "companies",
-    href: "/admin/crm/companies",
-    icon: "Building2",
-  },
-  {
-    id: "contacts",
-    href: "/admin/crm/contacts",
+    id: "people",
+    href: "/admin/crm/people",
     icon: "Contact",
   },
   {
@@ -68,9 +64,14 @@ export const CRM_APPS = [
     icon: "Kanban",
   },
   {
-    id: "activity",
-    href: "/admin/crm/activity",
-    icon: "History",
+    id: "followUps",
+    href: "/admin/crm/follow-ups",
+    icon: "PhoneCall",
+  },
+  {
+    id: "calendar",
+    href: "/admin/crm/calendar",
+    icon: "Calendar",
   },
   {
     id: "segments",
@@ -78,14 +79,14 @@ export const CRM_APPS = [
     icon: "Filter",
   },
   {
-    id: "importExport",
-    href: "/admin/crm/import-export",
-    icon: "ArrowLeftRight",
+    id: "campaigns",
+    href: "/admin/crm/campaigns",
+    icon: "Mail",
   },
   {
-    id: "reports",
-    href: "/admin/crm/reports",
-    icon: "BarChart3",
+    id: "tags",
+    href: "/admin/crm/tags",
+    icon: "Tags",
   },
 ] as const;
 

@@ -17,9 +17,6 @@ type ZoneHint = { name: string; freeShippingThreshold: number | null }
  */
 export async function GET() {
   const session = await getServerSession(authOptions)
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
 
   try {
     const zones = await db.shippingZone.findMany({
@@ -32,6 +29,27 @@ export async function GET() {
       freeShippingThreshold:
         z.freeShippingThreshold == null ? null : Number(z.freeShippingThreshold),
     }))
+
+    // Guests: default zone hint only (no saved address). Logged-in cert flow unchanged.
+    if (!session?.user?.id) {
+      const zone =
+        zoneHints
+          .filter((z) => z.freeShippingThreshold != null)
+          .sort((a, b) => (a.freeShippingThreshold ?? 0) - (b.freeShippingThreshold ?? 0))[0] ??
+        null
+      const otherThreshold = zoneHints
+        .filter((z) => z.name !== zone?.name && z.freeShippingThreshold != null)
+        .map((z) => z.freeShippingThreshold as number)
+        .sort((a, b) => b - a)[0]
+      return NextResponse.json(
+        {
+          zone,
+          fromSavedAddress: false,
+          otherZonesThreshold: otherThreshold ?? null,
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      )
+    }
 
     const user = await db.user.findUnique({
       where: { id: session.user.id },

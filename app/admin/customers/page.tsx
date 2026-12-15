@@ -1353,17 +1353,51 @@ export default function AdminCustomersPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDetailsModal(false);
-                    setSelectedCustomer(null);
-                  }}
-                  className="rounded-full p-1.5 text-brand-champagne transition-colors hover:bg-[#f7f5f2] hover:text-[#211f1c] dark:hover:bg-white/10 dark:hover:text-white"
-                  aria-label={t("common.close")}
-                >
-                  <X className="h-5 w-5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch(
+                          "/api/admin/crm/people/ensure-user",
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              userId: selectedCustomer.id,
+                            }),
+                          }
+                        );
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data?.id) {
+                          toast(
+                            data.error || t("crm.errors.save"),
+                            "error"
+                          );
+                          return;
+                        }
+                        window.location.href = `/admin/crm/people/${data.id}`;
+                      } catch {
+                        toast(t("crm.errors.save"), "error");
+                      }
+                    }}
+                  >
+                    {t("crm.openInCrm")}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDetailsModal(false);
+                      setSelectedCustomer(null);
+                    }}
+                    className="rounded-full p-1.5 text-brand-champagne transition-colors hover:bg-[#f7f5f2] hover:text-[#211f1c] dark:hover:bg-white/10 dark:hover:text-white"
+                    aria-label={t("common.close")}
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f5f2]/40 px-5 py-4 dark:bg-black/20">

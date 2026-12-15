@@ -1,48 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { CrmShell } from "@/components/admin/crm/crm-shell";
-import {
-  CrmCard,
-  contactDisplayName,
-  formatCrmMoney,
-} from "@/components/admin/crm/crm-primitives";
+import { CrmBadge, CrmCard } from "@/components/admin/crm/crm-primitives";
 import { useLanguage } from "@/contexts/language-context";
-import { CRM_DEAL_STAGES } from "@/lib/crm/constants";
+import { CRM_LEAD_STAGES } from "@/lib/crm/person-constants";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-type Deal = {
+type PersonCard = {
   id: string;
-  title: string;
-  stage: string;
-  value: number | string;
-  currency: string;
-  company?: { id: string; name: string } | null;
-  contact?: { id: string; firstName: string; lastName: string | null } | null;
+  fullName: string;
+  email: string | null;
+  city: string | null;
+  clientType: string;
+  commercialStatus: string;
+  leadStage: string | null;
+  companyName: string | null;
 };
 
-export default function CrmPipelinePage() {
+export default function CrmLeadPipelinePage() {
   const { t } = useLanguage();
-  const [columns, setColumns] = useState<Record<string, Deal[]>>({});
+  const [columns, setColumns] = useState<Record<string, PersonCard[]>>({});
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [companies, setCompanies] = useState<Array<{ id: string; name: string }>>([]);
-  const [form, setForm] = useState({
-    title: "",
-    value: "",
-    stage: "NEW",
-    companyId: "",
-  });
+  const [draggingId, setDraggingId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/crm/deals?board=1");
+      const res = await fetch("/api/admin/crm/people/board");
       if (res.ok) {
         const data = await res.json();
         setColumns(data.columns || {});
@@ -54,33 +42,54 @@ export default function CrmPipelinePage() {
 
   useEffect(() => {
     void load();
-    fetch("/api/admin/crm/companies?limit=100")
-      .then((r) => r.json())
-      .then((d) => setCompanies(d.companies || []))
-      .catch(() => {});
   }, []);
 
-  const move = async (dealId: string, stage: string) => {
+  const move = async (personId: string, leadStage: string) => {
     setColumns((prev) => {
-      const next: Record<string, Deal[]> = {};
-      let moving: Deal | null = null;
-      for (const s of CRM_DEAL_STAGES) {
-        next[s] = (prev[s] || []).filter((d) => {
-          if (d.id === dealId) {
-            moving = { ...d, stage };
+      const next: Record<string, PersonCard[]> = {};
+      let found: PersonCard | undefined;
+      for (const s of CRM_LEAD_STAGES) {
+        next[s] = (prev[s] || []).filter((p) => {
+          if (p.id === personId) {
+            found = p;
             return false;
           }
           return true;
         });
       }
-      if (moving) next[stage] = [moving, ...(next[stage] || [])];
+      if (found) {
+        const status =
+          leadStage === "FIRST_ORDER"
+            ? "ACTIVE"
+            : leadStage === "LOST"
+              ? "LOST"
+              : found.commercialStatus === "ACTIVE"
+                ? "NURTURING"
+                : found.commercialStatus;
+        const moving: PersonCard = {
+          ...found,
+          commercialStatus: status,
+          leadStage,
+        };
+        next[leadStage] = [moving, ...(next[leadStage] || [])];
+      }
       return next;
     });
 
-    const res = await fetch(`/api/admin/crm/deals/${dealId}`, {
+    const payload: Record<string, string> = { leadStage };
+    if (leadStage === "FIRST_ORDER") payload.commercialStatus = "ACTIVE";
+    if (leadStage === "LOST") payload.commercialStatus = "LOST";
+    if (
+      leadStage !== "FIRST_ORDER" &&
+      leadStage !== "LOST"
+    ) {
+      payload.commercialStatus = "NURTURING";
+    }
+
+    const res = await fetch(`/api/admin/crm/people/${personId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stage }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       toast(t("crm.errors.save"), "error");
@@ -88,47 +97,10 @@ export default function CrmPipelinePage() {
     }
   };
 
-  const create = async () => {
-    if (!form.title.trim() || saving) return;
-    setSaving(true);
-    try {
-      const res = await fetch("/api/admin/crm/deals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: form.title,
-          value: form.value || 0,
-          stage: form.stage,
-          companyId: form.companyId || null,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast(data.error || t("crm.errors.save"), "error");
-        return;
-      }
-      toast(t("crm.deals.created"), "success");
-      setShowCreate(false);
-      setForm({ title: "", value: "", stage: "NEW", companyId: "" });
-      await load();
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <CrmShell
       title={t("crm.apps.pipeline")}
       subtitle={t("crm.appHints.pipeline")}
-      actions={
-        <Button
-          onClick={() => setShowCreate(true)}
-          className="gap-1.5 bg-pink-900 text-white hover:bg-pink-950"
-        >
-          <Plus className="h-4 w-4" />
-          {t("crm.deals.new")}
-        </Button>
-      }
     >
       {loading ? (
         <div className="flex justify-center py-20">
@@ -136,117 +108,80 @@ export default function CrmPipelinePage() {
         </div>
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-2">
-          {CRM_DEAL_STAGES.map((stage) => {
-            const deals = columns[stage] || [];
-            const total = deals.reduce((sum, d) => sum + Number(d.value || 0), 0);
+          {CRM_LEAD_STAGES.map((stage) => {
+            const cards = columns[stage] || [];
             return (
               <div
                 key={stage}
-                className="w-[280px] shrink-0 rounded-md border border-brand-champagne/20 bg-[#f7f5f2]/70 dark:border-white/10 dark:bg-[#1b1917]"
+                className="w-[260px] shrink-0 rounded-md border border-brand-champagne/20 bg-[#f7f5f2]/70 dark:border-white/10 dark:bg-[#1b1917]"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (draggingId) void move(draggingId, stage);
+                  setDraggingId(null);
+                }}
               >
                 <div className="border-b border-brand-champagne/15 px-3 py-3 dark:border-white/10">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#211f1c] dark:text-white">
-                    {t(`crm.dealStages.${stage}` as any)}
+                    {t(`crm.leadStages.${stage}` as any)}
                   </p>
                   <p className="mt-0.5 text-[11px] text-brand-champagne">
-                    {deals.length} · {formatCrmMoney(total)}
+                    {cards.length}
                   </p>
                 </div>
-                <div className="space-y-2 p-2">
-                  {deals.map((deal) => (
-                    <CrmCard key={deal.id} className="p-3 shadow-sm">
-                      <p className="text-sm font-medium text-[#211f1c] dark:text-white">
-                        {deal.title}
-                      </p>
-                      <p className="mt-1 text-xs text-brand-champagne">
-                        {formatCrmMoney(deal.value, deal.currency)}
-                      </p>
-                      {(deal.company || deal.contact) && (
-                        <p className="mt-1 text-[11px] text-brand-champagne">
-                          {deal.company?.name ||
-                            (deal.contact ? contactDisplayName(deal.contact) : "")}
-                        </p>
+                <div className="space-y-2 p-2 min-h-[120px]">
+                  {cards.map((person) => (
+                    <div
+                      key={person.id}
+                      draggable
+                      onDragStart={() => setDraggingId(person.id)}
+                      onDragEnd={() => setDraggingId(null)}
+                      className={cn(
+                        "cursor-grab active:cursor-grabbing",
+                        draggingId === person.id && "opacity-60"
                       )}
-                      <select
-                        value={deal.stage}
-                        onChange={(e) => void move(deal.id, e.target.value)}
-                        className={cn(
-                          "mt-2 w-full rounded border border-brand-champagne/20 bg-white px-2 py-1 text-[11px] dark:border-white/10 dark:bg-[#211f1c]"
-                        )}
-                      >
-                        {CRM_DEAL_STAGES.map((s) => (
-                          <option key={s} value={s}>
-                            {t(`crm.dealStages.${s}` as any)}
-                          </option>
-                        ))}
-                      </select>
-                    </CrmCard>
+                    >
+                      <CrmCard className="p-3 shadow-sm">
+                        <Link
+                          href={`/admin/crm/people/${person.id}`}
+                          className="text-sm font-medium text-[#211f1c] hover:text-pink-900 dark:text-white"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {person.fullName}
+                        </Link>
+                        <p className="mt-1 text-[11px] text-brand-champagne line-clamp-1">
+                          {[person.companyName, person.city, person.email]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          <CrmBadge tone="accent">
+                            {t(`crm.clientTypes.${person.clientType}` as any)}
+                          </CrmBadge>
+                        </div>
+                        <select
+                          value={person.leadStage || stage}
+                          onChange={(e) => void move(person.id, e.target.value)}
+                          className="mt-2 w-full rounded border border-brand-champagne/20 bg-white px-2 py-1 text-[11px] dark:border-white/10 dark:bg-[#211f1c]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {CRM_LEAD_STAGES.map((s) => (
+                            <option key={s} value={s}>
+                              {t(`crm.leadStages.${s}` as any)}
+                            </option>
+                          ))}
+                        </select>
+                      </CrmCard>
+                    </div>
                   ))}
-                  {!deals.length && (
+                  {!cards.length && (
                     <p className="px-2 py-6 text-center text-[11px] text-brand-champagne">
-                      {t("crm.deals.emptyColumn")}
+                      {t("crm.pipeline.emptyColumn")}
                     </p>
                   )}
                 </div>
               </div>
             );
           })}
-        </div>
-      )}
-
-      {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-md border border-brand-champagne/25 bg-white p-5 shadow-xl dark:border-white/10 dark:bg-[#211f1c]">
-            <h2 className="text-base font-semibold">{t("crm.deals.new")}</h2>
-            <div className="mt-4 space-y-3">
-              <Input
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder={t("crm.fields.title")}
-              />
-              <Input
-                type="number"
-                value={form.value}
-                onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
-                placeholder={t("crm.fields.value")}
-              />
-              <select
-                value={form.stage}
-                onChange={(e) => setForm((f) => ({ ...f, stage: e.target.value }))}
-                className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#211f1c]"
-              >
-                {CRM_DEAL_STAGES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`crm.dealStages.${s}` as any)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={form.companyId}
-                onChange={(e) => setForm((f) => ({ ...f, companyId: e.target.value }))}
-                className="w-full rounded-md border border-brand-champagne/25 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#211f1c]"
-              >
-                <option value="">{t("crm.filters.noCompany")}</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowCreate(false)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                onClick={() => void create()}
-                disabled={saving || !form.title.trim()}
-                className="bg-pink-900 text-white hover:bg-pink-950"
-              >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.save")}
-              </Button>
-            </div>
-          </div>
         </div>
       )}
     </CrmShell>

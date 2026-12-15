@@ -322,16 +322,15 @@ export function ProductCard({
               });
               return;
             }
-            if (!session) {
-              router.push(`/login?callbackUrl=${encodeURIComponent(href)}`);
-              return;
-            }
             setIsAdding(true);
             try {
               const result = await addItemDetailed(id, 1);
               if (result === "ok" || result === "partial") {
                 window.dispatchEvent(new CustomEvent("openCartDrawer"));
                 toast(t("cart.addedToCart"), "success", 2500);
+              } else if (result === "unauthenticated") {
+                // Pro / cert-required product — keep existing login gate
+                router.push(`/login?callbackUrl=${encodeURIComponent(href)}`);
               } else if (result === "blocked") {
                 toast(t("cart.addFailedRetry"), "error");
               }

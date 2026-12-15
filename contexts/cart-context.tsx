@@ -78,17 +78,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const cartFetchGenerationRef = useRef(0);
 
   const fetchCart = async () => {
-    if (!session) {
-      setItems([]);
-      setTrainingItems([]);
-      setIsLoading(false);
-      return;
-    }
-
     const generation = ++cartFetchGenerationRef.current;
 
     try {
-      const res = await fetch("/api/cart");
+      // Guests and logged-in users both use /api/cart (cookie or session).
+      const res = await fetch("/api/cart", { credentials: "same-origin" });
       if (generation !== cartFetchGenerationRef.current) {
         return;
       }
@@ -97,6 +91,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         setItems(data.items || []);
         setTrainingItems(data.trainingItems || []);
+      } else if (!session) {
+        setItems([]);
+        setTrainingItems([]);
       }
     } catch (error) {
       console.error("Failed to fetch cart:", error);
@@ -109,22 +106,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     fetchCart();
-  }, [session?.user?.id]); // Only refetch when user ID changes, not on every session update
+  }, [session?.user?.id]); // Refetch on login/logout (guest merge happens server-side)
 
   const addItemDetailed = async (
     productId: string,
     quantity: number
   ): Promise<CartAddResult | "unauthenticated"> => {
-    if (!session) {
-      return "unauthenticated";
-    }
-
     try {
       const res = await fetch("/api/cart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ productId, quantity }),
       });
+
+      if (res.status === 403) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.requiresLogin || data?.code === "CERTIFICATION_REQUIRED") {
+          return "unauthenticated";
+        }
+      }
 
       const partialLabel = t("stock.partialAdded");
       const result = await parseCartStockResponse(res, partialLabel, t);

@@ -152,12 +152,38 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions)
+    const body = await req.json()
 
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    let actorUserId = session?.user?.id as string | undefined
+    let clearGuestCookie = false
+    const { clearGuestCartCookieHeader } = await import("@/lib/guest-checkout")
+
+    if (!actorUserId) {
+      const { resolveGuestCheckoutActor } = await import(
+        "@/lib/guest-checkout"
+      )
+      const guest = await resolveGuestCheckoutActor(body)
+      if (!guest.ok) {
+        return NextResponse.json(
+          { error: guest.error, code: guest.code },
+          { status: guest.status }
+        )
+      }
+      actorUserId = guest.userId
+      clearGuestCookie = true
     }
 
-    const body = await req.json()
+    const respond = (data: unknown, init?: number | ResponseInit) => {
+      const res =
+        typeof init === "number"
+          ? NextResponse.json(data, { status: init })
+          : NextResponse.json(data, init)
+      if (clearGuestCookie) {
+        res.headers.append("Set-Cookie", clearGuestCartCookieHeader())
+      }
+      return res
+    }
+
     const {
       shippingAddress,
       postalCode: postalCodeFromBody,
@@ -181,20 +207,20 @@ export async function POST(req: Request) {
 
     if (typeof paymentIntentId === "string" && paymentIntentId.trim()) {
       const existing = await db.order.findFirst({
-        where: { paymentIntentId: paymentIntentId.trim(), userId: session.user.id },
+        where: { paymentIntentId: paymentIntentId.trim(), userId: actorUserId },
         include: {
           items: { include: { product: true } },
           trainingItems: { include: { program: true, session: true } },
         },
       })
       if (existing) {
-        return NextResponse.json(existing)
+        return respond(existing)
       }
     }
 
     // Get user info to check if email is banned
     const user = await db.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: actorUserId },
       select: { email: true, name: true },
     })
 
@@ -217,14 +243,14 @@ export async function POST(req: Request) {
 
     // Get user's cart
     const cart = await db.cart.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: actorUserId },
       include: cartWithTrainingInclude,
     })
 
     if (!cart || isCartEmpty(cart)) {
       if (typeof paymentIntentId === "string" && paymentIntentId.trim()) {
         const existing = await db.order.findFirst({
-          where: { paymentIntentId: paymentIntentId.trim(), userId: session.user.id },
+          where: { paymentIntentId: paymentIntentId.trim(), userId: actorUserId },
           include: {
             items: { include: { product: true } },
             trainingItems: { include: { program: true, session: true } },
@@ -241,8 +267,8 @@ export async function POST(req: Request) {
     }
 
     if (cart.items.length > 0) {
-      await clampCartItemsToStock(session.user.id)
-      const stockError = await validateCartStock(session.user.id)
+      await clampCartItemsToStock(actorUserId)
+      const stockError = await validateCartStock(actorUserId)
       if (stockError) {
         return NextResponse.json(
           {
@@ -260,7 +286,7 @@ export async function POST(req: Request) {
     }
 
     const cartAfterClamp = await db.cart.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: actorUserId },
       include: cartWithTrainingInclude,
     })
     if (!cartAfterClamp || isCartEmpty(cartAfterClamp)) {
@@ -268,7 +294,7 @@ export async function POST(req: Request) {
     }
 
     for (const item of cartAfterClamp.items) {
-      const accessCheck = await canUserPurchaseProduct(session.user.id, item.productId)
+      const accessCheck = await canUserPurchaseProduct(actorUserId, item.productId)
       if (!accessCheck.canPurchase) {
         return NextResponse.json(
           {
@@ -490,7 +516,7 @@ export async function POST(req: Request) {
     const total = baseBeforeFee + paymentFeeAmount
 
     // Check for affiliate referral
-    const referral = await getReferralByUserId(session.user.id)
+    const referral = await getReferralByUserId(actorUserId)
     let affiliateReferralId: string | null = null
 
     if (referral) {
@@ -533,7 +559,7 @@ export async function POST(req: Request) {
     try {
       order = await db.order.create({
       data: {
-        userId: session.user.id,
+        userId: actorUserId,
         total,
         status: orderStatus,
         shippingAddress: shippingAddress || null,
@@ -590,7 +616,7 @@ export async function POST(req: Request) {
         paymentIntentId.trim()
       ) {
         const existing = await db.order.findFirst({
-          where: { paymentIntentId: paymentIntentId.trim(), userId: session.user.id },
+          where: { paymentIntentId: paymentIntentId.trim(), userId: actorUserId },
           include: {
             items: { include: { product: true } },
             trainingItems: { include: { program: true, session: true } },
@@ -603,7 +629,7 @@ export async function POST(req: Request) {
       throw error
     }
 
-    await saveCheckoutDetailsToUser(session.user.id, {
+    await saveCheckoutDetailsToUser(actorUserId, {
       structured:
         shippingStructured && typeof shippingStructured === "object"
           ? shippingStructured
@@ -621,6 +647,11 @@ export async function POST(req: Request) {
         sourceId: order.id,
         vars: { id: order.id.slice(-8).toUpperCase() },
       })
+    )
+
+    // CRM commercial sync (non-fatal; never affects checkout)
+    void import("@/lib/crm/person").then(({ syncCrmPersonAfterOrder }) =>
+      syncCrmPersonAfterOrder(actorUserId, order.id)
     )
 
     // Stock: reserve for all paid/offline orders (restore on cancel/expiry for unpaid).
@@ -699,7 +730,7 @@ export async function POST(req: Request) {
         const ownPurchasePoints = await calculatePoints("OWN_PURCHASE", Number(total))
         if (ownPurchasePoints > 0) {
           await awardPoints(
-            session.user.id,
+            actorUserId,
             ownPurchasePoints,
             "AFFILIATE_PURCHASE",
             order.id,
@@ -728,7 +759,7 @@ export async function POST(req: Request) {
           linkUrl: `/admin/orders/${order.id}`,
           metadata: {
             orderId: order.id,
-            userId: session.user.id,
+            userId: actorUserId,
             total: total.toString(),
             totalFormatted: formatPrice(total),
             customerName: user?.name || null,
@@ -760,7 +791,7 @@ export async function POST(req: Request) {
       console.error("Failed to send order email:", emailError)
     }
 
-    return NextResponse.json(order, { status: 201 })
+    return respond(order, { status: 201 })
   } catch (error) {
     console.error("Failed to create order:", error)
     return NextResponse.json(

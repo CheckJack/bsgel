@@ -5,7 +5,6 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { useCart } from "@/contexts/cart-context";
@@ -38,34 +37,27 @@ export default function CartPage() {
     [items]
   );
 
-  if (status === "loading") {
+  if (status === "loading" || isLoading) {
     return <div className="container mx-auto px-4 py-8 text-center">{t("cart.loadingCart")}</div>;
   }
 
-  if (!session) {
-    return (
-      <div className="container mx-auto max-w-md px-4 py-16 text-center">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f6f5f3]">
-          <ShoppingBag className="h-6 w-6 text-brand-black/60" strokeWidth={1.5} aria-hidden />
-        </span>
-        <h1 className="mt-4 text-xl font-semibold">{t("cart.title")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t("cart.signInToContinue")}</p>
-        <Link href="/login?callbackUrl=%2Fcart" className="mt-6 inline-block">
-          <Button className="h-11 bg-brand-black px-8 hover:bg-brand-black/90">{t("cart.signIn")}</Button>
-        </Link>
-      </div>
-    );
-  }
-
-  if (isLoading) {
-    return <div className="container mx-auto px-4 py-8 text-center">{t("cart.loadingCart")}</div>;
-  }
-
+  // Guests can view/edit a retail cart; empty guest cart still shows the empty state
+  // (optional soft sign-in is available from the header).
   if (isEmpty) {
     return (
       <div className="container mx-auto px-4 py-6 sm:px-6 sm:py-8">
         <h1 className="text-2xl font-bold sm:text-3xl md:text-4xl">{t("cart.title")}</h1>
         <CartEmptyState products={featured} />
+        {!session ? (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            <Link
+              href="/login?callbackUrl=%2Fcart"
+              className="underline underline-offset-4 hover:text-brand-black"
+            >
+              {t("cart.signIn")}
+            </Link>
+          </p>
+        ) : null}
       </div>
     );
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { CrmShell } from "@/components/admin/crm/crm-shell";
 import {
@@ -12,18 +13,15 @@ import { useLanguage } from "@/contexts/language-context";
 
 export default function CrmReportsPage() {
   const { t } = useLanguage();
-  const [stats, setStats] = useState<any>(null);
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/admin/crm/stats");
-        if (res.ok) {
-          const data = await res.json();
-          if (!cancelled) setStats(data);
-        }
+        const res = await fetch("/api/admin/crm/reports");
+        if (res.ok && !cancelled) setData(await res.json());
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -43,82 +41,129 @@ export default function CrmReportsPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <CrmStat
-              label={t("crm.stats.companies")}
-              value={stats?.counts?.companies ?? 0}
+              label={t("crm.reports.newThisMonth")}
+              value={data?.newThisMonth ?? 0}
+              hint={`${t("crm.reports.prevMonth")}: ${data?.newPrevMonth ?? 0}`}
             />
             <CrmStat
-              label={t("crm.stats.contacts")}
-              value={stats?.counts?.contacts ?? 0}
+              label={t("crm.reports.conversionRate")}
+              value={`${data?.conversionRate ?? 0}%`}
+              hint={`${data?.convertedLeads ?? 0} / ${data?.totalLeadsEver ?? 0}`}
             />
             <CrmStat
-              label={t("crm.stats.leads")}
-              value={stats?.counts?.leads ?? 0}
+              label={t("crm.reports.avgDaysToFirstOrder")}
+              value={
+                data?.avgDaysToFirstOrder != null
+                  ? String(data.avgDaysToFirstOrder)
+                  : "—"
+              }
             />
             <CrmStat
-              label={t("crm.stats.deals")}
-              value={stats?.counts?.deals ?? 0}
+              label={t("crm.reports.followUpsOpen")}
+              value={data?.followUps?.open ?? 0}
+              hint={`${t("crm.reports.followUpsDone")}: ${data?.followUps?.done ?? 0}`}
             />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <CrmCard className="p-4">
-              <h2 className="text-sm font-semibold text-[#211f1c] dark:text-white">
-                {t("crm.reports.pipelineByStage")}
+              <h2 className="text-sm font-semibold">
+                {t("crm.reports.byClientType")}
               </h2>
-              <ul className="mt-3 space-y-2">
-                {(stats?.dealsByStage || []).map((row: any) => (
-                  <li
-                    key={row.stage}
-                    className="flex items-center justify-between text-sm"
-                  >
+              <ul className="mt-3 space-y-2 text-sm">
+                {(data?.byClientType || []).map((row: any) => (
+                  <li key={row.clientType} className="flex justify-between">
                     <span className="text-brand-champagne">
-                      {t(`crm.dealStages.${row.stage}` as any)}
+                      {t(`crm.clientTypes.${row.clientType}` as any)}
                     </span>
-                    <span className="font-medium text-[#211f1c] dark:text-white">
-                      {row.count} · {formatCrmMoney(row.value)}
-                    </span>
+                    <span className="font-medium">{row.count}</span>
                   </li>
                 ))}
               </ul>
             </CrmCard>
 
             <CrmCard className="p-4">
-              <h2 className="text-sm font-semibold text-[#211f1c] dark:text-white">
-                {t("crm.reports.leadsByStatus")}
+              <h2 className="text-sm font-semibold">
+                {t("crm.reports.byStatus")}
               </h2>
-              <ul className="mt-3 space-y-2">
-                {(stats?.leadsByStatus || []).map((row: any) => (
-                  <li
-                    key={row.status}
-                    className="flex items-center justify-between text-sm"
-                  >
+              <ul className="mt-3 space-y-2 text-sm">
+                {(data?.byStatus || []).map((row: any) => (
+                  <li key={row.commercialStatus} className="flex justify-between">
                     <span className="text-brand-champagne">
-                      {t(`crm.leadStatuses.${row.status}` as any)}
+                      {t(`crm.commercialStatuses.${row.commercialStatus}` as any)}
                     </span>
-                    <span className="font-medium text-[#211f1c] dark:text-white">
-                      {row.count}
+                    <span className="font-medium">{row.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </CrmCard>
+
+            <CrmCard className="p-4">
+              <h2 className="text-sm font-semibold">
+                {t("crm.reports.byOrigin")}
+              </h2>
+              <ul className="mt-3 space-y-2 text-sm">
+                {(data?.byOrigin || []).length === 0 ? (
+                  <li className="text-brand-champagne text-xs">—</li>
+                ) : (
+                  (data?.byOrigin || []).map((row: any) => (
+                    <li key={row.origin} className="flex justify-between">
+                      <span className="text-brand-champagne">
+                        {t(`crm.origins.${row.origin}` as any)}
+                      </span>
+                      <span className="font-medium">{row.count}</span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </CrmCard>
+
+            <CrmCard className="p-4">
+              <h2 className="text-sm font-semibold">
+                {t("crm.reports.byDistrict")}
+              </h2>
+              <ul className="mt-3 space-y-2 text-sm">
+                {(data?.byDistrict || []).map((row: any) => (
+                  <li key={row.district || "x"} className="flex justify-between">
+                    <span className="text-brand-champagne">
+                      {row.district || "—"}
+                    </span>
+                    <span className="font-medium">{row.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </CrmCard>
+
+            <CrmCard className="p-4 lg:col-span-2">
+              <h2 className="text-sm font-semibold">
+                {t("crm.reports.topSpenders")}
+              </h2>
+              <ul className="mt-3 divide-y divide-brand-champagne/10 dark:divide-white/5">
+                {(data?.topSpenders || []).map((p: any) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between py-2 text-sm"
+                  >
+                    <div>
+                      <Link
+                        href={`/admin/crm/people/${p.id}`}
+                        className="font-medium hover:text-pink-900"
+                      >
+                        {p.fullName}
+                      </Link>
+                      <p className="text-[11px] text-brand-champagne">
+                        {t(`crm.clientTypes.${p.clientType}` as any)} ·{" "}
+                        {p.city || "—"} · {p.orderCount}{" "}
+                        {t("crm.people.orderCount").toLowerCase()}
+                      </p>
+                    </div>
+                    <span className="font-semibold">
+                      {formatCrmMoney(p.totalSpent)}
                     </span>
                   </li>
                 ))}
               </ul>
             </CrmCard>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CrmStat
-              label={t("crm.stats.openPipeline")}
-              value={formatCrmMoney(stats?.pipeline?.openValue)}
-              hint={t("crm.stats.openDeals", {
-                count: String(stats?.pipeline?.openCount ?? 0),
-              })}
-            />
-            <CrmStat
-              label={t("crm.stats.won")}
-              value={formatCrmMoney(stats?.pipeline?.wonValue)}
-              hint={t("crm.stats.wonDeals", {
-                count: String(stats?.pipeline?.wonCount ?? 0),
-              })}
-            />
           </div>
         </>
       )}

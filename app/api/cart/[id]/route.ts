@@ -4,26 +4,34 @@ import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { z } from "zod"
 import { validateQuantity } from "@/lib/stock"
+import { readGuestToken } from "@/lib/guest-cart"
 
 const updateCartItemSchema = z.object({
   quantity: z.number().int().positive(),
 })
+
+async function assertCartItemAccess(cartItem: {
+  cart: { userId: string | null; guestToken: string | null }
+}) {
+  const session = await getServerSession(authOptions)
+  if (session?.user?.id && cartItem.cart.userId === session.user.id) {
+    return { ok: true as const, guest: false }
+  }
+  const guestToken = await readGuestToken()
+  if (guestToken && cartItem.cart.guestToken === guestToken) {
+    return { ok: true as const, guest: true }
+  }
+  return { ok: false as const }
+}
 
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     const { id } = await params
     const body = await req.json()
-    
-    // Validate input
+
     const validationResult = updateCartItemSchema.safeParse(body)
     if (!validationResult.success) {
       return NextResponse.json(
@@ -34,7 +42,6 @@ export async function PATCH(
 
     const { quantity } = validationResult.data
 
-    // Verify cart item belongs to the user
     const cartItem = await db.cartItem.findUnique({
       where: { id },
       include: { cart: true },
@@ -44,7 +51,12 @@ export async function PATCH(
       return NextResponse.json({ error: "Cart item not found" }, { status: 404 })
     }
 
-    if (cartItem.cart.userId !== session.user.id) {
+    const access = await assertCartItemAccess(cartItem)
+    if (!access.ok) {
+      const session = await getServerSession(authOptions)
+      if (!session?.user?.id) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      }
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -83,27 +95,17 @@ export async function PATCH(
     return NextResponse.json({ message: "Cart item updated" })
   } catch (error) {
     console.error("Failed to update cart item:", error)
-    return NextResponse.json(
-      { error: "Failed to update cart item" },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: "Failed to update cart item" }, { status: 500 })
   }
 }
 
 export async function DELETE(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     const { id } = await params
 
-    // Verify cart item belongs to the user
     const cartItem = await db.cartItem.findUnique({
       where: { id },
       include: { cart: true },
@@ -113,7 +115,12 @@ export async function DELETE(
       return NextResponse.json({ error: "Cart item not found" }, { status: 404 })
     }
 
-    if (cartItem.cart.userId !== session.user.id) {
+    const access = await assertCartItemAccess(cartItem)
+    if (!access.ok) {
+      const session = await getServerSession(authOptions)
+      if (!session?.user?.id) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      }
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -124,10 +131,6 @@ export async function DELETE(
     return NextResponse.json({ message: "Item removed from cart" })
   } catch (error) {
     console.error("Failed to remove cart item:", error)
-    return NextResponse.json(
-      { error: "Failed to remove cart item" },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: "Failed to remove cart item" }, { status: 500 })
   }
 }
-

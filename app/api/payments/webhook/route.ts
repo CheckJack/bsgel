@@ -208,6 +208,11 @@ export async function POST(req: Request) {
         })
       )
 
+      // CRM commercial sync (non-fatal; never affects payment)
+      void import("@/lib/crm/person").then(({ syncCrmPersonAfterOrder }) =>
+        syncCrmPersonAfterOrder(userId, order.id)
+      )
+
       if (cart.items.length > 0) {
         await reserveOrderStock(
           order.id,

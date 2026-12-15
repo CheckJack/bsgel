@@ -339,6 +339,15 @@ export async function restoreOrderStockIfNeeded(
 export async function clampCartItemsToStock(userId: string) {
   const cart = await db.cart.findUnique({
     where: { userId },
+    select: { id: true },
+  });
+  if (!cart) return;
+  await clampCartItemsToStockByCartId(cart.id);
+}
+
+export async function clampCartItemsToStockByCartId(cartId: string) {
+  const cart = await db.cart.findUnique({
+    where: { id: cartId },
     include: {
       items: {
         include: { product: { select: { stockQuantity: true, outOfStock: true } } },
@@ -363,6 +372,17 @@ export async function clampCartItemsToStock(userId: string) {
 export async function validateCartStock(userId: string): Promise<StockValidationResult | null> {
   const cart = await db.cart.findUnique({
     where: { userId },
+    select: { id: true },
+  });
+  if (!cart) return null;
+  return validateCartStockByCartId(cart.id);
+}
+
+export async function validateCartStockByCartId(
+  cartId: string
+): Promise<StockValidationResult | null> {
+  const cart = await db.cart.findUnique({
+    where: { id: cartId },
     include: {
       items: {
         include: { product: { select: { id: true, stockQuantity: true } } },

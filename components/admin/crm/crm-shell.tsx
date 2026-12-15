@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeftRight,
   BarChart3,
-  Building2,
+  CalendarDays,
   Contact,
   Filter,
-  History,
   KanbanSquare,
   LayoutGrid,
+  Mail,
+  PhoneCall,
+  Settings,
+  Tags,
   UserPlus,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
@@ -23,14 +25,16 @@ const APPS: Array<{
   exact?: boolean;
 }> = [
   { id: "home", href: "/admin/crm", icon: LayoutGrid, exact: true },
-  { id: "companies", href: "/admin/crm/companies", icon: Building2 },
-  { id: "contacts", href: "/admin/crm/contacts", icon: Contact },
+  { id: "people", href: "/admin/crm/people", icon: Contact },
   { id: "leads", href: "/admin/crm/leads", icon: UserPlus },
   { id: "pipeline", href: "/admin/crm/pipeline", icon: KanbanSquare },
-  { id: "activity", href: "/admin/crm/activity", icon: History },
+  { id: "followUps", href: "/admin/crm/follow-ups", icon: PhoneCall },
+  { id: "calendar", href: "/admin/crm/calendar", icon: CalendarDays },
   { id: "segments", href: "/admin/crm/segments", icon: Filter },
-  { id: "importExport", href: "/admin/crm/import-export", icon: ArrowLeftRight },
+  { id: "campaigns", href: "/admin/crm/campaigns", icon: Mail },
+  { id: "tags", href: "/admin/crm/tags", icon: Tags },
   { id: "reports", href: "/admin/crm/reports", icon: BarChart3 },
+  { id: "settings", href: "/admin/crm/settings", icon: Settings },
 ];
 
 export function CrmShell({
@@ -81,7 +85,7 @@ export function CrmShell({
               key={app.id}
               href={app.href}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded px-3 py-2 text-xs font-medium transition",
+                "flex shrink-0 items-center gap-1.5 rounded px-3 py-2 text-xs font-medium transition",
                 active
                   ? "bg-pink-900 text-white"
                   : "text-brand-champagne hover:bg-[#f7f5f2] hover:text-[#211f1c] dark:hover:bg-white/5 dark:hover:text-white"

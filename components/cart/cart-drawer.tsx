@@ -382,22 +382,6 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {isSessionLoading || isLoading ? (
                 <p className="py-8 text-center text-sm text-gray-500">{t("cart.loadingCart")}</p>
-              ) : !session ? (
-                <div className="py-10 text-center">
-                  <p className="mx-auto mb-5 max-w-xs text-sm text-muted-foreground">
-                    {t("cart.signInToContinue")}
-                  </p>
-                  <Link
-                    href={`/login?callbackUrl=${encodeURIComponent(
-                      typeof window !== "undefined" ? window.location.pathname : "/"
-                    )}`}
-                    onClick={onClose}
-                  >
-                    <Button className="h-11 bg-brand-black px-8 hover:bg-brand-black/90">
-                      {t("cart.signIn")}
-                    </Button>
-                  </Link>
-                </div>
               ) : isCartReady && itemCount === 0 ? (
                 <CartEmptyState
                   compact
@@ -553,7 +537,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               )}
             </div>
 
-            {isCartReady && session && itemCount > 0 && (
+            {isCartReady && itemCount > 0 && (session || trainingItems.length === 0) && (
               <div className="shrink-0 border-t border-gray-200 bg-white px-5 py-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-sm font-medium text-brand-black">{t("cart.subtotal")}</span>
@@ -565,6 +549,10 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     className="h-11 w-full bg-brand-black hover:bg-brand-black/90"
                     onClick={() => {
                       onClose();
+                      if (!session && trainingItems.length > 0) {
+                        router.push("/login?callbackUrl=/checkout");
+                        return;
+                      }
                       router.push("/checkout");
                     }}
                   >

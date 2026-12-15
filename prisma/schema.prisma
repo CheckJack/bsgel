@@ -74,6 +74,18 @@ model User {
   crmDealsOwned     CrmDeal[]           @relation("CrmDealOwner")
   crmActivitiesCreated CrmActivity[]    @relation("CrmActivityCreator")
   crmSegmentsCreated CrmSegment[]       @relation("CrmSegmentCreator")
+  crmPersonLinked   CrmPerson?          @relation("CrmPersonUser")
+  crmPeopleOwned    CrmPerson[]         @relation("CrmPersonOwner")
+  crmFollowUpsAssigned CrmFollowUp[]    @relation("CrmFollowUpAssignee")
+  crmFollowUpsCreated  CrmFollowUp[]    @relation("CrmFollowUpCreator")
+  crmPersonNotesCreated CrmPersonNote[] @relation("CrmPersonNoteCreator")
+  crmPersonEventsCreated CrmPersonEvent[] @relation("CrmPersonEventCreator")
+  crmCampaignsCreated CrmCampaign[]      @relation("CrmCampaignCreator")
+  crmCustomFieldsCreated CrmCustomFieldDef[] @relation("CrmCustomFieldCreator")
+  crmAttachmentsUploaded CrmPersonAttachment[] @relation("CrmAttachmentUploader")
+  crmComplaintsAssigned CrmComplaint[]   @relation("CrmComplaintAssignee")
+  crmComplaintsCreated  CrmComplaint[]   @relation("CrmComplaintCreator")
+  crmAuditLogs          CrmAuditLog[]    @relation("CrmAuditActor")
   affiliate          Affiliate?
   affiliateReferral  AffiliateReferral?  @relation("ReferredUser")
   cart               Cart?
@@ -227,11 +239,14 @@ model ProductSubcategory {
 
 model Cart {
   id                     String             @id @default(cuid())
-  userId                 String             @unique
+  /// Logged-in owner. Null for guest carts (see guestToken).
+  userId                 String?            @unique
+  /// Anonymous cart cookie token. Null for logged-in carts.
+  guestToken             String?            @unique
   lastAbandonmentEmailAt DateTime?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
-  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                   User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   items                  CartItem[]
   trainingItems          CartTrainingItem[]
 }
@@ -1786,6 +1801,7 @@ enum CrmSegmentEntity {
   CONTACT
   LEAD
   DEAL
+  PERSON
 }
 
 model CrmCompany {
@@ -1945,11 +1961,14 @@ model CrmTag {
   id        String           @id @default(cuid())
   name      String           @unique
   color     String           @default("#857D71")
+  group     CrmTagGroup      @default(COMMERCIAL)
   createdAt DateTime         @default(now())
   companies CrmTagOnCompany[]
   contacts  CrmTagOnContact[]
+  people    CrmTagOnPerson[]
 
   @@index([name])
+  @@index([group])
 }
 
 model CrmTagOnCompany {
@@ -1985,10 +2004,386 @@ model CrmSegment {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   createdBy   User?            @relation("CrmSegmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  campaigns   CrmCampaign[]
 
   @@index([entityType])
   @@index([createdById])
   @@index([updatedAt])
+}
+
+// ─── CRM commercial (person-centric) ─────────────────────────────────────────
+
+enum CrmClientType {
+  FINAL
+  PROFESSIONAL
+}
+
+enum CrmCommercialStatus {
+  POTENTIAL
+  NURTURING
+  ACTIVE
+  INACTIVE
+  VIP
+  LOST
+}
+
+enum CrmLeadStage {
+  NEW_LEAD
+  NOT_CONTACTED
+  FIRST_CONTACT
+  INTEREST_SHOWN
+  CATALOGUE_SENT
+  PRICE_LIST_SENT
+  NEGOTIATING
+  AWAITING_DECISION
+  FIRST_ORDER
+  LOST
+}
+
+enum CrmPersonOrigin {
+  ONLINE_SHOP
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  GOOGLE
+  FAIR_EVENT
+  TRAINING
+  REFERRAL
+  DIRECT
+  OTHER
+}
+
+enum CrmCommercialPotential {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum CrmTagGroup {
+  GEO
+  PROFESSION
+  INTEREST
+  COMMERCIAL
+  RELATIONSHIP
+}
+
+enum CrmFollowUpType {
+  CALL
+  EMAIL
+  WHATSAPP
+  SEND_CATALOGUE
+  SEND_PRICE_LIST
+  SEND_SAMPLES
+  PRESENT_NEW_PRODUCTS
+  PRESENT_NEWS
+  PRESENT_TRAINING
+  FOLLOW_ORDER
+  FOLLOW_COMPLAINT
+  RECOVER_CLIENT
+  OTHER
+}
+
+enum CrmFollowUpStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  POSTPONED
+  CANCELLED
+  AWAITING_REPLY
+}
+
+enum CrmFollowUpPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum CrmPersonEventType {
+  NOTE
+  FOLLOW_UP_CREATED
+  FOLLOW_UP_DONE
+  STAGE_CHANGED
+  STATUS_CHANGED
+  ORDER
+  TAG
+  SYSTEM
+}
+
+model CrmPerson {
+  id                  String                  @id @default(cuid())
+  userId              String?                 @unique
+  fullName            String
+  companyName         String?
+  vatNumber           String?
+  email               String?
+  phone               String?
+  mobile              String?
+  address             String?                 @db.Text
+  postalCode          String?
+  city                String?
+  district            String?
+  country             String                  @default("PT")
+  birthDate           DateTime?
+  origin              CrmPersonOrigin?
+  clientType          CrmClientType           @default(FINAL)
+  commercialStatus    CrmCommercialStatus     @default(POTENTIAL)
+  leadStage           CrmLeadStage?
+  commercialPotential CrmCommercialPotential?
+  ownerId             String?
+  registeredAt        DateTime                @default(now())
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  user                User?                   @relation("CrmPersonUser", fields: [userId], references: [id], onDelete: SetNull)
+  owner               User?                   @relation("CrmPersonOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  followUps           CrmFollowUp[]
+  notes               CrmPersonNote[]
+  events              CrmPersonEvent[]
+  tags                CrmTagOnPerson[]
+  customValues        CrmCustomFieldValue[]
+  attachments         CrmPersonAttachment[]
+  complaints          CrmComplaint[]
+  auditLogs           CrmAuditLog[]
+
+  @@index([fullName])
+  @@index([email])
+  @@index([phone])
+  @@index([mobile])
+  @@index([city])
+  @@index([district])
+  @@index([clientType])
+  @@index([commercialStatus])
+  @@index([leadStage])
+  @@index([ownerId])
+  @@index([updatedAt])
+  @@index([commercialStatus, leadStage])
+}
+
+model CrmFollowUp {
+  id          String               @id @default(cuid())
+  personId    String
+  type        CrmFollowUpType      @default(OTHER)
+  scheduledAt DateTime
+  description String               @db.Text
+  priority    CrmFollowUpPriority  @default(NORMAL)
+  status      CrmFollowUpStatus    @default(TODO)
+  assigneeId  String?
+  createdById String?
+  completedAt DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  person      CrmPerson            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  assignee    User?                @relation("CrmFollowUpAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy   User?                @relation("CrmFollowUpCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([scheduledAt])
+  @@index([status])
+  @@index([priority])
+  @@index([assigneeId])
+  @@index([status, scheduledAt])
+}
+
+model CrmPersonNote {
+  id          String    @id @default(cuid())
+  personId    String
+  body        String    @db.Text
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  person      CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdBy   User?     @relation("CrmPersonNoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([createdAt])
+}
+
+model CrmPersonEvent {
+  id          String             @id @default(cuid())
+  personId    String
+  type        CrmPersonEventType @default(SYSTEM)
+  title       String?
+  body        String             @db.Text
+  meta        Json?
+  createdById String?
+  createdAt   DateTime           @default(now())
+  person      CrmPerson          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdBy   User?              @relation("CrmPersonEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model CrmTagOnPerson {
+  personId  String
+  tagId     String
+  createdAt DateTime  @default(now())
+  person    CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  tag       CrmTag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([personId, tagId])
+  @@index([tagId])
+}
+
+enum CrmCampaignStatus {
+  DRAFT
+  SENDING
+  SENT
+  FAILED
+}
+
+model CrmCampaign {
+  id           String            @id @default(cuid())
+  name         String
+  subject      String
+  bodyHtml     String            @db.Text
+  segmentId    String?
+  status       CrmCampaignStatus @default(DRAFT)
+  sentAt       DateTime?
+  sentCount    Int               @default(0)
+  skippedCount Int               @default(0)
+  failedCount  Int               @default(0)
+  createdById  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  segment      CrmSegment?       @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  createdBy    User?             @relation("CrmCampaignCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([segmentId])
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+enum CrmCustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  SELECT
+}
+
+model CrmCustomFieldDef {
+  id          String             @id @default(cuid())
+  key         String             @unique
+  label       String
+  fieldType   CrmCustomFieldType @default(TEXT)
+  /// For SELECT: JSON string array of options.
+  options     Json?
+  required    Boolean            @default(false)
+  sortOrder   Int                @default(0)
+  createdById String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  createdBy   User?              @relation("CrmCustomFieldCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  values      CrmCustomFieldValue[]
+
+  @@index([sortOrder])
+}
+
+model CrmCustomFieldValue {
+  id        String            @id @default(cuid())
+  personId  String
+  fieldId   String
+  value     String            @db.Text
+  updatedAt DateTime          @updatedAt
+  createdAt DateTime          @default(now())
+  person    CrmPerson         @relation(fields: [personId], references: [id], onDelete: Cascade)
+  field     CrmCustomFieldDef @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, fieldId])
+  @@index([fieldId])
+}
+
+model CrmPersonAttachment {
+  id           String    @id @default(cuid())
+  personId     String
+  fileName     String
+  url          String
+  mimeType     String?
+  sizeBytes    Int?
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+  person       CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  uploadedBy   User?     @relation("CrmAttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([createdAt])
+}
+
+enum CrmComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum CrmComplaintType {
+  COMPLAINT
+  ORDER_ISSUE
+  DAMAGED_PRODUCT
+  TECHNICAL
+  EXCHANGE_RETURN
+  OTHER
+}
+
+model CrmComplaint {
+  id          String             @id @default(cuid())
+  personId    String
+  type        CrmComplaintType   @default(COMPLAINT)
+  status      CrmComplaintStatus @default(OPEN)
+  subject     String
+  description String             @db.Text
+  resolution  String?            @db.Text
+  assigneeId  String?
+  createdById String?
+  openedAt    DateTime           @default(now())
+  resolvedAt  DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  person      CrmPerson          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  assignee    User?              @relation("CrmComplaintAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy   User?              @relation("CrmComplaintCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([status])
+  @@index([type])
+  @@index([openedAt])
+  @@index([assigneeId])
+}
+
+model CrmAuditLog {
+  id         String    @id @default(cuid())
+  personId   String?
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  before     Json?
+  after      Json?
+  createdAt  DateTime  @default(now())
+  person     CrmPerson? @relation(fields: [personId], references: [id], onDelete: SetNull)
+  actor      User?      @relation("CrmAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([personId])
+  @@index([actorId])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+/// Singleton-ish CRM automation thresholds (one row expected).
+model CrmAutomationSettings {
+  id                    String   @id @default("default")
+  vipMinOrders          Int      @default(5)
+  vipMinTotalSpent      Decimal  @default(500) @db.Decimal(12, 2)
+  inactiveAfterDays     Int      @default(180)
+  recoveryFollowUpDays  Int      @default(7)
+  /// JSON map categorySlug → tagName for auto-tag on purchase.
+  categoryTagRules      Json     @default("{}")
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
 }
 
 // ─── Team calendar ───────────────────────────────────────────────────────────

@@ -484,21 +484,23 @@ function CheckoutForm() {
         ? safePostal
         : formatPortugalPostalCode(billingPostalCode) || billingPostalCode.trim();
       const fullName = `${shippingAddress.firstName} ${shippingAddress.lastName}`.trim();
-      try {
-        await fetch("/api/users/profile", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: fullName || undefined,
-            phone: shippingAddress.phone,
-            shippingAddress: addressJson,
-            billingNif: nifTrim,
-            billingAddress: billingTrim,
-            billingPostalCode: billingPostalTrim,
-          }),
-        });
-      } catch (error) {
-        console.error("Failed to save address to profile:", error);
+      if (session?.user?.id) {
+        try {
+          await fetch("/api/users/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: fullName || undefined,
+              phone: shippingAddress.phone,
+              shippingAddress: addressJson,
+              billingNif: nifTrim,
+              billingAddress: billingTrim,
+              billingPostalCode: billingPostalTrim,
+            }),
+          });
+        } catch (error) {
+          console.error("Failed to save address to profile:", error);
+        }
       }
 
       const orderBodyBase = {
@@ -531,8 +533,12 @@ function CheckoutForm() {
         }
         const order = await orderRes.json();
         await clearCart();
-            storeCartCoupon(null);
-        router.push(`/orders/${order.id}`);
+        storeCartCoupon(null);
+        if (session?.user?.id) {
+          router.push(`/orders/${order.id}`);
+        } else {
+          router.push(`/checkout/success?orderId=${encodeURIComponent(order.id)}`);
+        }
         return;
       }
 
@@ -626,8 +632,12 @@ function CheckoutForm() {
         if (orderRes.ok) {
           const order = await orderRes.json();
           await clearCart();
-            storeCartCoupon(null);
-          router.push(`/orders/${order.id}`);
+          storeCartCoupon(null);
+          if (session?.user?.id) {
+            router.push(`/orders/${order.id}`);
+          } else {
+            router.push(`/checkout/success?orderId=${encodeURIComponent(order.id)}`);
+          }
         } else {
           const lookup = await fetch(
             `/api/orders/lookup-by-payment-intent?payment_intent=${encodeURIComponent(paymentIntent.id)}`
@@ -636,7 +646,11 @@ function CheckoutForm() {
           if (existing?.id) {
             await clearCart();
             storeCartCoupon(null);
-            router.push(`/orders/${existing.id}`);
+            if (session?.user?.id) {
+              router.push(`/orders/${existing.id}`);
+            } else {
+              router.push(`/checkout/success?orderId=${encodeURIComponent(existing.id)}`);
+            }
             return;
           }
           const ed = await orderRes.json().catch(() => ({} as { error?: string }));
@@ -1239,21 +1253,27 @@ function CheckoutForm() {
 export default function CheckoutPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { isLoading } = useCart();
+  const { items, trainingItems, isLoading } = useCart();
+  const { t, language } = useLanguage();
+
+  // Guests may checkout only with product carts (no training). Pro carts still require login.
+  const guestCheckoutAllowed =
+    status === "unauthenticated" &&
+    items.length > 0 &&
+    trainingItems.length === 0;
 
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/login");
-    }
-  }, [status, router]);
-
-  const { t, language } = useLanguage();
+    if (status !== "unauthenticated") return;
+    if (isLoading) return;
+    if (guestCheckoutAllowed) return;
+    router.push("/login");
+  }, [status, router, isLoading, guestCheckoutAllowed]);
 
   if (status === "loading" || isLoading) {
     return <div className="container mx-auto px-4 py-8 text-center">{t("checkout.loading")}</div>;
   }
 
-  if (!session) {
+  if (!session && !guestCheckoutAllowed) {
     return null;
   }
 
@@ -1262,6 +1282,13 @@ export default function CheckoutPage() {
       <h1 className="mb-4 text-xl font-bold sm:mb-6 sm:text-2xl md:mb-8 md:text-3xl lg:text-4xl">
         {t("checkout.title")}
       </h1>
+      {!session ? (
+        <p className="mb-4 text-sm text-brand-black/70">
+          {language === "en"
+            ? "Checking out as a guest. Professional / certification products still require sign-in."
+            : "A finalizar como convidado. Produtos profissionais / com certificação continuam a exigir início de sessão."}
+        </p>
+      ) : null}
       <Elements
         stripe={getStripe()}
         options={{ locale: language === "en" ? "en" : "pt" }}

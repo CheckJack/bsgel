@@ -252,11 +252,12 @@ export function ProductDetailClient({
     requiresCertification && (eligibility.status === "blocked" || eligibility.status === "pending");
 
   const addToCart = async () => {
-    if (!session) {
+    // Guests may add retail (no-cert) products; API returns CERTIFICATION_REQUIRED for pro.
+    if (!product || purchaseBlocked) return;
+    if (requiresCertification && !session) {
       router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       return;
     }
-    if (!product || purchaseBlocked) return;
     if (product.outOfStock) {
       dispatchStockToast({
         error: "OUT_OF_STOCK",
@@ -270,6 +271,8 @@ export function ProductDetailClient({
       const result = await addItemDetailed(product.id, quantity);
       if (result === "ok" || result === "partial") {
         window.dispatchEvent(new CustomEvent("openCartDrawer"));
+      } else if (result === "unauthenticated") {
+        router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       } else if (result === "blocked") {
         toast(t("cart.addFailedRetry"), "error");
       }
@@ -281,11 +284,11 @@ export function ProductDetailClient({
   };
 
   const handleBuyNow = async () => {
-    if (!session) {
+    if (!product || purchaseBlocked) return;
+    if (requiresCertification && !session) {
       router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
       return;
     }
-    if (!product || purchaseBlocked) return;
     if (product.outOfStock) {
       dispatchStockToast({
         error: "OUT_OF_STOCK",
@@ -298,7 +301,9 @@ export function ProductDetailClient({
     try {
       const result = await addItemDetailed(product.id, quantity);
       if (result === "ok" || result === "partial") router.push("/checkout");
-      else if (result === "blocked") toast(t("cart.addFailedRetry"), "error");
+      else if (result === "unauthenticated") {
+        router.push(`/login?callbackUrl=${encodeURIComponent(storePath)}`);
+      } else if (result === "blocked") toast(t("cart.addFailedRetry"), "error");
     } catch (error) {
       console.error("Failed to buy now:", error);
     } finally {

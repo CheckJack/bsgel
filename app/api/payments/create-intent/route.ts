@@ -19,12 +19,36 @@ import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price"
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions)
+    const body = await req.json()
 
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    let actorUserId = session?.user?.id as string | undefined
+    let clearGuestCookie = false
+    const { clearGuestCartCookieHeader } = await import("@/lib/guest-checkout")
+
+    if (!actorUserId) {
+      const { resolveGuestCheckoutActor } = await import("@/lib/guest-checkout")
+      const guest = await resolveGuestCheckoutActor(body)
+      if (!guest.ok) {
+        return NextResponse.json(
+          { error: guest.error, code: guest.code },
+          { status: guest.status }
+        )
+      }
+      actorUserId = guest.userId
+      clearGuestCookie = true
     }
 
-    const body = await req.json()
+    const respond = (data: unknown, init?: number | ResponseInit) => {
+      const res =
+        typeof init === "number"
+          ? NextResponse.json(data, { status: init })
+          : NextResponse.json(data, init)
+      if (clearGuestCookie) {
+        res.headers.append("Set-Cookie", clearGuestCartCookieHeader())
+      }
+      return res
+    }
+
     const {
       shippingAddress,
       postalCode,
@@ -72,7 +96,7 @@ export async function POST(req: Request) {
 
     // Get user info to check if email is banned
     const user = await db.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: actorUserId },
       select: { email: true },
     })
 
@@ -95,7 +119,7 @@ export async function POST(req: Request) {
 
     // Get user's cart
     const cart = await db.cart.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: actorUserId },
       include: cartWithTrainingInclude,
     })
 
@@ -107,8 +131,8 @@ export async function POST(req: Request) {
     }
 
     if (cart.items.length > 0) {
-      await clampCartItemsToStock(session.user.id)
-      const stockError = await validateCartStock(session.user.id)
+      await clampCartItemsToStock(actorUserId)
+      const stockError = await validateCartStock(actorUserId)
       if (stockError) {
         return NextResponse.json(
           {
@@ -121,7 +145,7 @@ export async function POST(req: Request) {
       }
 
       for (const item of cart.items) {
-        const accessCheck = await canUserPurchaseProduct(session.user.id, item.productId)
+        const accessCheck = await canUserPurchaseProduct(actorUserId, item.productId)
         if (!accessCheck.canPurchase) {
           return NextResponse.json(
             {
@@ -223,7 +247,7 @@ export async function POST(req: Request) {
     const paymentFeeAmount = await resolvePaymentFee(shopPaymentMethodMeta, baseBeforeFee)
     const total = baseBeforeFee + paymentFeeAmount
 
-    await saveCheckoutDetailsToUser(session.user.id, {
+    await saveCheckoutDetailsToUser(actorUserId, {
       structured:
         shippingStructured && typeof shippingStructured === "object"
           ? shippingStructured
@@ -240,7 +264,7 @@ export async function POST(req: Request) {
       currency: "eur",
       payment_method_types: useKlarna ? ["klarna"] : ["card"],
       metadata: {
-        userId: session.user.id,
+        userId: actorUserId,
         cartId: cart.id,
         shippingAddress: shippingAddress || "",
         postalCode: portugalShipping.postalCode,
@@ -279,7 +303,7 @@ export async function POST(req: Request) {
 
     const paymentIntent = await stripe.paymentIntents.create(intentCreateParams)
 
-    return NextResponse.json({
+    return respond({
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
     })

@@ -200,6 +200,8 @@ async function runEmailCronJobs() {
   // c) Cart abandonment — idle 5+ days, with items
   const carts = await db.cart.findMany({
     where: {
+      // Guest carts have no user email — skip (abandonment emails are account-based).
+      userId: { not: null },
       updatedAt: { lte: abandonCutoff },
       OR: [
         { lastAbandonmentEmailAt: null },
@@ -230,7 +232,7 @@ async function runEmailCronJobs() {
   results.cartAbandonment.candidates = carts.length;
 
   for (const cart of carts) {
-    if (!cart.user.email) continue;
+    if (!cart.user?.email) continue;
     const items = [
       ...cart.items.map((i) => ({
         name: i.product.name,
