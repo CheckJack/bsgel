@@ -396,6 +396,11 @@ export function AdminSidebar({ isMobileOpen, onMobileClose, collapsed = false, o
               href: "/admin/trainings/bookings",
               icon: ClipboardList,
             },
+            {
+              title: t("sidebar.portalFormacao"),
+              href: "/admin/portal-formacao",
+              icon: ClipboardList,
+            },
           ],
         },
       ],

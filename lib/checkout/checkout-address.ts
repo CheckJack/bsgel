@@ -1,4 +1,4 @@
-import { PORTUGAL_COUNTRY_NAME } from "@/lib/checkout/portugal-shipping";
+import { PORTUGAL_COUNTRY_NAME } from "@/lib/checkout/portugal-shipping-shared";
 
 export type CheckoutShippingFields = {
   firstName: string;

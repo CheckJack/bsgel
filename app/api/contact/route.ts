@@ -9,7 +9,7 @@ import {
   resolveAssigneesForSubject,
   subjectLabelPt,
   type ChatTicketSubjectValue,
-} from "@/lib/chat";
+} from "@/lib/chat-tickets";
 import { sendContactAcknowledgementEmail } from "@/lib/email/contact-emails";
 import {
   clientIpFromRequest,

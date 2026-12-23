@@ -30,12 +30,14 @@ import { cn } from "@/lib/utils";
 import {
   CONTENT_PLATFORMS,
   PLATFORM_FIELD_SPECS,
-  formatsForPlatform,
   platformLabel,
   type ContentPlatformValue,
-  type ContentPostFormatValue,
   type ContentPostStatusValue,
-} from "@/lib/admin-content";
+} from "@/lib/admin-content/constants";
+import {
+  formatsForPlatform,
+  type ContentPostFormatValue,
+} from "@/lib/admin-content/formats";
 import {
   ContentPlatformPreview,
   type PreviewMedia,

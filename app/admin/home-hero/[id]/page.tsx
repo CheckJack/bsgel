@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/language-context";
-import { HOME_HERO_IMAGE_SPECS } from "@/lib/home-hero";
+import { HOME_HERO_IMAGE_SPECS } from "@/lib/home-hero-shared";
 import { cn } from "@/lib/utils";
 
 type Campaign = {

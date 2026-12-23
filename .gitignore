@@ -25,6 +25,9 @@
 # Database dumps from npm run db:backup
 /database-backups/
 
+# Local test database
+/.pg-data/
+
 # large media (exceeds GitHub 100MB limit)
 Bio Sculpture Brand Video.mp4
 public/Bio Sculpture Brand Video.mp4

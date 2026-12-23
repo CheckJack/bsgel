@@ -20,7 +20,7 @@ import {
   calculatePaymentFee,
   checkoutChoiceToPaymentMethod,
   type PaymentFeeConfig,
-} from "@/lib/checkout/payment-fees";
+} from "@/lib/checkout/payment-fees-shared";
 
 const fieldStyle = {
   base: {

@@ -1,3 +1,5 @@
+/** Client-safe chat helpers. Server-only DB helpers live in `@/lib/chat-tickets`. */
+
 /** Stored as ChatMessage.message when an admin starts the thread. */
 export const ADMIN_STARTED_CHAT_MARKER = "__bs_admin_started__";
 
@@ -14,13 +16,10 @@ export {
   isChatTicketChannel,
   subjectLabelPt,
   ticketParty,
-  getTicketRouting,
-  setTicketRouting,
-  resolveAssigneesForSubject,
   closedSystemMessage,
   chatTicketInclude,
   type ChatTicketSubjectValue,
   type ChatTicketChannelValue,
   type TicketParty,
   type TicketRoutingMap,
-} from "@/lib/chat-tickets";
+} from "@/lib/chat-tickets-shared";

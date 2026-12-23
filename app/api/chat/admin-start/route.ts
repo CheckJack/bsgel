@@ -3,13 +3,13 @@ import { getServerSession } from "next-auth";
 import { NotificationType } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { ADMIN_STARTED_CHAT_MARKER } from "@/lib/chat";
 import {
-  ADMIN_STARTED_CHAT_MARKER,
   chatTicketInclude,
   isChatTicketSubject,
   resolveAssigneesForSubject,
   subjectLabelPt,
-} from "@/lib/chat";
+} from "@/lib/chat-tickets";
 import { withNotificationI18n } from "@/lib/notifications/i18n";
 import { sendChatReplyEmail } from "@/lib/email/chat-emails";
 

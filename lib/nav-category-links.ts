@@ -68,7 +68,7 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
       ],
       feature: {
         href: "/natal",
-        image: "/christmas/hero.png",
+        image: "/christmas/hero-desktop.jpg",
         eyebrow: t("nav.menu.features.christmas.eyebrow"),
         title: t("nav.menu.features.christmas.title"),
         text: t("nav.menu.features.christmas.text"),
@@ -91,6 +91,7 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
             { href: "/colours?tone=blues-greens", label: t("nav.menu.shades.bluesGreens") },
             { href: "/colours?tone=brights", label: t("nav.menu.shades.brights") },
             { href: "/colours?tone=fluorescents", label: t("nav.menu.shades.fluorescents") },
+            { href: "/colours?tone=greys-blacks", label: t("nav.menu.shades.greyBlack") },
           ],
         },
         {
@@ -131,22 +132,22 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
           title: t("nav.menu.columns.prep"),
           links: [
             { href: "/bases", label: t("nav.shopMenu.bases") },
+            { href: "/aderencia", label: t("nav.menu.links.aderencia") },
           ],
         },
         {
           title: t("nav.menu.columns.build"),
           links: [
             { href: "/builders", label: t("nav.shopMenu.builders") },
-            { href: "/softs", label: t("nav.shopMenu.softs") },
             { href: "/extensao", label: t("nav.shopMenu.extensao") },
-            { href: "/tips", label: t("nav.shopMenu.tips") },
+            { href: "/tips", label: t("nav.menu.links.tipos") },
           ],
         },
         {
           title: t("nav.menu.columns.finish"),
           links: [
-            { href: "/colours?brand=biogel", label: t("nav.shopMenu.bioGel") },
-            { href: "/colours?brand=evo", label: t("nav.shopMenu.evo") },
+            { href: "/colours?brand=biogel", label: t("nav.menu.links.bioGelColours") },
+            { href: "/colours?brand=evo", label: t("nav.menu.links.vernigel") },
           ],
         },
       ],
@@ -194,7 +195,7 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
           links: [
             { href: "/eletronicos", label: t("nav.menu.links.lamps") },
             { href: "/pinceis", label: t("nav.shopMenu.pinceis") },
-            { href: "/lima-buffs", label: t("nav.shopMenu.limaBuffs") },
+            { href: "/lima-buffs", label: t("nav.menu.links.limaBuffs") },
             { href: "/utensilios", label: t("nav.shopMenu.utensilios") },
           ],
         },
@@ -202,6 +203,7 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
           title: t("nav.menu.columns.consumables"),
           links: [
             { href: "/solventes", label: t("nav.shopMenu.solventes") },
+            { href: "/softs", label: t("nav.shopMenu.softs") },
             { href: "/nail-art", label: t("nav.shopMenu.nailArt") },
           ],
         },
@@ -227,9 +229,8 @@ export function getNavMenuGroups(t: T): NavMenuGroup[] {
             { href: "/training", label: t("nav.menu.links.courses") },
             { href: MINI_KIT_PRODUCT_URL, label: t("nav.menu.links.miniKit") },
             {
-              href: "https://formacaobiosculpture.com/login",
+              href: "/portal-formacao",
               label: t("nav.aboutMenu.trainingPortal"),
-              external: true,
             },
           ],
         },

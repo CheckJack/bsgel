@@ -14,7 +14,7 @@ import { parseStoredShippingAddress } from "@/lib/checkout/checkout-address";
 import {
   PORTUGAL_COUNTRY_NAME,
   maskPortugalPostalCodeInput,
-} from "@/lib/checkout/portugal-shipping";
+} from "@/lib/checkout/portugal-shipping-shared";
 
 export default function SettingsPage() {
   const { data: session, status, update } = useSession();

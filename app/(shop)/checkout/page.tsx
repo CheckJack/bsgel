@@ -27,7 +27,7 @@ import {
   checkoutChoiceToPaymentMethod,
   DEFAULT_PAYMENT_FEE_CONFIG,
   type PaymentFeeConfig,
-} from "@/lib/checkout/payment-fees";
+} from "@/lib/checkout/payment-fees-shared";
 import {
   parseStoredShippingAddress,
   splitFullName,
@@ -38,7 +38,7 @@ import {
   formatPortugalPostalCode,
   maskPortugalPostalCodeInput,
   type PortugalShippingErrorCode,
-} from "@/lib/checkout/portugal-shipping";
+} from "@/lib/checkout/portugal-shipping-shared";
 import { resolveEffectiveUnitPrice } from "@/lib/pricing/effective-price";
 import { PaymentMethodSection } from "@/components/checkout/payment-method-section";
 import {

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import {
   HOME_HERO_FALLBACK_ASSETS,
   type HomeHeroPublicContent,
-} from "@/lib/home-hero";
+} from "@/lib/home-hero-shared";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 

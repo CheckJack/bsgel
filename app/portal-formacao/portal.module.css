@@ -1,0 +1,90 @@
+/* Entrance and scroll effects for /portal-formacao. Everything here is off for reduced motion. */
+.root {
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* On load: the photo settles while the form card rises. */
+  .heroPhoto img {
+    animation: settle 1400ms var(--ease) backwards;
+  }
+  .heroCard {
+    animation: rise 700ms var(--ease) 100ms backwards;
+  }
+  .heroLink {
+    animation: fade 500ms var(--ease) 700ms backwards;
+  }
+
+  /* On scroll: blocks below the fold rise once as they arrive. */
+  .root [data-reveal] {
+    transition:
+      opacity 700ms var(--ease) var(--delay, 0ms),
+      transform 700ms var(--ease) var(--delay, 0ms);
+  }
+  .root [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: none;
+  }
+
+  /* The line between the steps draws itself in order. */
+  .line {
+    transform-origin: top;
+    transition: transform 700ms var(--ease) calc(var(--delay, 0ms) + 250ms);
+  }
+  [data-reveal="hidden"] .line {
+    transform: scaleY(0);
+    transition: none;
+  }
+  @media (min-width: 1024px) {
+    .line {
+      transform-origin: left;
+    }
+    [data-reveal="hidden"] .line {
+      transform: scaleX(0);
+    }
+  }
+
+  details[open] > .answer {
+    animation: answer 300ms var(--ease);
+  }
+
+  /* Photos drift slowly with the scroll, where the browser supports it. */
+  @supports (animation-timeline: view()) {
+    .parallax {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.08);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes answer {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(-6%) scale(1.14);
+  }
+  to {
+    transform: translateY(6%) scale(1.14);
+  }
+}

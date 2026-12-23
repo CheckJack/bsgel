@@ -2686,3 +2686,21 @@ model NailTryOnUsage {
   @@index([userId, createdAt])
   @@index([clientKey, createdAt])
 }
+
+/// Free “The Bio Experience” / Portal de Formação enrollment leads.
+model BioExperienceEnrollment {
+  id         String   @id @default(cuid())
+  name       String
+  phone      String
+  email      String
+  profession String
+  /// NEW | CONTACTED | CREDENTIALS_SENT | ARCHIVED
+  status     String   @default("NEW")
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([email])
+  @@index([createdAt])
+  @@index([status])
+}

@@ -7,7 +7,7 @@ import {
   isChatTicketSubject,
   resolveAssigneesForSubject,
   type ChatTicketSubjectValue,
-} from "@/lib/chat";
+} from "@/lib/chat-tickets";
 
 // GET - Retrieve tickets (user sees their own, admin sees all / filtered)
 export async function GET(req: Request) {

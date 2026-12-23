@@ -11,7 +11,7 @@ import {
 import {
   ADMIN_NOTE_FLOAT_KEY,
   type AdminNoteFloatState,
-} from "@/lib/admin-notes";
+} from "@/lib/admin-notes-shared";
 
 type AdminNoteFloatContextValue = {
   float: AdminNoteFloatState | null;

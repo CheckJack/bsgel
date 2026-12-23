@@ -21,7 +21,7 @@ import {
 } from "@/lib/home-entry-loader";
 import { scrollAppScrollRootToTop } from "@/lib/mobile-scroll-root";
 import { HomepageProductsProvider } from "@/contexts/homepage-products-context";
-import type { HomeHeroPublicContent } from "@/lib/home-hero";
+import type { HomeHeroPublicContent } from "@/lib/home-hero-shared";
 
 export function HomePageClient({
   hero = null,

@@ -10,7 +10,7 @@ import {
   DEFAULT_PAYMENT_FEE_CONFIG,
   type PaymentFeeConfig,
   type PaymentFeeMethod,
-} from "@/lib/checkout/payment-fees";
+} from "@/lib/checkout/payment-fees-shared";
 import { useLanguage } from "@/contexts/language-context";
 
 type FormState = {
